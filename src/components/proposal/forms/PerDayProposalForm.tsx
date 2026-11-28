@@ -2,7 +2,7 @@ import { chosenServiceHours, serviceHourFieldError, stayEventHours } from "@/lib
 import { DashboardServiceChoices } from "@/components/proposal/DashboardServiceChoices";
 import { chosenServiceCourtesy, wholeGuestNumber, withoutKey } from "@/lib/service-courtesy";
 import { requiredServiceIds } from "@/lib/required-service-ids";
-import { useForm } from "react-hook-form";
+import { useForm, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { FormLayout } from "@/components/ui/form-layout";
@@ -25,6 +25,8 @@ import { NumericFormat } from 'react-number-format';
 import PhoneInput from "react-phone-input-2";
 import "react-phone-input-2/lib/style.css";
 import { useVenueStore } from "@/store/venueStore";
+import { PrintImport, applyReviewPatch } from "@/components/proposal/PrintImport";
+import type { FormSnapshot } from "@/lib/print-ocr/review-print";
 
 const formSchema = z.object({
   completeClientName: z.string().min(1, "Nome do cliente é obrigatório"),
@@ -127,6 +129,8 @@ export function PerDayProposalForm({ venueId, onBack }: PerDayProposalFormProps)
     }
   });
 
+  form.watch();
+  const printSnapshot = daySnapshot(form);
   const guestNumberValue = form.watch("guestNumber");
   const typeValue = form.watch("type");
   const eventHours = stayEventHours(
@@ -246,6 +250,12 @@ export function PerDayProposalForm({ venueId, onBack }: PerDayProposalFormProps)
       submitLabel="Criar Orçamento"
       form={form}
     >
+      <PrintImport
+        modality="per-day"
+        maxGuest={selectedVenue?.maxGuest}
+        snapshot={printSnapshot}
+        onApply={(patch) => applyReviewPatch(form, patch)}
+      />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <FormField
           control={form.control}
@@ -590,4 +600,30 @@ export function PerDayProposalForm({ venueId, onBack }: PerDayProposalFormProps)
       />
     </FormLayout>
   );
+}
+
+function daySnapshot(form: UseFormReturn<FormValues>): FormSnapshot {
+  const values = form.getValues();
+  const dirty = form.formState.dirtyFields;
+  return {
+    startDay: values.startDay,
+    endDay: values.endDay,
+    startHour: values.startHour,
+    endHour: values.endHour,
+    guestNumber: values.guestNumber,
+    whatsapp: values.whatsapp,
+    eventCategory: values.eventCategory,
+    trafficSource: values.trafficSource,
+    type: values.type,
+    dirty: {
+      startDay: Boolean(dirty.startDay),
+      endDay: Boolean(dirty.endDay),
+      startHour: Boolean(dirty.startHour),
+      endHour: Boolean(dirty.endHour),
+      guestNumber: Boolean(dirty.guestNumber),
+      whatsapp: Boolean(dirty.whatsapp),
+      eventCategory: Boolean(dirty.eventCategory),
+      trafficSource: Boolean(dirty.trafficSource),
+    },
+  };
 } 

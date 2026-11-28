@@ -7,7 +7,7 @@ import { chosenServiceCourtesy, wholeGuestNumber, withoutKey } from "@/lib/servi
 import { useProposalQuote } from "@/hooks/proposal/queries/quote";
 import { ProposalQuoteSummary } from "@/components/proposal/ProposalQuoteSummary";
 import { applyDiscount, parseDiscountInput } from "@/lib/proposal-discount";
-import { useForm } from "react-hook-form";
+import { useForm, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { FormLayout } from "@/components/ui/form-layout";
@@ -43,6 +43,8 @@ import { useToast } from "@/hooks/use-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
 import { formatWhatsapp } from "@/lib/whatsapp-mask";
 import { showSuccessToast } from "@/components/ui/success-toast";
+import { PrintImport, applyReviewPatch } from "@/components/proposal/PrintImport";
+import type { FormSnapshot } from "@/lib/print-ocr/review-print";
 
 // Função para gerar opções de horário (hora cheia e meia hora)
 export function generateTimeOptions() {
@@ -173,6 +175,8 @@ export function PerPersonProposalForm({
     },
   });
 
+  form.watch();
+  const printSnapshot = personSnapshot(form);
   const guestNumberValue = form.watch("guestNumber");
   const totalAmountValue = form.watch("totalAmountInput");
   const dateValue = form.watch("date");
@@ -312,6 +316,12 @@ export function PerPersonProposalForm({
       submitLabel="Criar Orçamento"
       form={form}
     >
+      <PrintImport
+        modality="per-person"
+        maxGuest={selectedVenue?.maxGuest}
+        snapshot={printSnapshot}
+        onApply={(patch) => applyReviewPatch(form, patch)}
+      />
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <FormField
           control={form.control}
@@ -700,4 +710,28 @@ export function PerPersonProposalForm({
       />
     </FormLayout>
   );
+}
+
+function personSnapshot(form: UseFormReturn<FormValues>): FormSnapshot {
+  const values = form.getValues();
+  const dirty = form.formState.dirtyFields;
+  return {
+    date: values.date,
+    startHour: values.startHour,
+    endHour: values.endHour,
+    guestNumber: values.guestNumber,
+    whatsapp: values.whatsapp,
+    eventCategory: values.eventCategory,
+    trafficSource: values.trafficSource,
+    type: values.type,
+    dirty: {
+      date: Boolean(dirty.date),
+      startHour: Boolean(dirty.startHour),
+      endHour: Boolean(dirty.endHour),
+      guestNumber: Boolean(dirty.guestNumber),
+      whatsapp: Boolean(dirty.whatsapp),
+      eventCategory: Boolean(dirty.eventCategory),
+      trafficSource: Boolean(dirty.trafficSource),
+    },
+  };
 }

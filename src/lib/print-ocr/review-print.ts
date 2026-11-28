@@ -1,0 +1,366 @@
+import { EVENT_CATEGORY_OPTIONS } from "@/lib/event-category";
+import { TRAFFIC_SOURCE_OPTIONS } from "@/components/proposal/forms/constants";
+import { ProposalType } from "@/types/proposal";
+import type { PrintSuggestions, FieldSuggestion } from "./suggest-print-fields";
+
+export type Modality = "per-person" | "per-day";
+
+export type ApplyField =
+  | "date"
+  | "startDay"
+  | "endDay"
+  | "startHour"
+  | "endHour"
+  | "guestNumber"
+  | "whatsapp"
+  | "eventCategory"
+  | "trafficSource";
+
+export type ReviewPatch = Partial<Record<ApplyField, string>>;
+
+export type FormSnapshot = {
+  date?: string;
+  startDay?: string;
+  endDay?: string;
+  startHour?: string;
+  endHour?: string;
+  guestNumber?: string;
+  whatsapp?: string;
+  eventCategory?: string;
+  trafficSource?: string;
+  type?: string;
+  dirty: Partial<Record<ApplyField, boolean>>;
+};
+
+export type ReviewTone = "apply" | "pending" | "kept";
+
+export type ReviewRow = {
+  id: ApplyField;
+  label: string;
+  suggestion: string;
+  detail: string;
+  tone: ReviewTone;
+  replacesDefault: boolean;
+};
+
+export type ReviewPlan = {
+  modality: Modality;
+  rows: ReviewRow[];
+  patch: ReviewPatch;
+  needsYear: boolean;
+};
+
+const KEPT = "Valor digitado mantido.";
+const PAIR = "O horário não combina com o outro já definido. Ajuste no formulário.";
+const CHECKOUT = "O print trouxe uma data só. Informe o check-out.";
+const WINDOW = "Neste formulário o horário fica entre 07:00 e 22:00.";
+const OPTIONS = "O horário não está nas opções do formulário.";
+const AFTER_22 = "O horário passa das 22:00.";
+const YEAR_FIRST = "A data fica de fora até você escolher o ano.";
+const BAD_YEAR = "Essa data não existe no ano escolhido.";
+const TYPE_STAYS = "A categoria só vale para o tipo Evento. O tipo do orçamento não muda.";
+
+const TIME_OPTIONS = Array.from({ length: 48 }, (_, index) => {
+  const hour = Math.floor(index / 2);
+  const minute = index % 2 === 0 ? "00" : "30";
+  return `${String(hour).padStart(2, "0")}:${minute}`;
+});
+
+const REASONS: Record<string, string> = {
+  "ano-ausente": YEAR_FIRST,
+  "data-invalida": "A data lida não é válida.",
+  "datas-conflitantes": "Há mais de uma data. Escolha no formulário.",
+  "horario-invalido": "O horário lido não é válido.",
+  "horarios-conflitantes": "Há mais de um horário. Escolha no formulário.",
+  "depois-das-22h": AFTER_22,
+  "possivel-virada-de-dia": "O intervalo pode cruzar a meia-noite. Ajuste no formulário.",
+  "quantidade-em-faixa": "A quantidade está em faixa. Informe um número.",
+  "quantidades-conflitantes": "Há quantidades diferentes. Escolha no formulário.",
+  "somente-tipo-evento": "A categoria só entra quando o tipo é Evento.",
+  "categorias-conflitantes": "Há mais de uma categoria. Escolha no formulário.",
+  "origens-conflitantes": "Há mais de uma origem. Escolha no formulário.",
+  "selecao-manual": "A origem não está na lista. Selecione no formulário.",
+  "cabecalho-de-grupo": "Conversa em grupo. Informe o WhatsApp no formulário.",
+  "numeros-distintos": "Há mais de um número. Informe o WhatsApp no formulário.",
+  "numero-invalido": "O número lido não é válido.",
+  "autoria-incerta": "A mensagem tem mais de um autor. Revise este campo.",
+};
+
+const LABELS: Record<Modality, Partial<Record<ApplyField, string>>> = {
+  "per-person": {
+    date: "Data do evento",
+    startHour: "Horário de início",
+    endHour: "Horário de término",
+    guestNumber: "Convidados",
+    eventCategory: "Categoria do evento",
+    whatsapp: "WhatsApp",
+    trafficSource: "Origem",
+  },
+  "per-day": {
+    startDay: "Check-in",
+    endDay: "Check-out",
+    startHour: "Horário de check-in",
+    endHour: "Horário de check-out",
+    guestNumber: "Hóspedes",
+    eventCategory: "Categoria do evento",
+    whatsapp: "WhatsApp",
+    trafficSource: "Origem",
+  },
+};
+
+type Draft = ReviewRow & { value?: string };
+
+export function yearChoices(fromYear = new Date().getFullYear()): number[] {
+  return [fromYear, fromYear + 1, fromYear + 2, fromYear + 3];
+}
+
+export function nextFocusIndex(length: number, current: number, shiftKey: boolean): number {
+  if (length <= 0) return -1;
+  if (current < 0) return shiftKey ? length - 1 : 0;
+  if (shiftKey) return current === 0 ? length - 1 : current - 1;
+  return current === length - 1 ? 0 : current + 1;
+}
+
+export function reviewKeyAction(key: string): "close" | "cycle" | "none" {
+  if (key === "Escape") return "close";
+  if (key === "Tab") return "cycle";
+  return "none";
+}
+
+export function reviewPrint(input: {
+  modality: Modality;
+  suggestions: PrintSuggestions;
+  snapshot: FormSnapshot;
+  maxGuest?: number | null;
+  year?: number;
+}): ReviewPlan {
+  const { modality, suggestions, snapshot, maxGuest, year } = input;
+  const rows: ReviewRow[] = [];
+  const patch: ReviewPatch = {};
+  const date = dateDraft(modality, suggestions, snapshot, year);
+  let needsYear = false;
+
+  if (date) {
+    if (date.needsYear) needsYear = true;
+    commit(rows, patch, date.draft);
+    if (modality === "per-day") commit(rows, patch, checkoutDraft(snapshot));
+  }
+
+  const hours = hourDrafts(modality, suggestions, snapshot);
+  for (const hour of hours) commit(rows, patch, hour);
+  commit(rows, patch, quantityDraft(modality, suggestions, snapshot, maxGuest));
+  commit(rows, patch, categoryDraft(modality, suggestions, snapshot));
+  commit(rows, patch, whatsappDraft(modality, suggestions, snapshot));
+  commit(rows, patch, originDraft(modality, suggestions, snapshot));
+
+  return { modality, rows, patch, needsYear };
+}
+
+function commit(rows: ReviewRow[], patch: ReviewPatch, draft: Draft | null) {
+  if (!draft) return;
+  if (draft.tone === "apply" && draft.value) patch[draft.id] = draft.value;
+  rows.push({
+    id: draft.id,
+    label: draft.label,
+    suggestion: draft.suggestion,
+    detail: draft.detail,
+    tone: draft.tone,
+    replacesDefault: draft.replacesDefault,
+  });
+}
+
+function dateDraft(
+  modality: Modality,
+  suggestions: PrintSuggestions,
+  snapshot: FormSnapshot,
+  year: number | undefined,
+): { draft: Draft; needsYear: boolean } | null {
+  const field = suggestions.data;
+  if (field.status === "ausente" && !field.reason) return null;
+  const id: ApplyField = modality === "per-person" ? "date" : "startDay";
+  const label = LABELS[modality][id] ?? "Data";
+  const suggestion = field.value ? formatCivil(field.value, year) : "Não encontrada";
+  if (snapshot.dirty[id]) return { draft: kept(id, label, suggestion), needsYear: false };
+  if (field.status === "pronto" && field.value?.year) {
+    const iso = civilIso(field.value.day, field.value.month, field.value.year);
+    if (!iso) return { draft: pending(id, label, suggestion, "A data lida não é válida."), needsYear: false };
+    return { draft: apply(id, label, suggestion, "", iso), needsYear: false };
+  }
+  if (field.status === "parcial" && field.value) {
+    if (year === undefined) return { draft: pending(id, label, suggestion, YEAR_FIRST), needsYear: true };
+    const iso = civilIso(field.value.day, field.value.month, year);
+    if (!iso) return { draft: pending(id, label, formatCivil(field.value, year), BAD_YEAR), needsYear: true };
+    return { draft: apply(id, label, formatCivil(field.value, year), "", iso), needsYear: true };
+  }
+  return { draft: pending(id, label, suggestion, reasonText(field.reason)), needsYear: false };
+}
+
+function checkoutDraft(snapshot: FormSnapshot): Draft {
+  const label = "Check-out";
+  if (snapshot.dirty.endDay) return kept("endDay", label, "Não sugerido");
+  return pending("endDay", label, "Não sugerido", CHECKOUT);
+}
+
+function hourDrafts(modality: Modality, suggestions: PrintSuggestions, snapshot: FormSnapshot): Draft[] {
+  let start = hourCandidate("startHour", suggestions.inicio, snapshot, modality);
+  let end = hourCandidate("endHour", suggestions.fim, snapshot, modality);
+  const currentEnd = snapshot.endHour || "";
+  const currentStart = snapshot.startHour || "";
+
+  if (start && end && start.value && end.value && !pairOk(start.value, end.value, modality)) {
+    end = block(end, PAIR);
+  }
+  const endCommitted = end?.tone === "apply" && end.value ? end.value : currentEnd;
+  if (start && start.tone === "apply" && start.value && endCommitted && !pairOk(start.value, endCommitted, modality)) {
+    start = block(start, PAIR);
+  }
+  const startCommitted = start?.tone === "apply" && start.value ? start.value : currentStart;
+  if (end && end.tone === "apply" && end.value && startCommitted && !pairOk(startCommitted, end.value, modality)) {
+    end = block(end, PAIR);
+  }
+  return [start, end].filter((row): row is Draft => row !== null);
+}
+
+function hourCandidate(
+  id: "startHour" | "endHour",
+  field: FieldSuggestion<string>,
+  snapshot: FormSnapshot,
+  modality: Modality,
+): Draft | null {
+  if (field.status === "ausente" && !field.reason) return null;
+  const label = LABELS[modality][id] ?? "Horário";
+  const suggestion = field.value ?? "Não encontrado";
+  if (snapshot.dirty[id]) return kept(id, label, suggestion);
+  if (field.status !== "pronto" || !field.value) return pending(id, label, suggestion, reasonText(field.reason));
+  const blocked = hourBlock(field.value, modality);
+  if (blocked) return pending(id, label, suggestion, blocked);
+  const detail = modality === "per-person" && field.reason === "depois-das-22h" ? AFTER_22 : "";
+  return apply(id, label, suggestion, detail, field.value);
+}
+
+function quantityDraft(
+  modality: Modality,
+  suggestions: PrintSuggestions,
+  snapshot: FormSnapshot,
+  maxGuest: number | null | undefined,
+): Draft | null {
+  const field = suggestions.quantidade;
+  if (field.status === "ausente" && !field.reason) return null;
+  const id: ApplyField = "guestNumber";
+  const label = LABELS[modality][id] ?? "Quantidade";
+  const suggestion = field.value === undefined ? "Não encontrada" : String(field.value);
+  if (snapshot.dirty.guestNumber) return kept(id, label, suggestion);
+  if (field.status !== "pronto" || field.value === undefined) return pending(id, label, suggestion, reasonText(field.reason));
+  if (maxGuest && field.value > maxGuest) {
+    return pending(id, label, suggestion, `A capacidade deste espaço é ${maxGuest}.`);
+  }
+  return apply(id, label, suggestion, "", String(field.value));
+}
+
+function categoryDraft(modality: Modality, suggestions: PrintSuggestions, snapshot: FormSnapshot): Draft | null {
+  const field = suggestions.categoria;
+  if (field.status === "ausente" && !field.reason) return null;
+  const id: ApplyField = "eventCategory";
+  const label = LABELS[modality][id] ?? "Categoria";
+  const suggestion = optionLabel(EVENT_CATEGORY_OPTIONS, field.value) || "Não encontrada";
+  if (snapshot.dirty.eventCategory) return kept(id, label, suggestion);
+  if (field.status !== "pronto" || !field.value) return pending(id, label, suggestion, reasonText(field.reason));
+  if (snapshot.type !== ProposalType.EVENT) return pending(id, label, suggestion, TYPE_STAYS);
+  return apply(id, label, suggestion, "", field.value);
+}
+
+function whatsappDraft(modality: Modality, suggestions: PrintSuggestions, snapshot: FormSnapshot): Draft | null {
+  const field = suggestions.whatsapp;
+  if (field.status === "ausente" && !field.reason) return null;
+  const id: ApplyField = "whatsapp";
+  const label = LABELS[modality][id] ?? "WhatsApp";
+  const suggestion = field.value ?? "Não encontrado";
+  if (snapshot.dirty.whatsapp) return kept(id, label, suggestion);
+  const phone = field.status === "pronto" && field.value ? phoneInputValue(field.value) : null;
+  if (!phone) return pending(id, label, suggestion, reasonText(field.reason) || "O número lido não é válido.");
+  return apply(id, label, suggestion, "", phone);
+}
+
+function originDraft(modality: Modality, suggestions: PrintSuggestions, snapshot: FormSnapshot): Draft | null {
+  const field = suggestions.origem;
+  if (field.status === "ausente" && !field.reason) return null;
+  const id: ApplyField = "trafficSource";
+  const label = LABELS[modality][id] ?? "Origem";
+  const suggestion = optionLabel(TRAFFIC_SOURCE_OPTIONS, field.value) || "Não encontrada";
+  if (snapshot.dirty.trafficSource) return kept(id, label, suggestion);
+  if (field.status !== "pronto" || !field.value) return pending(id, label, suggestion, reasonText(field.reason));
+  const current = snapshot.trafficSource;
+  const replacesDefault = Boolean(current && current !== field.value);
+  const detail = replacesDefault ? `Substitui o padrão ${optionLabel(TRAFFIC_SOURCE_OPTIONS, current)}.` : "";
+  return { ...apply(id, label, suggestion, detail, field.value), replacesDefault };
+}
+
+function hourBlock(value: string, modality: Modality): string | null {
+  if (!TIME_OPTIONS.includes(value)) return OPTIONS;
+  if (modality === "per-day" && (value < "07:00" || value > "22:00")) return WINDOW;
+  return null;
+}
+
+function pairOk(start: string, end: string, modality: Modality): boolean {
+  if (modality === "per-day") return start <= end;
+  return minutes(end) > minutes(start);
+}
+
+function block(draft: Draft, detail: string): Draft {
+  return { ...draft, tone: "pending", detail, value: undefined };
+}
+
+function kept(id: ApplyField, label: string, suggestion: string): Draft {
+  return { id, label, suggestion, detail: KEPT, tone: "kept", replacesDefault: false };
+}
+
+function pending(id: ApplyField, label: string, suggestion: string, detail: string): Draft {
+  return { id, label, suggestion, detail, tone: "pending", replacesDefault: false };
+}
+
+function apply(id: ApplyField, label: string, suggestion: string, detail: string, value: string): Draft {
+  return { id, label, suggestion, detail, tone: "apply", replacesDefault: false, value };
+}
+
+function reasonText(reason?: string): string {
+  if (!reason) return "Revise este campo no formulário.";
+  return REASONS[reason] ?? "Revise este campo no formulário.";
+}
+
+function optionLabel(options: { value: string; label: string }[], value?: string): string {
+  if (!value) return "";
+  return options.find((option) => option.value === value)?.label ?? value;
+}
+
+function formatCivil(date: { day: number; month: number; year?: number }, year?: number): string {
+  const day = String(date.day).padStart(2, "0");
+  const month = String(date.month).padStart(2, "0");
+  const chosen = date.year ?? year;
+  return chosen ? `${day}/${month}/${chosen}` : `${day}/${month}`;
+}
+
+function civilIso(day: number, month: number, year: number): string | null {
+  if (!isCivilDay(day, month, year)) return null;
+  return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
+function isCivilDay(day: number, month: number, year: number): boolean {
+  if (year < 2000 || year > 2099 || month < 1 || month > 12 || day < 1) return false;
+  const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+  const last = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+  return day <= last;
+}
+
+function minutes(value: string): number {
+  const [hour, minute] = value.split(":").map(Number);
+  return hour * 60 + minute;
+}
+
+export function phoneInputValue(raw: string): string | null {
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length < 10 || digits.length > 13 || digits.startsWith("0")) return null;
+  if (/^(\d)\1{7,}$/.test(digits)) return null;
+  if (digits.startsWith("55") && digits.length >= 12) return digits;
+  if (digits.length > 11) return null;
+  return `55${digits}`;
+}
