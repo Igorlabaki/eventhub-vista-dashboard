@@ -13,6 +13,8 @@ import { ContactHeader } from "@/components/contact/contact-header";
 import { ContactListSummaryCards } from "@/components/contact/contact-list-summary";
 import { ProposalListPager } from "@/components/proposal/ProposalListPager";
 import { useContactStore } from "@/store/contactStore";
+import { useListFilterState } from "@/hooks/useListFilterState";
+import { settleCommittedText } from "@/lib/list-filter-text";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { showSuccessToast } from "@/components/ui/success-toast";
 import { publicVenueCrewShareUrl, publicVenuePartnerShareUrl } from "@/lib/public-venue-presentation";
@@ -23,11 +25,14 @@ export default function VenueContacts() {
   const { id: venueId } = useParams<{ id: string }>();
   const { selectedVenue } = useVenueStore();
   const shareHost = useVenueShareHost(selectedVenue?.name);
-  const [activeTab, setActiveTab] = useState<ContactType>(ContactType.SUPPLIER);
-  const [searchInput, setSearchInput] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [category, setCategory] = useState<"" | PartnerCategory>("");
-  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useListFilterState("contatos", {
+    searchInput: "",
+    searchTerm: "",
+    category: "" as "" | PartnerCategory,
+    page: 1,
+    activeTab: ContactType.SUPPLIER,
+  });
+  const { searchInput, searchTerm, category, page, activeTab } = filter;
   const [isCreatingContact, setIsCreatingContact] = useState(false);
   const [selectedContact, setSelectedContact] = useState<Contact | null | undefined>(undefined);
   const {
@@ -42,14 +47,10 @@ export default function VenueContacts() {
 
   useEffect(() => {
     const handle = setTimeout(() => {
-      const next = searchInput.trim();
-      setSearchTerm((current) => {
-        if (current !== next) setPage(1);
-        return next;
-      });
+      setFilter((current) => settleCommittedText(current, current.searchInput));
     }, 300);
     return () => clearTimeout(handle);
-  }, [searchInput]);
+  }, [searchInput, setFilter]);
 
   useEffect(() => {
     if (!venueId) return;
@@ -66,15 +67,13 @@ export default function VenueContacts() {
   useEffect(() => {
     if (!contactListPagination) return;
     if (contactListPagination.totalPages > 0 && page > contactListPagination.totalPages) {
-      setPage(contactListPagination.totalPages);
+      setFilter((current) => ({ ...current, page: contactListPagination.totalPages }));
     }
   }, [contactListPagination, page]);
 
   const handleTabChange = (tab: string) => {
     if (tab !== ContactType.SUPPLIER && tab !== ContactType.TEAM_MEMBER) return;
-    setActiveTab(tab);
-    setCategory("");
-    setPage(1);
+    setFilter((current) => ({ ...current, activeTab: tab, category: "", page: 1 }));
     setSelectedContact(undefined);
     setIsCreatingContact(false);
   };
@@ -129,7 +128,7 @@ export default function VenueContacts() {
                       <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                       <Input
                         value={searchInput}
-                        onChange={(event) => setSearchInput(event.target.value)}
+                        onChange={(event) => setFilter((current) => ({ ...current, searchInput: event.target.value }))}
                         placeholder="Buscar contatos..."
                         className="h-10 rounded-full bg-white pl-9"
                       />
@@ -142,8 +141,8 @@ export default function VenueContacts() {
                           className="bg-transparent pr-1 outline-none"
                           value={category}
                           onChange={(event) => {
-                            setCategory(event.target.value as "" | PartnerCategory);
-                            setPage(1);
+                            const category = event.target.value as "" | PartnerCategory;
+                            setFilter((current) => ({ ...current, category, page: 1 }));
                           }}
                         >
                           <option value="">Todas</option>
@@ -195,7 +194,7 @@ export default function VenueContacts() {
               <ProposalListPager
                 page={contactListPagination?.page ?? page}
                 totalPages={contactListPagination?.totalPages ?? 0}
-                onPageChange={setPage}
+                onPageChange={(next) => setFilter((current) => ({ ...current, page: next }))}
               />
             }
           />

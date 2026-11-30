@@ -1,4 +1,5 @@
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToStaticMarkup as renderHtml } from "react-dom/server";
+import { MemoryRouter } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { VenueLinkCreateForm, VenueLinkEditor, VenueLinkUrlForm, submitVenueLinkDraft } from "./VenueLinkEditor";
 import {
@@ -12,6 +13,12 @@ import {
     venueLinkView,
     type EditorVenueLink,
 } from "@/lib/venue-link";
+
+function renderToStaticMarkup(node: React.ReactElement) {
+    return renderHtml(
+        <MemoryRouter initialEntries={["/venue/1/settings"]}>{node}</MemoryRouter>,
+    );
+}
 
 function link(partial: Partial<EditorVenueLink> & Pick<EditorVenueLink, "kind" | "position">): EditorVenueLink {
     return {

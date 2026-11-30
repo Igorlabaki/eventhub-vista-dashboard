@@ -34,6 +34,15 @@ export type FormSnapshot = {
 
 export type ReviewTone = "apply" | "pending" | "kept";
 
+export type ReviewControl = "none" | "date" | "time" | "number" | "phone" | "category" | "origin";
+
+export type ReviewEdits = Partial<Record<ApplyField, string>>;
+
+export type ReviewIssue = {
+  id: ApplyField;
+  message: string;
+};
+
 export type ReviewRow = {
   id: ApplyField;
   label: string;
@@ -41,6 +50,8 @@ export type ReviewRow = {
   detail: string;
   tone: ReviewTone;
   replacesDefault: boolean;
+  control: ReviewControl;
+  draft: string;
 };
 
 export type ReviewPlan = {
@@ -108,7 +119,17 @@ const LABELS: Record<Modality, Partial<Record<ApplyField, string>>> = {
   },
 };
 
-type Draft = ReviewRow & { value?: string };
+type Draft = {
+  id: ApplyField;
+  label: string;
+  suggestion: string;
+  detail: string;
+  tone: ReviewTone;
+  replacesDefault: boolean;
+  value?: string;
+  input?: string;
+  locked?: boolean;
+};
 
 export function yearChoices(fromYear = new Date().getFullYear()): number[] {
   return [fromYear, fromYear + 1, fromYear + 2, fromYear + 3];
@@ -159,6 +180,7 @@ export function reviewPrint(input: {
 function commit(rows: ReviewRow[], patch: ReviewPatch, draft: Draft | null) {
   if (!draft) return;
   if (draft.tone === "apply" && draft.value) patch[draft.id] = draft.value;
+  const control = reviewControl(draft);
   rows.push({
     id: draft.id,
     label: draft.label,
@@ -166,7 +188,24 @@ function commit(rows: ReviewRow[], patch: ReviewPatch, draft: Draft | null) {
     detail: draft.detail,
     tone: draft.tone,
     replacesDefault: draft.replacesDefault,
+    control,
+    draft: control === "none" ? "" : (draft.input ?? draft.value ?? ""),
   });
+}
+
+function reviewControl(draft: Draft): ReviewControl {
+  if (draft.tone === "kept" || draft.locked) return "none";
+  if (draft.id === "date" || draft.id === "startDay" || draft.id === "endDay") return "date";
+  if (draft.id === "startHour" || draft.id === "endHour") return "time";
+  if (draft.id === "guestNumber") return "number";
+  if (draft.id === "whatsapp") return "phone";
+  if (draft.id === "eventCategory") return "category";
+  return "origin";
+}
+
+export function reviewTimeChoices(modality: Modality): string[] {
+  if (modality === "per-day") return TIME_OPTIONS.filter((value) => value >= "07:00" && value <= "22:00");
+  return TIME_OPTIONS;
 }
 
 function dateDraft(
@@ -265,7 +304,7 @@ function categoryDraft(modality: Modality, suggestions: PrintSuggestions, snapsh
   const suggestion = optionLabel(EVENT_CATEGORY_OPTIONS, field.value) || "Não encontrada";
   if (snapshot.dirty.eventCategory) return kept(id, label, suggestion);
   if (field.status !== "pronto" || !field.value) return pending(id, label, suggestion, reasonText(field.reason));
-  if (snapshot.type !== ProposalType.EVENT) return pending(id, label, suggestion, TYPE_STAYS);
+  if (snapshot.type !== ProposalType.EVENT) return { ...pending(id, label, suggestion, TYPE_STAYS), locked: true };
   return apply(id, label, suggestion, "", field.value);
 }
 
@@ -278,7 +317,7 @@ function whatsappDraft(modality: Modality, suggestions: PrintSuggestions, snapsh
   if (snapshot.dirty.whatsapp) return kept(id, label, suggestion);
   const phone = field.status === "pronto" && field.value ? phoneInputValue(field.value) : null;
   if (!phone) return pending(id, label, suggestion, reasonText(field.reason) || "O número lido não é válido.");
-  return apply(id, label, suggestion, "", phone);
+  return apply(id, label, suggestion, "", phone, field.value);
 }
 
 function originDraft(modality: Modality, suggestions: PrintSuggestions, snapshot: FormSnapshot): Draft | null {
@@ -318,8 +357,8 @@ function pending(id: ApplyField, label: string, suggestion: string, detail: stri
   return { id, label, suggestion, detail, tone: "pending", replacesDefault: false };
 }
 
-function apply(id: ApplyField, label: string, suggestion: string, detail: string, value: string): Draft {
-  return { id, label, suggestion, detail, tone: "apply", replacesDefault: false, value };
+function apply(id: ApplyField, label: string, suggestion: string, detail: string, value: string, input?: string): Draft {
+  return { id, label, suggestion, detail, tone: "apply", replacesDefault: false, value, input };
 }
 
 function reasonText(reason?: string): string {
@@ -363,4 +402,104 @@ export function phoneInputValue(raw: string): string | null {
   if (digits.startsWith("55") && digits.length >= 12) return digits;
   if (digits.length > 11) return null;
   return `55${digits}`;
+}
+
+const END_AFTER = "O horário de fim deve ser posterior ao horário de início.";
+const END_NOT_BEFORE = "O horário de início não pode ser maior que o de término.";
+
+export function editedReviewPatch(input: {
+  plan: ReviewPlan;
+  edits?: ReviewEdits;
+  snapshot: FormSnapshot;
+  maxGuest?: number | null;
+}): { patch: ReviewPatch; issues: ReviewIssue[] } {
+  const { plan, snapshot, maxGuest } = input;
+  const edits = input.edits ?? {};
+  const patch: ReviewPatch = {};
+  const issues: ReviewIssue[] = [];
+  let start: string | undefined;
+  let end: string | undefined;
+
+  for (const row of plan.rows) {
+    if (row.control === "none" || row.control === "time") continue;
+    const raw = rawEdit(row, edits);
+    if (!raw) continue;
+    const accepted = acceptEdit(row, raw, snapshot, maxGuest);
+    if ("message" in accepted) issues.push({ id: row.id, message: accepted.message });
+    else patch[row.id] = accepted.value;
+  }
+
+  for (const id of ["startHour", "endHour"] as const) {
+    const row = plan.rows.find((item) => item.id === id);
+    if (!row || row.control === "none") continue;
+    const raw = rawEdit(row, edits);
+    if (!raw) continue;
+    const blocked = hourBlock(raw, plan.modality);
+    if (blocked) {
+      issues.push({ id, message: blocked });
+      continue;
+    }
+    if (id === "startHour") start = raw;
+    else end = raw;
+  }
+
+  const pairMessage = plan.modality === "per-day" ? END_NOT_BEFORE : END_AFTER;
+  if (start && end && !pairOk(start, end, plan.modality)) {
+    issues.push({ id: "endHour", message: pairMessage });
+    end = undefined;
+  }
+  const endCommitted = end ?? snapshot.endHour ?? "";
+  if (start && endCommitted && !pairOk(start, endCommitted, plan.modality)) {
+    issues.push({ id: "startHour", message: pairMessage });
+    start = undefined;
+  }
+  const startCommitted = start ?? snapshot.startHour ?? "";
+  if (end && startCommitted && !pairOk(startCommitted, end, plan.modality)) {
+    issues.push({ id: "endHour", message: pairMessage });
+    end = undefined;
+  }
+  if (start) patch.startHour = start;
+  if (end) patch.endHour = end;
+
+  return { patch, issues };
+}
+
+function rawEdit(row: ReviewRow, edits: ReviewEdits): string {
+  if (Object.prototype.hasOwnProperty.call(edits, row.id)) return (edits[row.id] ?? "").trim();
+  return row.draft.trim();
+}
+
+function acceptEdit(
+  row: ReviewRow,
+  raw: string,
+  snapshot: FormSnapshot,
+  maxGuest: number | null | undefined,
+): { value: string } | { message: string } {
+  if (row.control === "date") return acceptDate(raw);
+  if (row.control === "number") return acceptGuest(raw, maxGuest);
+  if (row.control === "phone") {
+    const phone = phoneInputValue(raw);
+    return phone ? { value: phone } : { message: "O número não é válido." };
+  }
+  if (row.control === "category") {
+    if (snapshot.type !== ProposalType.EVENT) return { message: TYPE_STAYS };
+    if (!EVENT_CATEGORY_OPTIONS.some((option) => option.value === raw)) return { message: "Escolha uma categoria da lista." };
+    return { value: raw };
+  }
+  if (!TRAFFIC_SOURCE_OPTIONS.some((option) => option.value === raw)) return { message: "Escolha uma origem da lista." };
+  return { value: raw };
+}
+
+function acceptDate(raw: string): { value: string } | { message: string } {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!match) return { message: "Essa data não existe." };
+  const iso = civilIso(Number(match[3]), Number(match[2]), Number(match[1]));
+  return iso ? { value: iso } : { message: "Essa data não existe." };
+}
+
+function acceptGuest(raw: string, maxGuest: number | null | undefined): { value: string } | { message: string } {
+  if (!/^\d+$/.test(raw) || Number(raw) < 1) return { message: "Informe um número inteiro." };
+  const count = Number(raw);
+  if (maxGuest && count > maxGuest) return { message: `A capacidade deste espaço é ${maxGuest}.` };
+  return { value: String(count) };
 }

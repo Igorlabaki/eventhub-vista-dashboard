@@ -21,6 +21,13 @@ export function formatAmountInput(amount: number): string {
   return amount.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+export function maskAmountInput(raw: string): string {
+  const digits = raw.replace(/\D/g, "");
+  if (!digits || Number(digits) === 0) return "";
+  const amount = Number(digits) / 100;
+  return amount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
 export function amountRangeCommit(minRaw: string, maxRaw: string): {
   minAmount?: number;
   maxAmount?: number;

@@ -79,6 +79,7 @@ export function TextList({
 
       <div className={cn("space-y-4", className)}>
         <FilterList
+          listId="textos"
           items={texts}
           filterBy={(text, query) =>
             text.title?.toLowerCase().includes(query.toLowerCase()) ||

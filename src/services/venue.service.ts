@@ -2,6 +2,7 @@ import { api } from '@/lib/axios';
 import type { VenueDomainView } from '@/lib/venue-domain';
 import type { EditorVenueLink, VenueLinkRow } from '@/lib/venue-link';
 import type { VenuePresentation } from '@/lib/venue-presentation';
+import type { WeekdayPricing } from '@/types/venue';
 import { 
   CreateVenueDTO, 
   VenueListResponse, 
@@ -184,6 +185,13 @@ export const venueService = {
     return response.data;
   },
 
+  getWeekdayPricing: async (venueId: string, signal?: AbortSignal) => {
+    const response = await api.get<{ data: WeekdayPricing }>(
+      `/venue/analytics/${encodeURIComponent(venueId)}/weekday-pricing`, { signal },
+    );
+    return response.data.data;
+  },
+
   getVenueAnalysisByMonth: async ({ venueId, year, approved, average }: GetVenueAnalysisByMonthParams) => {
     const response = await api.get<VenueAnalysisByMonthResponse>(`/venue/analysisByMonth?venueId=${venueId}&year=${year}${approved ? `&approved=${approved}` : ''}${average ? '&average=true' : ''}`);
     return response.data;
@@ -321,4 +329,4 @@ export const venueService = {
     );
     return response.data.data;
   },
-}; 
+};

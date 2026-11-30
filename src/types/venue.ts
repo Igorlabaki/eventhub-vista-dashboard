@@ -520,3 +520,32 @@ export interface ReportBlockResponse<T> {
   count: number;
   type: string;
 }
+export type WeekdayPricingPeriod = { startDate: string; endDateExclusive: string };
+
+export type WeekdayPricing = {
+  selectedPeriod: WeekdayPricingPeriod | null;
+  recommendationPeriod: WeekdayPricingPeriod | null;
+  denominatorBasis: "CALENDAR_DATES";
+  conversionMaturityDays: number;
+  minimumHistoricalEvents: number;
+  minimumHistoricalDatesPerWeekday: number;
+  historicalClosedEvents: number;
+  pricingModel: "PER_DAY" | "PER_PERSON" | "PER_PERSON_DAY" | "PER_PERSON_HOUR" | "TIERED";
+  basePriceInCents: number | null;
+  currency: "BRL";
+  days: Array<{
+    isoWeekday: number;
+    closedEvents: number;
+    recordedQuotes: number;
+    matureQuotes: number;
+    convertedMatureQuotes: number;
+    conversionRate: number | null;
+    historicalClosedEvents: number;
+    historicalDates: number;
+    historicalEventsPerDate: number | null;
+    historicalIndex: number | null;
+    adjustmentPercent: -15 | -8 | 0 | 8 | 15 | null;
+    suggestedPriceInCents: number | null;
+    unavailableReason: "INSUFFICIENT_HISTORY" | "MISSING_BASE_PRICE" | "TIER_REQUIRED" | null;
+  }>;
+};

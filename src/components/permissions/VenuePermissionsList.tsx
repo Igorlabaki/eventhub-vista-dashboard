@@ -36,6 +36,7 @@ export function VenuePermissionsList({
   return (
     <div className="">
       <FilterList
+        listId="permissoes-espaco"
         items={venues}
         filterBy={(venue, query) => 
           venue.name.toLowerCase().includes(query.toLowerCase())

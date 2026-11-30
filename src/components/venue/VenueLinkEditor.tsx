@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useListFilterState } from "@/hooks/useListFilterState";
 import { Eye, Link2, Pencil, Search, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LinkTreeShareActions } from "@/components/venue/LinkTreeShareActions";
@@ -175,8 +176,8 @@ export function VenueLinkCreateForm({
 }
 
 export function VenueLinkEditor({ rows, onChange, name = "", source = {} }: VenueLinkEditorProps) {
-    const [query, setQuery] = useState("");
-    const [visibility, setVisibility] = useState<VenueLinkVisibility>("all");
+    const [filter, setFilter] = useListFilterState("redes", { query: "", visibility: "all" as VenueLinkVisibility });
+    const { query, visibility } = filter;
     const [modal, setModal] = useState<UrlModal | null>(null);
     const [creating, setCreating] = useState(false);
     const [draftKind, setDraftKind] = useState<VenueLinkKind | "">("");
@@ -216,7 +217,7 @@ export function VenueLinkEditor({ rows, onChange, name = "", source = {} }: Venu
                         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
                             value={query}
-                            onChange={(event) => setQuery(event.target.value)}
+                            onChange={(event) => setFilter((current) => ({ ...current, query: event.target.value }))}
                             placeholder="Buscar redes..."
                             aria-label="Buscar redes"
                             className="h-10 rounded-full bg-white pl-9"
@@ -242,7 +243,7 @@ export function VenueLinkEditor({ rows, onChange, name = "", source = {} }: Venu
                             aria-label="Visibilidade"
                             className="bg-transparent pr-1 outline-none"
                             value={visibility}
-                            onChange={(event) => setVisibility(event.target.value as VenueLinkVisibility)}
+                            onChange={(event) => setFilter((current) => ({ ...current, visibility: event.target.value as VenueLinkVisibility }))}
                         >
                             <option value="all">Todas</option>
                             <option value="visible">No link tree</option>

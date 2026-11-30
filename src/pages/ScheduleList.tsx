@@ -24,6 +24,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { wallClockDateBr, wallClockTime } from "@/lib/wall-clock-datetime";
+import { useListFilterState } from "@/hooks/useListFilterState";
 const getHourString = (date?: Date) => date ? new Date(date).toISOString().substring(11, 16) : undefined;
 
 // Função utilitária para extrair hora de uma string de data ou hora
@@ -45,7 +46,8 @@ export function ScheduleListPage() {
   const [description, setDescription] = useState("");
   const schedules = useScheduleStore((s) => s.schedules);
   const [scheduleList, setScheduleList] = useState<(CreateScheduleDTO & { id?: string })[]>(schedules);
-  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useListFilterState("programacao", { search: "" });
+  const search = filter.search;
   const [loading, setLoading] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -307,7 +309,7 @@ export function ScheduleListPage() {
                   className={surface.inputClassName}
                   placeholder="Nome da atração"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => setFilter({ search: e.target.value })}
                 />
                 <div className="mt-4 max-h-[400px] overflow-y-auto">
                   {filteredSchedules.length === 0 ? (

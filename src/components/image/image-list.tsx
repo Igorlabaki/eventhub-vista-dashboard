@@ -77,6 +77,7 @@ export function ImageList({
     <>
       <div className={cn("space-y-4", className)}>
         <FilterList
+          listId="imagens"
           items={images}
           filterBy={(image, query) =>
             (image.description || "").toLowerCase().includes(query.toLowerCase()) ||

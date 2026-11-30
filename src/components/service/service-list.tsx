@@ -87,6 +87,7 @@ export function ServiceList({
 
       <div className={cn("space-y-4", className)}>
         <FilterList
+          listId="servicos"
           items={services}
           filterBy={(service, query) =>
             service.name.toLowerCase().includes(query.toLowerCase())

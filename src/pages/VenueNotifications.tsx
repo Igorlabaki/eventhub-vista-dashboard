@@ -16,6 +16,8 @@ import { ptBR } from "date-fns/locale";
 import { Bell, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useListFilterState } from "@/hooks/useListFilterState";
+import { settleCommittedText } from "@/lib/list-filter-text";
 
 const typeOptions: { value: "" | NotificationType; label: string }[] = [
   { value: "", label: "Todos" },
@@ -39,23 +41,22 @@ export default function VenueNotifications() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { id: venueId = "" } = useParams<{ id: string }>();
-  const [searchInput, setSearchInput] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [type, setType] = useState<"" | NotificationType>("");
-  const [readFilter, setReadFilter] = useState<"" | "true" | "false">("");
-  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useListFilterState("notificacoes", {
+    searchInput: "",
+    searchTerm: "",
+    type: "" as "" | NotificationType,
+    readFilter: "" as "" | "true" | "false",
+    page: 1,
+  });
+  const { searchInput, searchTerm, type, readFilter, page } = filter;
   const [markError, setMarkError] = useState<string | null>(null);
 
   useEffect(() => {
     const handle = setTimeout(() => {
-      const next = searchInput.trim();
-      setSearchTerm((current) => {
-        if (current !== next) setPage(1);
-        return next;
-      });
+      setFilter((current) => settleCommittedText(current, current.searchInput));
     }, 300);
     return () => clearTimeout(handle);
-  }, [searchInput]);
+  }, [searchInput, setFilter]);
 
   const listQuery = useGetNotificationsList(venueId, {
     q: searchTerm || undefined,
@@ -72,7 +73,7 @@ export default function VenueNotifications() {
   useEffect(() => {
     if (!pagination) return;
     if (pagination.totalPages > 0 && page > pagination.totalPages) {
-      setPage(pagination.totalPages);
+      setFilter((current) => ({ ...current, page: pagination.totalPages }));
     }
   }, [pagination, page]);
 
@@ -104,7 +105,7 @@ export default function VenueNotifications() {
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
+                onChange={(event) => setFilter((current) => ({ ...current, searchInput: event.target.value }))}
                 placeholder="Buscar notificação..."
                 className="h-10 rounded-full bg-white pl-9"
               />
@@ -116,8 +117,8 @@ export default function VenueNotifications() {
                 className="bg-transparent pr-1 outline-none"
                 value={type}
                 onChange={(event) => {
-                  setType(event.target.value as "" | NotificationType);
-                  setPage(1);
+                  const type = event.target.value as "" | NotificationType;
+                  setFilter((current) => ({ ...current, type, page: 1 }));
                 }}
               >
                 {typeOptions.map((option) => (
@@ -132,8 +133,8 @@ export default function VenueNotifications() {
                 className="bg-transparent pr-1 outline-none"
                 value={readFilter}
                 onChange={(event) => {
-                  setReadFilter(event.target.value as "" | "true" | "false");
-                  setPage(1);
+                  const readFilter = event.target.value as "" | "true" | "false";
+                  setFilter((current) => ({ ...current, readFilter, page: 1 }));
                 }}
               >
                 <option value="">Todas</option>
@@ -214,7 +215,7 @@ export default function VenueNotifications() {
         <ProposalListPager
           page={pagination?.page ?? page}
           totalPages={pagination?.totalPages ?? 0}
-          onPageChange={setPage}
+          onPageChange={(next) => setFilter((current) => ({ ...current, page: next }))}
         />
       </div>
     </DashboardLayout>

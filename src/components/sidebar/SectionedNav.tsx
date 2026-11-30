@@ -52,7 +52,7 @@ export function SectionedNav({
       <div
         data-nav-scroll="true"
         className={cn(
-          "scrollbar-eventhub min-h-0 flex-1 overflow-y-auto overflow-x-hidden",
+          "scrollbar-eventhub min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain",
           !isCollapsed && "[scrollbar-gutter:stable]",
         )}
       >

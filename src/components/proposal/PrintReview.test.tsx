@@ -41,9 +41,24 @@ describe("painel de revisão", () => {
     }
     expect(person).toContain("Convidados");
     expect(person).toContain("Data do evento");
+    expect(person).not.toContain('id="print-review-guestNumber"');
     expect(day).toContain("Hóspedes");
     expect(day).toContain("Check-out");
+    expect(day).toContain('id="print-review-endDay"');
     expect(day).toContain("Pendente");
+  });
+
+  it("abre a data, o horário e o WhatsApp para correção", () => {
+    const open = { ...snapshot, dirty: {} };
+    const html = render(reviewPrint({ modality: "per-person", suggestions, snapshot: open }), open);
+    expect(html).toContain('id="print-review-date"');
+    expect(html).toContain('type="date"');
+    expect(html).toContain('value="2026-12-16"');
+    expect(html).toContain('id="print-review-startHour"');
+    expect(html).toContain('id="print-review-whatsapp"');
+    expect(html).toContain('type="tel"');
+    expect(html).toContain("Aniversário");
+    expect(html).toContain("Não aplicar");
   });
 
   it("pede o ano quando a data veio incompleta", () => {
@@ -80,10 +95,11 @@ describe("painel de revisão", () => {
   });
 });
 
-function render(plan: ReturnType<typeof reviewPrint>) {
+function render(plan: ReturnType<typeof reviewPrint>, form: FormSnapshot = snapshot) {
   return renderToStaticMarkup(
     <PrintReviewView
       plan={plan}
+      snapshot={form}
       years={[2026, 2027, 2028, 2029]}
       onYear={() => undefined}
       onApply={() => undefined}

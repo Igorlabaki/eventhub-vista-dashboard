@@ -81,6 +81,7 @@ export function QuestionList({
     <>
       <div className={cn("space-y-4", className)}>
         <FilterList
+          listId="perguntas"
           items={questions}
           filterBy={(question, query) =>
             question.question.toLowerCase().includes(query.toLowerCase())

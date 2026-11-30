@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountRangeCommit, parseAmountInput } from "./budget-amount-range";
+import { amountRangeCommit, maskAmountInput, parseAmountInput } from "./budget-amount-range";
 
 describe("faixa de valor do orcamento", () => {
   it("vazio nao filtra e nao usa zero", () => {
@@ -21,6 +21,17 @@ describe("faixa de valor do orcamento", () => {
 
   it("minimo acima do maximo nao vira consulta", () => {
     expect(amountRangeCommit("5000", "100")).toEqual({ error: "O mínimo está acima do máximo." });
+  });
+
+  it("mascara centavos como dinheiro e nao grava zero", () => {
+    expect(maskAmountInput("")).toBe("");
+    expect(maskAmountInput("0")).toBe("");
+    expect(maskAmountInput("abc")).toBe("");
+    const masked = maskAmountInput("250000");
+    expect(masked.replace(/\s/g, " ")).toBe("R$ 2.500,00");
+    expect(maskAmountInput(masked)).toBe(masked);
+    expect(parseAmountInput(masked).amount).toBe(2500);
+    expect(maskAmountInput("1").replace(/\s/g, " ")).toBe("R$ 0,01");
   });
 
   it("um lado vazio omite so esse lado", () => {

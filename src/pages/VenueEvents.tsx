@@ -15,6 +15,16 @@ import { ProposalListPager } from "@/components/proposal/ProposalListPager";
 import { ProposalListSummaryCards } from "@/components/proposal/ProposalListSummaryCards";
 import { EventDetails } from "@/components/EventDetails";
 import { EventSidebar } from "@/components/EventSidebar";
+import {
+  changeEventMonth,
+  changeEventYear,
+  clearEventAmount,
+  eventListFilterDefaults,
+  eventSliderValue,
+  settleEventSearch,
+  type EventSortKey,
+} from "@/lib/event-list-filter";
+import { useListFilterState } from "@/hooks/useListFilterState";
 
 const monthNames = [
   "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
@@ -23,27 +33,28 @@ const monthNames = [
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
-type SortKey = "startDate" | "totalAmount" | "status" | "createdAt";
-
 function daysInMonth(year: number, monthIndex: number) {
   return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
 }
 
 export default function VenueEvents() {
-  const [searchInput, setSearchInput] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
+  const [filter, setFilter] = useListFilterState("eventos", eventListFilterDefaults());
+  const {
+    searchInput,
+    searchTerm,
+    selectedYear,
+    selectedMonth,
+    selectedDay,
+    amountFloorCommit,
+    page,
+    sortBy,
+    sortDir,
+  } = filter;
   const [selectedEvent, setSelectedEvent] = useState(null);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { selectedVenue, fetchVenueById } = useVenueStore();
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
-  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
-  const [selectedDay, setSelectedDay] = useState<number | "">("");
-  const [amountFloorCommit, setAmountFloorCommit] = useState<number | null>(null);
   const [sliderDraft, setSliderDraft] = useState<number | null>(null);
-  const [page, setPage] = useState(1);
-  const [sortBy, setSortBy] = useState<SortKey>("startDate");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const { id: venueIdParam } = useParams();
   const { user } = useUserStore();
   const { currentUserVenuePermission } = useUserVenuePermissionStore();
@@ -74,20 +85,16 @@ export default function VenueEvents() {
 
   useEffect(() => {
     const handle = setTimeout(() => {
-      const next = searchInput.trim();
-      setSearchTerm((current) => {
-        if (current !== next) setPage(1);
-        return next;
-      });
+      setFilter((current) => settleEventSearch(current, current.searchInput));
     }, 300);
     return () => clearTimeout(handle);
-  }, [searchInput]);
+  }, [searchInput, setFilter]);
 
   const amountFloor = typeof selectedVenue?.minimumPrice === "number" ? selectedVenue.minimumPrice : 0;
   const amountCeiling = eventListSummary?.amountMax ?? amountFloor;
   const sliderDisabled = eventListSummary == null || amountCeiling <= amountFloor;
   const sliderMax = amountCeiling > amountFloor ? amountCeiling : amountFloor + 1;
-  const sliderShown = sliderDraft ?? amountFloorCommit ?? amountFloor;
+  const sliderShown = eventSliderValue(sliderDraft, amountFloorCommit, amountFloor);
   const minAmountFilter = amountFloorCommit != null && amountFloorCommit > amountFloor ? amountFloorCommit : undefined;
 
   const eventQuery = () => ({
@@ -114,33 +121,23 @@ export default function VenueEvents() {
     }
   }, [selectedVenue, venueIdParam, user?.id, fetchVenueById]);
 
-  const resetAmount = () => {
-    setAmountFloorCommit(null);
-    setSliderDraft(null);
-  };
-
   const changeMonth = (month: number) => {
-    setSelectedMonth(month);
-    setSelectedDay("");
-    resetAmount();
-    setPage(1);
+    setSliderDraft(null);
+    setFilter((current) => changeEventMonth(current, month));
   };
 
   const changeYear = (year: number) => {
-    setSelectedYear(year);
-    setSelectedDay("");
-    resetAmount();
-    setPage(1);
+    setSliderDraft(null);
+    setFilter((current) => changeEventYear(current, year));
   };
 
-  const changeSort = (next: SortKey) => {
-    setPage(1);
-    if (next === sortBy) {
-      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
-      return;
-    }
-    setSortBy(next);
-    setSortDir("asc");
+  const changeSort = (next: EventSortKey) => {
+    setFilter((current) => {
+      if (next === current.sortBy) {
+        return { ...current, page: 1, sortDir: current.sortDir === "asc" ? "desc" : "asc" };
+      }
+      return { ...current, page: 1, sortBy: next, sortDir: "asc" };
+    });
   };
 
   const retry = () => {
@@ -163,7 +160,7 @@ export default function VenueEvents() {
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
+            onChange={(event) => setFilter((current) => ({ ...current, searchInput: event.target.value }))}
             placeholder="Buscar eventos..."
             className="h-10 rounded-full bg-white pl-9"
           />
@@ -179,9 +176,9 @@ export default function VenueEvents() {
               value={selectedDay}
               onChange={(event) => {
                 const value = event.target.value;
-                setSelectedDay(value === "" ? "" : Number(value));
-                resetAmount();
-                setPage(1);
+                const selectedDay = value === "" ? "" : Number(value);
+                setSliderDraft(null);
+                setFilter((current) => ({ ...clearEventAmount(current), selectedDay, page: 1 }));
               }}
             >
               <option value="">Todos</option>
@@ -205,8 +202,11 @@ export default function VenueEvents() {
                 onValueCommit={(value) => {
                   const next = value[0] ?? amountFloor;
                   setSliderDraft(null);
-                  setAmountFloorCommit(next > amountFloor ? next : null);
-                  setPage(1);
+                  setFilter((current) => ({
+                    ...current,
+                    amountFloorCommit: next > amountFloor ? next : null,
+                    page: 1,
+                  }));
                 }}
               />
               <span className="shrink-0 text-sm font-medium tabular-nums">{money.format(sliderShown)}</span>
@@ -250,7 +250,7 @@ export default function VenueEvents() {
       <ProposalListPager
         page={eventListPagination?.page ?? page}
         totalPages={eventListPagination?.totalPages ?? 0}
-        onPageChange={setPage}
+        onPageChange={(next) => setFilter((current) => ({ ...current, page: next }))}
       />
     </>
   );

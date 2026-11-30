@@ -18,6 +18,8 @@ import { PARTNER_CATEGORIES, PARTNER_CATEGORY_LABELS } from "@/lib/partner-categ
 import { createIndicationSync, toggleIndication } from "@/lib/proposal-indication-sync";
 import { proposalService } from "@/services/proposal.service";
 import { useContactStore } from "@/store/contactStore";
+import { useListFilterState } from "@/hooks/useListFilterState";
+import { settleCommittedText } from "@/lib/list-filter-text";
 import { useVenueStore } from "@/store/venueStore";
 import { ContactType } from "@/types/contact";
 import { proposalClientUrl } from "@/lib/proposal-public-url";
@@ -42,10 +44,13 @@ export default function SendSuppliers() {
     fetchContacts,
   } = useContactStore();
   const { toast } = useToast();
-  const [searchInput, setSearchInput] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [category, setCategory] = useState<"" | PartnerCategory>("");
-  const [page, setPage] = useState(1);
+  const [filter, setFilter] = useListFilterState("parceiros", {
+    searchInput: "",
+    searchTerm: "",
+    category: "" as "" | PartnerCategory,
+    page: 1,
+  });
+  const { searchInput, searchTerm, category, page } = filter;
   const [selected, setSelected] = useState<string[]>([]);
   const [indicationsReady, setIndicationsReady] = useState(false);
   const [pageError, setPageError] = useState(false);
@@ -103,14 +108,10 @@ export default function SendSuppliers() {
 
   useEffect(() => {
     const handle = setTimeout(() => {
-      const next = searchInput.trim();
-      setSearchTerm((current) => {
-        if (current !== next) setPage(1);
-        return next;
-      });
+      setFilter((current) => settleCommittedText(current, current.searchInput));
     }, 300);
     return () => clearTimeout(handle);
-  }, [searchInput]);
+  }, [searchInput, setFilter]);
 
   useEffect(() => {
     if (!venue?.id) return;
@@ -136,7 +137,7 @@ export default function SendSuppliers() {
   useEffect(() => {
     if (!contactListPagination) return;
     if (contactListPagination.totalPages > 0 && page > contactListPagination.totalPages) {
-      setPage(contactListPagination.totalPages);
+      setFilter((current) => ({ ...current, page: contactListPagination.totalPages }));
     }
   }, [contactListPagination, page]);
 
@@ -191,7 +192,7 @@ export default function SendSuppliers() {
               <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
+                onChange={(event) => setFilter((current) => ({ ...current, searchInput: event.target.value }))}
                 placeholder="Buscar parceiros..."
                 className="h-10 rounded-full bg-white pl-9"
               />
@@ -203,8 +204,8 @@ export default function SendSuppliers() {
                 className="bg-transparent pr-1 outline-none"
                 value={category}
                 onChange={(event) => {
-                  setCategory(event.target.value as "" | PartnerCategory);
-                  setPage(1);
+                  const category = event.target.value as "" | PartnerCategory;
+                  setFilter((current) => ({ ...current, category, page: 1 }));
                 }}
               >
                 <option value="">Todas</option>
@@ -268,7 +269,7 @@ export default function SendSuppliers() {
         <ProposalListPager
           page={contactListPagination?.page ?? page}
           totalPages={listIsOurs ? contactListPagination?.totalPages ?? 0 : 0}
-          onPageChange={setPage}
+          onPageChange={(next) => setFilter((current) => ({ ...current, page: next }))}
         />
       </div>
     </DashboardLayout>

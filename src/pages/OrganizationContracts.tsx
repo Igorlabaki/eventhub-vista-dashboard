@@ -33,6 +33,7 @@ import { Venue } from "@/components/ui/venue-list";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { useUserStore } from "@/store/userStore";
 import { useUserOrganizationPermissionStore } from "@/store/userOrganizationPermissionStore";
+import { useListFilterState } from "@/hooks/useListFilterState";
 import AccessDenied from "@/components/accessDenied";
 
 type ContractClausePayload = { text: string; title: string; position: number };
@@ -47,11 +48,14 @@ type ContractPayload = {
 export default function OrganizationContracts() {
   const { id: organizationId } = useParams<{ id: string }>();
   const { toast } = useToast();
-  const [activeTab, setActiveTab] = useState("clausulas");
+  const [filter, setFilter] = useListFilterState("contratos-pagina", {
+    activeTab: "clausulas",
+    searchQuery: "",
+  });
+  const { activeTab, searchQuery } = filter;
   const { clauses, isLoading: isLoadingClauses, fetchClauses } = useClauseStore();
   const [selectedAttachment, setSelectedAttachment] = useState<Attachment | null | undefined>(undefined);
   const [selectedContract, setSelectedContract] = useState<Contract | null>(null);
-  const [searchQuery, setSearchQuery] = useState("");
   const [isCreatingClause, setIsCreatingClause] = useState(false);
   const [selectedClause, setSelectedClause] = useState<Clause | null | undefined>(undefined);
   const { venues, isLoading: isLoadingVenues, fetchVenues } = useVenueStore();
@@ -145,10 +149,10 @@ export default function OrganizationContracts() {
 
   return (
     <DashboardLayout title="Contratos" subtitle="Gerencie os contratos da sua organização">
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+      <Tabs value={activeTab} onValueChange={(tab) => setFilter((current) => ({ ...current, activeTab: tab }))} className="w-full">
         <ContractHeader
           activeTab={activeTab}
-          onTabChange={setActiveTab}
+          onTabChange={(tab) => setFilter((current) => ({ ...current, activeTab: tab }))}
           onActionClick={
             activeTab === "clausulas"
               ? handleCreateClause
@@ -168,7 +172,7 @@ export default function OrganizationContracts() {
             organizationId={organizationId || ""}
             venues={venues}
             searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
+            setSearchQuery={(searchQuery) => setFilter((current) => ({ ...current, searchQuery }))}
             selectedAttachment={selectedAttachment}
             setSelectedAttachment={setSelectedAttachment}
           />

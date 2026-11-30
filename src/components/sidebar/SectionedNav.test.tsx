@@ -130,11 +130,16 @@ describe("SectionedNav", () => {
     const scrollClass = (html: string) =>
       html.match(/data-nav-scroll="true" class="([^"]+)"/)?.[1] ?? "";
 
-    const open = scrollClass(markup("/venue/1"));
+    const openHtml = markup("/venue/1");
+    const open = scrollClass(openHtml);
     expect(open).toContain("scrollbar-eventhub");
     expect(open).toContain("overflow-y-auto");
     expect(open).toContain("overflow-x-hidden");
+    expect(open).toContain("overscroll-y-contain");
     expect(open).toContain("[scrollbar-gutter:stable]");
+    expect(openHtml.indexOf('data-nav-settings="true"')).toBeGreaterThan(
+      openHtml.indexOf('data-nav-scroll="true"'),
+    );
 
     const collapsed = scrollClass(markup("/venue/1", true));
     expect(collapsed).toContain("scrollbar-eventhub");

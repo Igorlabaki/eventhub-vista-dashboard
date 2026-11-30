@@ -47,6 +47,7 @@ export function VenuesList({ venues, isLoading, onCreateClick, organizationId, o
 
   return (
     <FilterList
+      listId="espacos"
       items={venues}
       filterBy={(venue, query) =>
         venue.name.toLowerCase().includes(query.toLowerCase())

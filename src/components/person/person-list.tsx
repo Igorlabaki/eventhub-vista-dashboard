@@ -186,6 +186,7 @@ export function PersonList({
       </div>
       {/* Campo de busca e tabela filtrada */}
       <FilterList
+        listId="pessoas"
         items={persons}
         filterBy={(person, query) =>
           person.name.toLowerCase().includes(query.toLowerCase())

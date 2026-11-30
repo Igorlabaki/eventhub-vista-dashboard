@@ -3,6 +3,7 @@ import * as React from "react"
 import { cn } from "@/lib/utils"
 import { Card, CardContent } from "@/components/ui/card"
 import { SearchInput } from "@/components/ui/search-input"
+import { useListFilterState } from "@/hooks/useListFilterState"
 
 export interface User {
   id: string
@@ -51,7 +52,8 @@ export function UserList({
   renderBadge,
   className
 }: UserListProps) {
-  const [searchTerm, setSearchTerm] = React.useState("")
+  const [filter, setFilter] = useListFilterState("user-list", { searchTerm: "" })
+  const searchTerm = filter.searchTerm
 
   const filteredUsers = React.useMemo(() => {
     return users.filter((user) => 
@@ -64,7 +66,8 @@ export function UserList({
     <div className={cn("space-y-4", className)}>
       <SearchInput
         placeholder={searchPlaceholder}
-        onSearch={setSearchTerm}
+        value={searchTerm}
+        onSearch={(searchTerm) => setFilter({ searchTerm })}
       />
 
       <div className="space-y-3">

@@ -11,6 +11,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SidebarNav } from "./SidebarNav";
+import { mobileSidebarSheetClassName } from "./sidebar/mobile-sidebar-sheet";
+import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useOrganizationStore } from "@/store/organizationStore";
 import { authService } from "@/services/auth.service";
 import { useQueryClient } from "@tanstack/react-query";
@@ -29,6 +31,15 @@ export function Header({ title, subtitle }: HeaderProps) {
   const params = useParams();
   
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 768px)");
+    const closeOnDesktop = () => {
+      if (media.matches) setMobileMenuOpen(false);
+    };
+    media.addEventListener("change", closeOnDesktop);
+    return () => media.removeEventListener("change", closeOnDesktop);
+  }, []);
 
   // Verifica se está em uma rota de organização ou venue
   const isOrganizationRoute = location.pathname.includes('/organization/');
@@ -62,18 +73,19 @@ export function Header({ title, subtitle }: HeaderProps) {
   };
 
   return (
-    <>
+    <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
       <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 sm:px-6 border-b bg-white">
         <div className="flex items-center">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="md:hidden"
-            onClick={() => setMobileMenuOpen(true)}
-          >
-            <Menu className="h-6 w-6" />
-            <span className="sr-only">Open menu</span>
-          </Button>
+          <SheetTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="min-h-11 min-w-11 md:hidden"
+            >
+              <Menu className="h-6 w-6" />
+              <span className="sr-only">Open menu</span>
+            </Button>
+          </SheetTrigger>
 
           <div className="ml-4">
             {title && <h1 className="text-xl font-bold text-gray-800">{title}</h1>}
@@ -118,16 +130,16 @@ export function Header({ title, subtitle }: HeaderProps) {
           </DropdownMenu>
         </div>
       </header>
-
-      {/* Mobile navigation */}
-      {mobileMenuOpen && (
-        <div className="fixed inset-0 z-40 flex">
-          <div className="fixed inset-0 bg-black/30" onClick={() => setMobileMenuOpen(false)} />
-          <div className="relative flex w-full max-w-xs flex-1 flex-col ">
-            <SidebarNav showOnMobile={true} onClose={() => setMobileMenuOpen(false)} />
-          </div>
-        </div>
-      )}
-    </>
+      <SheetContent
+        side="left"
+        hideClose
+        overlayClassName="bg-black/30"
+        aria-describedby={undefined}
+        className={mobileSidebarSheetClassName}
+      >
+        <SheetTitle className="sr-only">Menu</SheetTitle>
+        <SidebarNav showOnMobile onClose={() => setMobileMenuOpen(false)} />
+      </SheetContent>
+    </Sheet>
   );
 }

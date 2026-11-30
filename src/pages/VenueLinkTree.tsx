@@ -9,6 +9,7 @@ import { LinkTreeShareActions } from "@/components/venue/LinkTreeShareActions";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
+import { useListFilterState } from "@/hooks/useListFilterState";
 import { handleBackendError } from "@/lib/error-handler";
 import { VENUE_LINK_LABEL, type VenueLinkKind } from "@/lib/venue-link";
 import { saoPauloMonthKey } from "@/lib/public-surface";
@@ -171,6 +172,8 @@ export function VenueLinkTreeView({
     rows,
     query,
     onQuery,
+    visibility: controlledVisibility,
+    onVisibility,
     canEdit,
     onToggle,
     onReorder,
@@ -182,6 +185,8 @@ export function VenueLinkTreeView({
     rows: PanelLink[];
     query: string;
     onQuery: (value: string) => void;
+    visibility?: LinkTreeVisibility;
+    onVisibility?: (value: LinkTreeVisibility) => void;
     canEdit: boolean;
     onToggle: (kind: string) => void;
     onReorder?: (rows: PanelLink[]) => void;
@@ -190,7 +195,9 @@ export function VenueLinkTreeView({
     stats?: VenueLinkStats | null;
     statsState?: StatsState;
 }) {
-    const [visibility, setVisibility] = useState<LinkTreeVisibility>("");
+    const [localVisibility, setLocalVisibility] = useState<LinkTreeVisibility>("");
+    const visibility = onVisibility ? (controlledVisibility ?? "") : localVisibility;
+    const changeVisibility = onVisibility ?? setLocalVisibility;
     const canDrag = linkTreeCanDrag(canEdit, query, visibility);
     const dragging = useRef<string | null>(null);
     const dragMoved = useRef(false);
@@ -222,7 +229,7 @@ export function VenueLinkTreeView({
                             aria-label="Visibilidade"
                             className="bg-transparent pr-1 outline-none"
                             value={visibility}
-                            onChange={(event) => setVisibility(event.target.value as LinkTreeVisibility)}
+                            onChange={(event) => changeVisibility(event.target.value as LinkTreeVisibility)}
                         >
                             <option value="">Todas</option>
                             <option value="on">No link tree</option>
@@ -393,7 +400,8 @@ export default function VenueLinkTree() {
     const canEdit = currentUserVenuePermission?.permissions?.includes(Permissions.EDIT_VENUE_SITE) ?? false;
     const [rows, setRows] = useState<PanelLink[] | null>(null);
     const [venueName, setVenueName] = useState("");
-    const [query, setQuery] = useState("");
+    const [filter, setFilter] = useListFilterState("link-tree", { query: "", visibility: "" as LinkTreeVisibility });
+    const { query, visibility } = filter;
     const [failed, setFailed] = useState(false);
     const [saveState, setSaveState] = useState<SaveState>("idle");
     const [stats, setStats] = useState<VenueLinkStats | null>(null);
@@ -494,7 +502,9 @@ export default function VenueLinkTree() {
                 <VenueLinkTreeView
                     rows={rows}
                     query={query}
-                    onQuery={setQuery}
+                    onQuery={(query) => setFilter((current) => ({ ...current, query }))}
+                    visibility={visibility}
+                    onVisibility={(visibility) => setFilter((current) => ({ ...current, visibility }))}
                     canEdit={canEdit}
                     onToggle={onToggle}
                     onReorder={onReorder}

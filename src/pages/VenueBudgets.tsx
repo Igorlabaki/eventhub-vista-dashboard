@@ -1,8 +1,18 @@
 import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate, useParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
-import { Calendar, Link2, Phone, Plus, Search } from "lucide-react";
-import { amountRangeCommit, formatAmountInput } from "@/lib/budget-amount-range";
+import { Calendar, Phone, Plus, Search } from "lucide-react";
+import { maskAmountInput } from "@/lib/budget-amount-range";
+import {
+  budgetListFilterDefaults,
+  changeBudgetMonth,
+  changeBudgetYear,
+  commitBudgetAmounts,
+  settleBudgetText,
+  type BudgetSortKey,
+  type CreatedWithinDays,
+} from "@/lib/budget-list-filter";
+import { useListFilterState } from "@/hooks/useListFilterState";
 import { BudgetDetails } from "@/components/BudgetDetails";
 import { BudgetSidebar } from "@/components/BudgetSidebar";
 import { useProposalStore } from "@/store/proposalStore";
@@ -17,9 +27,9 @@ import { PerPersonProposalForm } from "@/components/proposal/forms/PerPersonProp
 import { PageHeader } from "@/components/PageHeader";
 import { useUserStore } from "@/store/userStore";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
+import { BudgetFormShareActions } from "@/components/proposal/BudgetFormShareActions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { publicVenueBudgetFormShareUrl } from "@/lib/public-venue-presentation";
 import { useVenueShareHost } from "@/lib/use-venue-share-host";
 import { formatWhatsapp } from "@/lib/whatsapp-mask";
@@ -29,37 +39,37 @@ const monthNames = [
   "Jul", "Ago", "Set", "Out", "Nov", "Dez",
 ];
 
-type SortKey = "startDate" | "totalAmount" | "status" | "createdAt";
-type CreatedWithinDays = "" | "7" | "15" | "30" | "60";
-
 function daysInMonth(year: number, monthIndex: number) {
   return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
 }
 
 export default function VenueBudgets() {
-  const [searchInput, setSearchInput] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [whatsappInput, setWhatsappInput] = useState("");
-  const [whatsappTerm, setWhatsappTerm] = useState("");
+  const [filter, setFilter] = useListFilterState("orcamentos", budgetListFilterDefaults());
+  const {
+    searchInput,
+    searchTerm,
+    whatsappInput,
+    whatsappTerm,
+    selectedYear,
+    selectedMonth,
+    selectedDay,
+    statusFilter,
+    createdWithinDays,
+    minAmountInput,
+    maxAmountInput,
+    minAmount,
+    maxAmount,
+    page,
+    sortBy,
+    sortDir,
+  } = filter;
   const [selectedProposal, setSelectedProposal] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { selectedVenue, fetchVenueById } = useVenueStore();
   const shareHost = useVenueShareHost(selectedVenue?.name);
-  const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
-  const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
-  const [selectedDay, setSelectedDay] = useState<number | "">("");
-  const [statusFilter, setStatusFilter] = useState<"" | "open" | "closed">("");
-  const [createdWithinDays, setCreatedWithinDays] = useState<CreatedWithinDays>("");
-  const [minAmountInput, setMinAmountInput] = useState("");
-  const [maxAmountInput, setMaxAmountInput] = useState("");
-  const [minAmount, setMinAmount] = useState<number | undefined>();
-  const [maxAmount, setMaxAmount] = useState<number | undefined>();
   const [amountError, setAmountError] = useState<string | null>(null);
-  const [page, setPage] = useState(1);
-  const [sortBy, setSortBy] = useState<SortKey>("startDate");
-  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const { id: venueIdParam } = useParams();
   const { user } = useUserStore();
 
@@ -103,25 +113,17 @@ export default function VenueBudgets() {
 
   useEffect(() => {
     const handle = setTimeout(() => {
-      const next = searchInput.trim();
-      setSearchTerm((current) => {
-        if (current !== next) setPage(1);
-        return next;
-      });
+      setFilter((current) => settleBudgetText(current, "search", current.searchInput));
     }, 300);
     return () => clearTimeout(handle);
-  }, [searchInput]);
+  }, [searchInput, setFilter]);
 
   useEffect(() => {
     const handle = setTimeout(() => {
-      const next = whatsappInput.trim();
-      setWhatsappTerm((current) => {
-        if (current !== next) setPage(1);
-        return next;
-      });
+      setFilter((current) => settleBudgetText(current, "whatsapp", current.whatsappInput));
     }, 300);
     return () => clearTimeout(handle);
-  }, [whatsappInput]);
+  }, [whatsappInput, setFilter]);
 
   const approvedFilter = statusFilter === "" ? undefined : statusFilter === "closed";
   const createdWithinDaysFilter = createdWithinDays === "" ? undefined : Number(createdWithinDays) as 7 | 15 | 30 | 60;
@@ -138,8 +140,8 @@ export default function VenueBudgets() {
     sortDir,
     summary: true as const,
     approved: approvedFilter,
-    minAmount,
-    maxAmount,
+    minAmount: minAmount ?? undefined,
+    maxAmount: maxAmount ?? undefined,
     createdWithinDays: createdWithinDaysFilter,
   });
 
@@ -154,50 +156,40 @@ export default function VenueBudgets() {
     }
   }, [selectedVenue, venueIdParam, user?.id, fetchVenueById]);
 
-  const resetAmount = () => {
-    setMinAmountInput("");
-    setMaxAmountInput("");
-    setMinAmount(undefined);
-    setMaxAmount(undefined);
-    setAmountError(null);
+  const commitAmounts = () => {
+    const committed = commitBudgetAmounts(filter);
+    setAmountError(committed.error);
+    setFilter(committed.state);
   };
 
-  const commitAmounts = () => {
-    const next = amountRangeCommit(minAmountInput, maxAmountInput);
-    if (next.error) {
-      setAmountError(next.error);
-      return;
-    }
-    setAmountError(null);
-    setMinAmountInput(next.minAmount === undefined ? "" : formatAmountInput(next.minAmount));
-    setMaxAmountInput(next.maxAmount === undefined ? "" : formatAmountInput(next.maxAmount));
-    if (next.minAmount !== minAmount || next.maxAmount !== maxAmount) setPage(1);
-    setMinAmount(next.minAmount);
-    setMaxAmount(next.maxAmount);
-  };
+  useEffect(() => {
+    const handle = setTimeout(() => {
+      setFilter((current) => {
+        const committed = commitBudgetAmounts(current);
+        setAmountError(committed.error);
+        return committed.state;
+      });
+    }, 300);
+    return () => clearTimeout(handle);
+  }, [minAmountInput, maxAmountInput, setFilter]);
 
   const changeMonth = (month: number) => {
-    setSelectedMonth(month);
-    setSelectedDay("");
-    resetAmount();
-    setPage(1);
+    setAmountError(null);
+    setFilter((current) => changeBudgetMonth(current, month));
   };
 
   const changeYear = (year: number) => {
-    setSelectedYear(year);
-    setSelectedDay("");
-    resetAmount();
-    setPage(1);
+    setAmountError(null);
+    setFilter((current) => changeBudgetYear(current, year));
   };
 
-  const changeSort = (next: SortKey) => {
-    setPage(1);
-    if (next === sortBy) {
-      setSortDir((current) => (current === "asc" ? "desc" : "asc"));
-      return;
-    }
-    setSortBy(next);
-    setSortDir("asc");
+  const changeSort = (next: BudgetSortKey) => {
+    setFilter((current) => {
+      if (next === current.sortBy) {
+        return { ...current, page: 1, sortDir: current.sortDir === "asc" ? "desc" : "asc" };
+      }
+      return { ...current, page: 1, sortBy: next, sortDir: "asc" };
+    });
   };
 
   const retry = () => {
@@ -229,7 +221,7 @@ export default function VenueBudgets() {
             <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
+              onChange={(event) => setFilter((current) => ({ ...current, searchInput: event.target.value }))}
               placeholder="Buscar por nome..."
               aria-label="Buscar por nome"
               className="h-10 rounded-full bg-white pl-9"
@@ -239,29 +231,14 @@ export default function VenueBudgets() {
             <Phone className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               value={whatsappInput}
-              onChange={(event) => setWhatsappInput(formatWhatsapp(event.target.value))}
+              onChange={(event) => setFilter((current) => ({ ...current, whatsappInput: formatWhatsapp(event.target.value) }))}
               placeholder="Buscar por WhatsApp..."
               aria-label="Buscar por WhatsApp"
               inputMode="tel"
               className="h-10 rounded-full bg-white pl-9"
             />
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            className="h-10 shrink-0 rounded-full border-primary/40 bg-white text-primary hover:bg-primary/5 hover:text-primary"
-            onClick={async () => {
-              const link = publicVenueBudgetFormShareUrl(selectedVenue.name, shareHost);
-              await navigator.clipboard.writeText(link);
-              showSuccessToast({
-                title: "Link copiado!",
-                description: "O link para o formulário de orçamento foi copiado.",
-              });
-            }}
-          >
-            <Link2 className="h-4 w-4" />
-            Copiar link do formulário de orçamento
-          </Button>
+          <BudgetFormShareActions url={publicVenueBudgetFormShareUrl(selectedVenue.name, shareHost)} />
           {hasEditPermission() && (
             <>
               <div className="hidden h-8 w-px shrink-0 bg-border lg:block" />
@@ -277,16 +254,16 @@ export default function VenueBudgets() {
           )}
         </div>
 
-        <div className="mt-4 flex flex-col gap-4 border-t pt-4 md:flex-row md:items-center">
-          <label className="flex h-10 shrink-0 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
+        <div className="mt-4 flex w-full flex-col gap-3 border-t pt-4 md:flex-row md:items-center">
+          <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
             Status
             <select
               aria-label="Status"
-              className="bg-transparent pr-1 outline-none"
+              className="min-w-0 flex-1 bg-transparent outline-none"
               value={statusFilter}
               onChange={(event) => {
-                setStatusFilter(event.target.value as "" | "open" | "closed");
-                setPage(1);
+                const statusFilter = event.target.value as "" | "open" | "closed";
+                setFilter((current) => ({ ...current, statusFilter, page: 1 }));
               }}
             >
               <option value="">Todos</option>
@@ -294,15 +271,15 @@ export default function VenueBudgets() {
               <option value="closed">Fechado</option>
             </select>
           </label>
-          <label className="flex h-10 shrink-0 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
+          <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
             Criado há
             <select
               aria-label="Criado há"
-              className="bg-transparent pr-1 outline-none"
+              className="min-w-0 flex-1 bg-transparent outline-none"
               value={createdWithinDays}
               onChange={(event) => {
-                setCreatedWithinDays(event.target.value as CreatedWithinDays);
-                setPage(1);
+                const createdWithinDays = event.target.value as CreatedWithinDays;
+                setFilter((current) => ({ ...current, createdWithinDays, page: 1 }));
               }}
             >
               <option value="">Todos</option>
@@ -312,17 +289,17 @@ export default function VenueBudgets() {
               <option value="60">Últimos 60 dias</option>
             </select>
           </label>
-          <label className="flex h-10 shrink-0 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
-            <Calendar className="h-4 w-4 text-muted-foreground" />
+          <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
+            <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" />
             Dia
             <select
               aria-label="Dia"
-              className="bg-transparent pr-1 outline-none"
+              className="min-w-0 flex-1 bg-transparent outline-none"
               value={selectedDay}
               onChange={(event) => {
                 const value = event.target.value;
-                setSelectedDay(value === "" ? "" : Number(value));
-                setPage(1);
+                const selectedDay = value === "" ? "" : Number(value);
+                setFilter((current) => ({ ...current, selectedDay, page: 1 }));
               }}
             >
               <option value="">Todos</option>
@@ -331,13 +308,13 @@ export default function VenueBudgets() {
               ))}
             </select>
           </label>
-          <label className="flex h-10 min-w-0 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
+          <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
             Mínimo
             <input
               aria-label="Mínimo"
-              inputMode="decimal"
+              inputMode="numeric"
               value={minAmountInput}
-              onChange={(event) => setMinAmountInput(event.target.value)}
+              onChange={(event) => setFilter((current) => ({ ...current, minAmountInput: maskAmountInput(event.target.value) }))}
               onBlur={commitAmounts}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
@@ -346,16 +323,16 @@ export default function VenueBudgets() {
                 }
               }}
               placeholder="R$"
-              className="w-24 bg-transparent outline-none"
+              className="min-w-0 flex-1 bg-transparent outline-none"
             />
           </label>
-          <label className="flex h-10 min-w-0 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
+          <label className="flex h-10 min-w-0 flex-1 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
             Máximo
             <input
               aria-label="Máximo"
-              inputMode="decimal"
+              inputMode="numeric"
               value={maxAmountInput}
-              onChange={(event) => setMaxAmountInput(event.target.value)}
+              onChange={(event) => setFilter((current) => ({ ...current, maxAmountInput: maskAmountInput(event.target.value) }))}
               onBlur={commitAmounts}
               onKeyDown={(event) => {
                 if (event.key === "Enter") {
@@ -364,7 +341,7 @@ export default function VenueBudgets() {
                 }
               }}
               placeholder="R$"
-              className="w-24 bg-transparent outline-none"
+              className="min-w-0 flex-1 bg-transparent outline-none"
             />
           </label>
         </div>
@@ -401,7 +378,7 @@ export default function VenueBudgets() {
       <ProposalListPager
         page={proposalListPagination?.page ?? page}
         totalPages={proposalListPagination?.totalPages ?? 0}
-        onPageChange={setPage}
+        onPageChange={(next) => setFilter((current) => ({ ...current, page: next }))}
       />
     </>
   );

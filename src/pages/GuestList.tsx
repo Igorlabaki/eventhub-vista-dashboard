@@ -23,6 +23,7 @@ import { usePublicListVenue } from "@/components/proposal/usePublicListVenue";
 import { ImportPersonSpreadsheetButton } from "@/components/proposal/ImportPersonSpreadsheetButton";
 import { usePersonSpreadsheetImport } from "@/components/proposal/useImportPersonSpreadsheet";
 import { remainingGuestSlots } from "@/lib/person-spreadsheet";
+import { useListFilterState } from "@/hooks/useListFilterState";
 import { PublicPersonListScroll } from "@/components/proposal/PublicPersonListScroll";
 
 export default function GuestListPage() {
@@ -30,7 +31,8 @@ export default function GuestListPage() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [guestList, setGuestList] = useState<(CreatePersonDTO & { id?: string })[]>([]);
-  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useListFilterState("convidados", { search: "" });
+  const search = filter.search;
   const [loading, setLoading] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -232,7 +234,7 @@ export default function GuestListPage() {
                 className={surface.inputClassName}
                 placeholder="Nome ou e-mail"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => setFilter({ search: e.target.value })}
               />
               <PublicPersonListScroll>
                 {filteredGuests.length === 0 ? (

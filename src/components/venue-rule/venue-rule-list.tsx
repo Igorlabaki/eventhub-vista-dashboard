@@ -40,6 +40,7 @@ export function VenueRuleList({ rules, onCreateClick, onEditClick }: VenueRuleLi
     return (
         <>
             <FilterList
+                listId="regras"
                 items={rules}
                 filterBy={(rule, query) =>
                     `${rule.title ?? ""} ${rule.text}`.toLowerCase().includes(query.toLowerCase())

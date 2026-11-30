@@ -65,6 +65,7 @@ export default function Dashboard() {
         />
       ) : (
         <FilterList
+          listId="organizacoes"
           items={organizations}
           filterBy={(org, query) =>
             org.name.toLowerCase().includes(query.toLowerCase())

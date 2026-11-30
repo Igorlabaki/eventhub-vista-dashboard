@@ -80,6 +80,7 @@ export function ClauseList({
     <>
       <div className={cn("space-y-4", className)}>
         <FilterList
+          listId="clausulas"
           items={clauses}
           filterBy={(clause, query) =>
             clause.title.toLowerCase().includes(query.toLowerCase()) ||

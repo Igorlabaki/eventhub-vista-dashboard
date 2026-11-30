@@ -52,22 +52,6 @@ export function SidebarNav({
     }
   };
 
-  // Controla o scroll da página quando o sidebar está aberto no mobile
-  useEffect(() => {
-    if (showOnMobile) {
-      // Trava o scroll do body
-      document.body.style.overflow = 'hidden';
-    } else {
-      // Restaura o scroll do body
-      document.body.style.overflow = 'unset';
-    }
-
-    // Cleanup function para restaurar o scroll quando o componente for desmontado
-    return () => {
-      document.body.style.overflow = 'unset';
-    };
-  }, [showOnMobile]);
-
   const user = useUserStore((state) => state.user);
   const { selectedVenue, fetchVenueById } = useVenueStore();
   useEffect(() => {
@@ -104,12 +88,13 @@ export function SidebarNav({
 
   return (
     <div
+      data-mobile-nav={showOnMobile ? "true" : undefined}
       className={cn(
-        "flex flex-col h-screen border-r bg-white transition-all duration-300",
-        isCollapsed ? "w-16" : "w-64",
-        showOnMobile ? "block" : "hidden md:flex",
-        showOnMobile && "animate-slide-in-right md:animate-none",
-        !showOnMobile && "animate-slide-out-right md:animate-none"
+        "flex min-h-0 flex-col border-r bg-white",
+        showOnMobile
+          ? "h-full w-full [&_a]:min-h-11 [&_button]:min-h-11 [&_button]:min-w-11"
+          : "h-screen w-64 animate-slide-out-right transition-all duration-300 hidden md:flex md:animate-none",
+        !showOnMobile && isCollapsed && "w-16"
       )}
     >
       <div className="flex h-16 shrink-0 items-center justify-between border-b px-4">
@@ -135,7 +120,7 @@ export function SidebarNav({
           />
         </Button>
         {showOnMobile && onClose && (
-          <Button variant="ghost" size="icon" onClick={onClose}>
+          <Button variant="ghost" size="icon" className="min-h-11 min-w-11" onClick={onClose}>
             <Menu className="h-4 w-4" />
           </Button>
         )}
@@ -207,7 +192,7 @@ export function SidebarNav({
         <div
           className={cn(
             "flex min-h-0 flex-1 flex-col px-2",
-            !sectionedNav && "scrollbar-eventhub overflow-y-auto overflow-x-hidden",
+            !sectionedNav && "scrollbar-eventhub overflow-y-auto overflow-x-hidden overscroll-y-contain",
             !sectionedNav && !isCollapsed && "[scrollbar-gutter:stable]"
           )}
         >

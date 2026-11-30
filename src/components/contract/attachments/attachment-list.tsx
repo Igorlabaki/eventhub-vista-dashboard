@@ -54,6 +54,7 @@ export function AttachmentList({
   return (
     <div className="space-y-4">
       <FilterList
+        listId="anexos"
         items={attachments}
         filterBy={(attachment, query) =>
           attachment.title.toLowerCase().includes(query.toLowerCase())

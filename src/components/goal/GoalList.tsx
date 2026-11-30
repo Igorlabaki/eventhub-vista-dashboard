@@ -57,6 +57,7 @@ export function GoalList({
   return (
     <div className={cn("space-y-4", className)}>
       <FilterList
+        listId="metas"
         items={goals}
         filterBy={(goal, query) =>
           goal.minValue.toString().includes(query) ||

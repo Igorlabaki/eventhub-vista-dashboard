@@ -57,6 +57,7 @@ export function ContractList({
     <>
       <div className={cn("space-y-4", className)}>
         <FilterList
+          listId="contratos"
           items={contracts}
           filterBy={(contract, query) =>
             contract.name.toLowerCase().includes(query.toLowerCase())

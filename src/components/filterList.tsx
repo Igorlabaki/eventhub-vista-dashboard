@@ -1,7 +1,8 @@
-import { useState } from "react";
 import { Input } from "@/components/ui/input";
+import { useListFilterState } from "@/hooks/useListFilterState";
 
 interface FilterListProps<T> {
+  listId: string;
   items: T[];
   filterBy: (item: T, query: string) => boolean;
   placeholder?: string;
@@ -9,13 +10,14 @@ interface FilterListProps<T> {
 }
 
 export function FilterList<T>({
+  listId,
   items,
   filterBy,
   placeholder = "Buscar...",
   children,
 }: FilterListProps<T>) {
-  const [search, setSearch] = useState("");
-
+  const [state, setState] = useListFilterState(listId, { q: "" });
+  const search = state.q ?? "";
   const filtered = items.filter((item) => filterBy(item, search));
 
   return (
@@ -24,7 +26,7 @@ export function FilterList<T>({
         type="text"
         placeholder={placeholder}
         value={search}
-        onChange={(e) => setSearch(e.target.value)}
+        onChange={(event) => setState({ q: event.target.value })}
         className="mb-4 w-full"
       />
       {children(filtered)}

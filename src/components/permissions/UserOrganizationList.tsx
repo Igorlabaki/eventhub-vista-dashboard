@@ -53,6 +53,7 @@ export function UserOrganizationList({
   return (
     <>
       <FilterList
+        listId="usuarios-organizacao"
         items={userOrganizations}
         filterBy={(userOrganization, query) => 
           userOrganization?.user?.username?.toLowerCase().includes(query.toLowerCase()) ||

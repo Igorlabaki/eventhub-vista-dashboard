@@ -93,6 +93,7 @@ export function ExpenseList({
     <>
       <div className={cn("space-y-4", className)}>
         <FilterList
+          listId="despesas"
           items={expenses}
           filterBy={(expense, query) =>
             expense.name.toLowerCase().includes(query.toLowerCase()) ||

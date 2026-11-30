@@ -5,13 +5,15 @@ import { VenueSelectionDialog } from "./VenueSelectionDialog";
 import { cn } from "@/lib/utils";
 import { useOwnerStore } from "@/store/ownerStore";
 import { useVenueStore } from "@/store/venueStore";
+import { useListFilterState } from "@/hooks/useListFilterState";
 
 interface OwnersManagerProps {
   organizationId: string;
 }
 
 export function OwnersManager({ organizationId }: OwnersManagerProps) {
-  const [searchTerm, setSearchTerm] = useState("");
+  const [filter, setFilter] = useListFilterState("OwnersManager", { searchTerm: "" });
+  const searchTerm = filter.searchTerm;
   const [isEditing, setIsEditing] = useState(false);
   const [currentOwner, setCurrentOwner] = useState(null);
   const [venueEditDialogOpen, setVenueEditDialogOpen] = useState(false);
@@ -59,7 +61,7 @@ export function OwnersManager({ organizationId }: OwnersManagerProps) {
         <OwnersList
           owners={owners}
           searchTerm={searchTerm}
-          onSearchChange={setSearchTerm}
+          onSearchChange={(searchTerm) => setFilter({ searchTerm })}
           onCreateClick={handleCreateClick}
           onEditClick={handleEdit}
           onEditVenuesClick={handleEditVenues}

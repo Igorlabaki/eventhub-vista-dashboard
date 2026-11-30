@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { useEffect, useState } from "react";
+import { useListFilterState } from "@/hooks/useListFilterState";
 import { Organization } from "@/types/organization";
 import { UserOrganizationList } from "@/components/permissions/UserOrganizationList";
 import { PageHeader } from "@/components/PageHeader";
@@ -64,8 +65,11 @@ export default function OrganizationPermissionsV2() {
 
   const { fetchVenues } = useVenueStore();
   const { id: organizationId } = useParams<{ id: string }>();
-  const [searchEmail, setSearchEmail] = useState("");
-  const [debouncedEmail, setDebouncedEmail] = useState("");
+  const [filter, setFilter] = useListFilterState("permissoes-email", {
+    searchEmail: "",
+    debouncedEmail: "",
+  });
+  const { searchEmail, debouncedEmail } = filter;
   const [selectedUser, setSelectedUser] = useState(null);
   const [addUserDialogOpen, setAddUserDialogOpen] = useState(false);
   const [selectedVenueId, setSelectedVenueId] = useState<string | null>(null);
@@ -163,12 +167,14 @@ export default function OrganizationPermissionsV2() {
   // Debounce para buscar usuário
   useEffect(() => {
     const handler = setTimeout(() => {
-      setDebouncedEmail(searchEmail);
+      setFilter((current) => (
+        current.debouncedEmail === current.searchEmail ? current : { ...current, debouncedEmail: current.searchEmail }
+      ));
     }, 500); // 500ms
     return () => {
       clearTimeout(handler);
     };
-  }, [searchEmail]);
+  }, [searchEmail, setFilter]);
 
   // Chama a busca quando debouncedEmail muda
   useEffect(() => {
@@ -200,7 +206,7 @@ export default function OrganizationPermissionsV2() {
             handleUserClick={handleUserClick}
             handleDeleteUserOrganization={handleDeleteUserOrganization}
             searchEmail={searchEmail}
-            setSearchEmail={setSearchEmail}
+            setSearchEmail={(searchEmail) => setFilter((current) => ({ ...current, searchEmail }))}
             isUserLoading={isUserLoading}
             searchedUser={searchedUser}
             selectedUser={selectedUser}

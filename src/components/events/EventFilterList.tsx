@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
 import { Proposal } from "@/types/proposal";
+import { useListFilterState } from "@/hooks/useListFilterState";
 
 interface EventFilterListProps {
   items: Proposal[];
@@ -16,7 +17,8 @@ export function EventFilterList({
   placeholder = "Buscar...",
   children,
 }: EventFilterListProps) {
-  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useListFilterState("EventFilterList", { query: "" });
+  const query = filter.query;
   const [filteredItems, setFilteredItems] = useState(items);
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export function EventFilterList({
           placeholder={placeholder}
           className="pl-9"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => setFilter({ query: e.target.value })}
         />
       </div>
       {children(filteredItems)}

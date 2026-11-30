@@ -23,13 +23,15 @@ import { usePublicListVenue } from "@/components/proposal/usePublicListVenue";
 import { ImportPersonSpreadsheetButton } from "@/components/proposal/ImportPersonSpreadsheetButton";
 import { usePersonSpreadsheetImport } from "@/components/proposal/useImportPersonSpreadsheet";
 import { PublicPersonListScroll } from "@/components/proposal/PublicPersonListScroll";
+import { useListFilterState } from "@/hooks/useListFilterState";
 
 export default function WorkerListPage() {
   const proposalId = usePublicProposalKey();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [workerList, setWorkerList] = useState<(CreatePersonDTO & { id?: string })[]>([]);
-  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useListFilterState("colaboradores", { search: "" });
+  const search = filter.search;
   const [loading, setLoading] = useState(false);
   const [isInitialLoading, setIsInitialLoading] = useState(true);
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -227,7 +229,7 @@ export default function WorkerListPage() {
                 className={surface.inputClassName}
                 placeholder="Nome ou e-mail"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => setFilter({ search: e.target.value })}
               />
               <PublicPersonListScroll>
                 {filteredWorkers.length === 0 ? (

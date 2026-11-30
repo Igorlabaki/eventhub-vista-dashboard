@@ -40,6 +40,7 @@ export function VenueAmenityList({ amenities, onCreateClick, onEditClick }: Venu
     return (
         <>
             <FilterList
+                listId="caracteristicas"
                 items={amenities}
                 filterBy={(amenity, query) => amenity.name.toLowerCase().includes(query.toLowerCase())}
                 placeholder="Filtrar características..."

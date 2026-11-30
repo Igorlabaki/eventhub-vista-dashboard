@@ -26,8 +26,6 @@ export function PrintImport({
 }) {
   const captureRef = useRef<PrintCaptureHandle>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
-  const snapshotRef = useRef(snapshot);
-  snapshotRef.current = snapshot;
   const [suggestions, setSuggestions] = useState<ReturnType<typeof suggestPrintFields> | null>(null);
   const [year, setYear] = useState<number | undefined>();
   const [session, setSession] = useState(0);
@@ -68,20 +66,15 @@ export function PrintImport({
         <PrintReviewView
           key={session}
           plan={plan}
+          snapshot={snapshot}
+          maxGuest={maxGuest}
           year={year}
           years={yearChoices()}
           onYear={setYear}
           returnFocusRef={triggerRef}
           onCancel={close}
-          onApply={() => {
-            const fresh = reviewPrint({
-              modality,
-              suggestions: suggestions!,
-              snapshot: snapshotRef.current,
-              maxGuest,
-              year,
-            });
-            onApply(fresh.patch);
+          onApply={(patch) => {
+            onApply(patch);
             close();
           }}
         />,

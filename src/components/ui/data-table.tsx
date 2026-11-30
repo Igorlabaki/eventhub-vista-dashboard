@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { useListFilterState } from "@/hooks/useListFilterState"
 
 interface DataTableColumn<T> {
   header: string
@@ -45,7 +46,8 @@ export function DataTable<T>({
   isSelectable = false,
   rowIcon
 }: DataTableProps<T>) {
-  const [searchQuery, setSearchQuery] = React.useState("")
+  const [filter, setFilter] = useListFilterState("data-table", { searchQuery: "" })
+  const searchQuery = filter.searchQuery
   const [sortConfig, setSortConfig] = React.useState<{
     key: string;
     direction: 'ascending' | 'descending';
@@ -99,7 +101,7 @@ export function DataTable<T>({
             <Input
               placeholder={searchPlaceholder}
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => setFilter({ searchQuery: e.target.value })}
               className="pl-9"
             />
             <svg

@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 import { EventCategory, ProposalType, TrafficSource } from "@/types/proposal";
 import { buildQuoteInput } from "@/lib/proposal-quote-input";
 import {
+  editedReviewPatch,
   nextFocusIndex,
   reviewKeyAction,
   reviewPrint,
+  reviewTimeChoices,
   type FormSnapshot,
 } from "./review-print";
 import type { PrintSuggestions } from "./suggest-print-fields";
@@ -61,6 +63,89 @@ describe("revisão no modal", () => {
       tone: "kept",
       detail: "Valor digitado mantido.",
     });
+  });
+
+  it("grava o valor corrigido no modal e ignora o que ficou inválido ou já digitado", () => {
+    const plan = reviewPrint({ modality: "per-person", suggestions: ready(), snapshot: blank() });
+    expect(editedReviewPatch({ plan, snapshot: blank() })).toEqual({ patch: plan.patch, issues: [] });
+
+    const corrected = editedReviewPatch({
+      plan,
+      snapshot: blank(),
+      edits: { date: "2027-01-02", endHour: "12:00", whatsapp: "111", guestNumber: "" },
+    });
+    expect(corrected.patch.date).toBe("2027-01-02");
+    expect(corrected.patch.endHour).toBeUndefined();
+    expect(corrected.patch.whatsapp).toBeUndefined();
+    expect(corrected.patch.guestNumber).toBeUndefined();
+    expect(corrected.patch.startHour).toBe("18:00");
+    expect(corrected.issues.map((issue) => issue.id)).toEqual(["whatsapp", "endHour"]);
+
+    const invalidDate = editedReviewPatch({ plan, snapshot: blank(), edits: { date: "2026-02-31" } });
+    expect(invalidDate.patch.date).toBeUndefined();
+    expect(invalidDate.issues.map((issue) => issue.id)).toContain("date");
+
+    const kept = blank();
+    kept.guestNumber = "12";
+    kept.dirty = { guestNumber: true };
+    const keptPlan = reviewPrint({ modality: "per-person", suggestions: ready(), snapshot: kept });
+    const keptEdit = editedReviewPatch({ plan: keptPlan, snapshot: kept, edits: { guestNumber: "99" } });
+    expect(keptEdit.patch.guestNumber).toBeUndefined();
+    expect(keptEdit.issues).toEqual([]);
+  });
+
+  it("deixa resolver no modal o que veio pendente", () => {
+    const pendingCategory = reviewPrint({
+      modality: "per-person",
+      suggestions: ready({ categoria: { status: "ambiguo", reason: "categorias-conflitantes" } }),
+      snapshot: blank(),
+    });
+    expect(pendingCategory.rows.find((row) => row.id === "eventCategory")?.control).toBe("category");
+    const chosen = editedReviewPatch({
+      plan: pendingCategory,
+      snapshot: blank(),
+      edits: { eventCategory: EventCategory.WEDDING },
+    });
+    expect(chosen.patch.eventCategory).toBe(EventCategory.WEDDING);
+    expect(chosen.issues).toEqual([]);
+
+    const day = reviewPrint({ modality: "per-day", suggestions: ready(), snapshot: blank() });
+    const checkout = editedReviewPatch({
+      plan: day,
+      snapshot: blank(),
+      edits: { endDay: "2026-12-18" },
+    });
+    expect(checkout.patch.endDay).toBe("2026-12-18");
+    expect(checkout.patch.startDay).toBe("2026-12-16");
+
+    const over = reviewPrint({ modality: "per-person", suggestions: ready(), snapshot: blank(), maxGuest: 30 });
+    expect(over.rows.find((row) => row.id === "guestNumber")?.control).toBe("number");
+    const fitted = editedReviewPatch({
+      plan: over,
+      snapshot: blank(),
+      maxGuest: 30,
+      edits: { guestNumber: "20" },
+    });
+    expect(fitted.patch.guestNumber).toBe("20");
+    const stillOver = editedReviewPatch({
+      plan: over,
+      snapshot: blank(),
+      maxGuest: 30,
+      edits: { guestNumber: "40" },
+    });
+    expect(stillOver.patch.guestNumber).toBeUndefined();
+    expect(stillOver.issues[0]?.message).toContain("30");
+
+    expect(reviewTimeChoices("per-day")).not.toContain("23:00");
+    expect(reviewTimeChoices("per-day")).toContain("22:00");
+    const late = reviewPrint({
+      modality: "per-day",
+      suggestions: ready({ fim: { status: "pronto", value: "23:00", reason: "depois-das-22h" } }),
+      snapshot: blank(),
+    });
+    const rejected = editedReviewPatch({ plan: late, snapshot: blank(), edits: { endHour: "23:00" } });
+    expect(rejected.patch.endHour).toBeUndefined();
+    expect(rejected.issues.some((issue) => issue.id === "endHour")).toBe(true);
   });
 
   it("prende o foco no ciclo do teclado e fecha com Esc", () => {

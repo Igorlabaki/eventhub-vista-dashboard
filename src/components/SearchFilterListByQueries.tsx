@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useEffect } from "react";
 import { useDebounce } from "use-debounce";
 import { Input } from "@/components/ui/input";
 import { Search } from "lucide-react";
+import { useListFilterState } from "@/hooks/useListFilterState";
 
 interface EntityQuery {
   name: string;
@@ -23,7 +24,8 @@ export function SearchFilterListByQueries({
   placeholder = "Filtrar...",
   debounceMs = 500,
 }: SearchFilterListByQueriesProps) {
-  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useListFilterState("SearchFilterListByQueries", { query: "" });
+  const query = filter.query;
   const [debouncedQuery] = useDebounce(query, debounceMs);
 
   useEffect(() => {
@@ -41,7 +43,7 @@ export function SearchFilterListByQueries({
       <Search className="h-4 w-4 text-gray-400" />
       <Input
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => setFilter({ query: e.target.value })}
         placeholder={placeholder}
         aria-label={placeholder}
         className="border-none shadow-none focus:ring-0"

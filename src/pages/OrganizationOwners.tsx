@@ -83,6 +83,7 @@ export default function OrganizationOwners() {
             <OwnersListSkeleton />
           ) : (
             <FilterList
+              listId="proprietarios"
               items={owners || []}
               filterBy={filterOwners}
               placeholder="Buscar proprietários..."

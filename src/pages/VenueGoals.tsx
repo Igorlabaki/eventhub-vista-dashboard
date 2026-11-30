@@ -45,6 +45,9 @@ import { useToast } from "@/hooks/use-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
 import { showSuccessToast } from "@/components/ui/success-toast";
 import { useUserStore } from "@/store/userStore";
+import { useQueryClient } from "@tanstack/react-query";
+import { VenueWeekdayPricing } from "@/components/venue/VenueWeekdayPricing";
+import { weekdayPricingKey } from "@/hooks/venue/queries/weekdayPricing";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { Permissions } from "@/types/permissions";
 import AccessDenied from "@/components/accessDenied";
@@ -126,6 +129,7 @@ export default function VenueGoals() {
   const { id: venueId } = useParams<{ id: string }>();
   const { goals, fetchGoals, isLoading: isLoadingGoals, error: goalsError } = useGoalStore();
   const { user } = useUserStore();
+  const queryClient = useQueryClient();
   const { surcharges, discounts, fetchSurcharges, fetchDiscounts, isLoading: isLoadingSeasonalFees, error: feesError } = useSeasonalFeeStore();
   const { periods, fetchPeriods, isLoading: isLoadingPeriods, error: periodsError } = useMinimumPricePeriodStore();
   const [feeDialogOpen, setFeeDialogOpen] = useState(false);
@@ -245,6 +249,7 @@ export default function VenueGoals() {
       const { title, message } = handleBackendSuccess(response, "Preço atualizado com sucesso!");
       showSuccessToast({ title, description: message });
       setIsEditingPricing(false);
+      if (venueId) void queryClient.invalidateQueries({ queryKey: weekdayPricingKey(venueId) });
       
       // Atualiza o venue no store
       if (user?.id) {
@@ -479,6 +484,11 @@ export default function VenueGoals() {
             </TabsContent>
           </Tabs>
         )}
+
+        {venueId && user?.id && currentUserVenuePermission?.venueId === venueId
+          && currentUserVenuePermission.permissions.split(",").some(permission => permission.trim() === "VIEW_VENUE_INFO") && (
+            <VenueWeekdayPricing venueId={venueId} userId={user.id} />
+          )}
 
       </div>
     </DashboardLayout>
