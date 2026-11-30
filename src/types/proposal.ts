@@ -266,11 +266,13 @@ export interface ListProposalParams {
   year?: string;
   day?: string;
   page?: string;
-  sortBy?: "startDate" | "totalAmount" | "status";
+  sortBy?: "startDate" | "totalAmount" | "status" | "createdAt";
   sortDir?: "asc" | "desc";
   summary?: boolean;
   approved?: boolean;
   minAmount?: number;
+  maxAmount?: number;
+  createdWithinDays?: 7 | 15 | 30 | 60;
 }
 
 export interface ProposalListDailyPoint {

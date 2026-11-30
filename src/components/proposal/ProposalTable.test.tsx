@@ -9,9 +9,12 @@ const proposal = {
   id: "p1",
   completeClientName: "Duska Pereira",
   startDate: "2026-11-28T18:00:00.000Z",
+  createdAt: "2026-11-03T15:00:00.000Z",
   totalAmount: 4276,
   status: "FECHADO",
 } as unknown as Proposal;
+
+const createdLabel = new Date("2026-11-03T15:00:00.000Z").toLocaleDateString("pt-BR");
 
 function markup(props: Partial<Parameters<typeof ProposalTable>[0]> = {}) {
   return renderToStaticMarkup(
@@ -30,21 +33,29 @@ function markup(props: Partial<Parameters<typeof ProposalTable>[0]> = {}) {
 }
 
 describe("tabela da listagem", () => {
-  it("orcamentos mostra valor e status", () => {
+  it("orcamentos mostra valor, status e a data de criacao ao lado da data do evento", () => {
     const html = markup();
     expect(html).toContain("Valor Total");
     expect(html).toContain("4.276,00");
     expect(html).toContain("Status");
     expect(html).toContain("Fechado");
+    expect(html.indexOf("Data do Evento")).toBeLessThan(html.indexOf("Criado em"));
+    expect(html).toContain(createdLabel);
   });
 
-  it("eventos mostra valor sem status", () => {
+  it("data de criacao invalida vira traco", () => {
+    const html = markup({ proposals: [{ ...proposal, createdAt: "nope" } as Proposal] });
+    expect(html).toContain(">-</td>");
+  });
+
+  it("eventos mostra valor sem status e sem a coluna de criacao", () => {
     const html = markup({ kind: "events" });
     expect(html).toContain("Duska Pereira");
     expect(html).toContain("Valor Total");
     expect(html).toContain("4.276,00");
     expect(html).not.toContain("Status");
     expect(html).not.toContain("Fechado");
+    expect(html).not.toContain("Criado em");
   });
 
   it("sem VIEW_AMOUNTS esconde a coluna de valor", () => {
@@ -63,6 +74,6 @@ describe("tabela da listagem", () => {
 
     const budgets = markup({ proposals: [] });
     expect(budgets).toContain("Nenhum orçamento encontrado para Nov/2026.");
-    expect(budgets).toContain('colSpan="4"');
+    expect(budgets).toContain('colSpan="5"');
   });
 });

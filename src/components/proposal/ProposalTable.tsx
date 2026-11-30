@@ -4,7 +4,7 @@ import { Proposal } from "@/types/proposal";
 import { wallClockDateBr } from "@/lib/wall-clock-datetime";
 import { ArrowUpDown } from "lucide-react";
 
-type SortKey = "startDate" | "totalAmount" | "status";
+type SortKey = "startDate" | "totalAmount" | "status" | "createdAt";
 
 interface ProposalTableProps {
   proposals: Proposal[];
@@ -31,13 +31,21 @@ function StatusBadge({ status }: { status?: Proposal["status"] }) {
   );
 }
 
-const TableSkeleton = ({ showAmount, showStatus }: { showAmount: boolean; showStatus: boolean }) => (
+function createdAtLabel(value: Proposal["createdAt"] | string | null | undefined) {
+  if (value == null || value === "") return "-";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "-";
+  return date.toLocaleDateString("pt-BR");
+}
+
+const TableSkeleton = ({ showAmount, showStatus, showCreated }: { showAmount: boolean; showStatus: boolean; showCreated: boolean }) => (
   <div className="rounded-2xl border bg-white">
     <Table>
       <TableHeader>
         <TableRow>
           <TableHead>Cliente</TableHead>
           <TableHead>Data do Evento</TableHead>
+          {showCreated && <TableHead>Criado em</TableHead>}
           {showAmount && <TableHead className="text-right">Valor Total</TableHead>}
           {showStatus && <TableHead>Status</TableHead>}
         </TableRow>
@@ -47,6 +55,7 @@ const TableSkeleton = ({ showAmount, showStatus }: { showAmount: boolean; showSt
           <TableRow key={index}>
             <TableCell><Skeleton className="h-4 w-[200px]" /></TableCell>
             <TableCell><Skeleton className="h-4 w-[100px]" /></TableCell>
+            {showCreated && <TableCell><Skeleton className="h-4 w-[100px]" /></TableCell>}
             {showAmount && <TableCell><Skeleton className="ml-auto h-4 w-[120px]" /></TableCell>}
             {showStatus && <TableCell><Skeleton className="h-4 w-[80px]" /></TableCell>}
           </TableRow>
@@ -69,15 +78,16 @@ export function ProposalTable({
   showAmount = true,
 }: ProposalTableProps) {
   const showStatus = kind === "budgets";
+  const showCreated = kind === "budgets";
   const emptyLabel = kind === "events" ? "Nenhum evento encontrado" : "Nenhum orçamento encontrado";
-  const columnCount = 2 + (showAmount ? 1 : 0) + (showStatus ? 1 : 0);
+  const columnCount = 2 + (showCreated ? 1 : 0) + (showAmount ? 1 : 0) + (showStatus ? 1 : 0);
 
   const handleProposalClick = (proposalId: string) => {
     const proposalUrl = `${window.location.origin}/proposal/${proposalId}`;
     window.open(proposalUrl, "_blank", "noopener,noreferrer");
   };
 
-  if (isLoading) return <TableSkeleton showAmount={showAmount} showStatus={showStatus} />;
+  if (isLoading) return <TableSkeleton showAmount={showAmount} showStatus={showStatus} showCreated={showCreated} />;
 
   const sortLabel = (key: SortKey, label: string, alignRight = false) => (
     <button
@@ -98,6 +108,7 @@ export function ProposalTable({
           <TableRow>
             <TableHead>Cliente</TableHead>
             <TableHead>{sortLabel("startDate", "Data do Evento")}</TableHead>
+            {showCreated && <TableHead>{sortLabel("createdAt", "Criado em")}</TableHead>}
             {showAmount && <TableHead className="text-right">{sortLabel("totalAmount", "Valor Total", true)}</TableHead>}
             {showStatus && <TableHead>{sortLabel("status", "Status")}</TableHead>}
           </TableRow>
@@ -112,6 +123,7 @@ export function ProposalTable({
               >
                 <TableCell className="max-w-[220px] font-medium">{proposal.completeClientName}</TableCell>
                 <TableCell>{wallClockDateBr(proposal.startDate)}</TableCell>
+                {showCreated && <TableCell>{createdAtLabel(proposal.createdAt)}</TableCell>}
                 {showAmount && <TableCell className="text-right">{money.format(proposal.totalAmount)}</TableCell>}
                 {showStatus && <TableCell><StatusBadge status={proposal.status} /></TableCell>}
               </TableRow>

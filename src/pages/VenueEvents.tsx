@@ -23,7 +23,7 @@ const monthNames = [
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
 
-type SortKey = "startDate" | "totalAmount" | "status";
+type SortKey = "startDate" | "totalAmount" | "status" | "createdAt";
 
 function daysInMonth(year: number, monthIndex: number) {
   return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();

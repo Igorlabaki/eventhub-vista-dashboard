@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate, useParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Calendar, Link2, Phone, Plus, Search } from "lucide-react";
-import { Slider } from "@/components/ui/slider";
+import { amountRangeCommit, formatAmountInput } from "@/lib/budget-amount-range";
 import { BudgetDetails } from "@/components/BudgetDetails";
 import { BudgetSidebar } from "@/components/BudgetSidebar";
 import { useProposalStore } from "@/store/proposalStore";
@@ -29,9 +29,8 @@ const monthNames = [
   "Jul", "Ago", "Set", "Out", "Nov", "Dez",
 ];
 
-const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
-
-type SortKey = "startDate" | "totalAmount" | "status";
+type SortKey = "startDate" | "totalAmount" | "status" | "createdAt";
+type CreatedWithinDays = "" | "7" | "15" | "30" | "60";
 
 function daysInMonth(year: number, monthIndex: number) {
   return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
@@ -52,8 +51,12 @@ export default function VenueBudgets() {
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
   const [selectedDay, setSelectedDay] = useState<number | "">("");
   const [statusFilter, setStatusFilter] = useState<"" | "open" | "closed">("");
-  const [amountFloorCommit, setAmountFloorCommit] = useState<number | null>(null);
-  const [sliderDraft, setSliderDraft] = useState<number | null>(null);
+  const [createdWithinDays, setCreatedWithinDays] = useState<CreatedWithinDays>("");
+  const [minAmountInput, setMinAmountInput] = useState("");
+  const [maxAmountInput, setMaxAmountInput] = useState("");
+  const [minAmount, setMinAmount] = useState<number | undefined>();
+  const [maxAmount, setMaxAmount] = useState<number | undefined>();
+  const [amountError, setAmountError] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [sortBy, setSortBy] = useState<SortKey>("startDate");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
@@ -120,13 +123,8 @@ export default function VenueBudgets() {
     return () => clearTimeout(handle);
   }, [whatsappInput]);
 
-  const amountFloor = typeof selectedVenue?.minimumPrice === "number" ? selectedVenue.minimumPrice : 0;
-  const amountCeiling = proposalListSummary?.amountMax ?? amountFloor;
-  const sliderDisabled = proposalListSummary == null || amountCeiling <= amountFloor;
-  const sliderMax = amountCeiling > amountFloor ? amountCeiling : amountFloor + 1;
-  const sliderShown = sliderDraft ?? amountFloorCommit ?? amountFloor;
   const approvedFilter = statusFilter === "" ? undefined : statusFilter === "closed";
-  const minAmountFilter = amountFloorCommit != null && amountFloorCommit > amountFloor ? amountFloorCommit : undefined;
+  const createdWithinDaysFilter = createdWithinDays === "" ? undefined : Number(createdWithinDays) as 7 | 15 | 30 | 60;
 
   const proposalQuery = () => ({
     venueId: selectedVenue?.id ?? "",
@@ -140,13 +138,15 @@ export default function VenueBudgets() {
     sortDir,
     summary: true as const,
     approved: approvedFilter,
-    minAmount: minAmountFilter,
+    minAmount,
+    maxAmount,
+    createdWithinDays: createdWithinDaysFilter,
   });
 
   useEffect(() => {
     if (!selectedVenue?.id) return;
     fetchProposals(proposalQuery());
-  }, [selectedVenue?.id, selectedMonth, selectedYear, selectedDay, searchTerm, whatsappTerm, page, sortBy, sortDir, approvedFilter, minAmountFilter]);
+  }, [selectedVenue?.id, selectedMonth, selectedYear, selectedDay, searchTerm, whatsappTerm, page, sortBy, sortDir, approvedFilter, minAmount, maxAmount, createdWithinDaysFilter]);
 
   useEffect(() => {
     if (!selectedVenue && venueIdParam && user?.id) {
@@ -155,8 +155,25 @@ export default function VenueBudgets() {
   }, [selectedVenue, venueIdParam, user?.id, fetchVenueById]);
 
   const resetAmount = () => {
-    setAmountFloorCommit(null);
-    setSliderDraft(null);
+    setMinAmountInput("");
+    setMaxAmountInput("");
+    setMinAmount(undefined);
+    setMaxAmount(undefined);
+    setAmountError(null);
+  };
+
+  const commitAmounts = () => {
+    const next = amountRangeCommit(minAmountInput, maxAmountInput);
+    if (next.error) {
+      setAmountError(next.error);
+      return;
+    }
+    setAmountError(null);
+    setMinAmountInput(next.minAmount === undefined ? "" : formatAmountInput(next.minAmount));
+    setMaxAmountInput(next.maxAmount === undefined ? "" : formatAmountInput(next.maxAmount));
+    if (next.minAmount !== minAmount || next.maxAmount !== maxAmount) setPage(1);
+    setMinAmount(next.minAmount);
+    setMaxAmount(next.maxAmount);
   };
 
   const changeMonth = (month: number) => {
@@ -278,6 +295,24 @@ export default function VenueBudgets() {
             </select>
           </label>
           <label className="flex h-10 shrink-0 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
+            Criado há
+            <select
+              aria-label="Criado há"
+              className="bg-transparent pr-1 outline-none"
+              value={createdWithinDays}
+              onChange={(event) => {
+                setCreatedWithinDays(event.target.value as CreatedWithinDays);
+                setPage(1);
+              }}
+            >
+              <option value="">Todos</option>
+              <option value="7">Últimos 7 dias</option>
+              <option value="15">Últimos 15 dias</option>
+              <option value="30">Últimos 30 dias</option>
+              <option value="60">Últimos 60 dias</option>
+            </select>
+          </label>
+          <label className="flex h-10 shrink-0 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
             <Calendar className="h-4 w-4 text-muted-foreground" />
             Dia
             <select
@@ -287,7 +322,6 @@ export default function VenueBudgets() {
               onChange={(event) => {
                 const value = event.target.value;
                 setSelectedDay(value === "" ? "" : Number(value));
-                resetAmount();
                 setPage(1);
               }}
             >
@@ -297,30 +331,44 @@ export default function VenueBudgets() {
               ))}
             </select>
           </label>
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <span className="shrink-0 text-sm text-muted-foreground">Valor</span>
-            <Slider
-              aria-label="Valor mínimo"
-              className="min-w-0 flex-1"
-              min={amountFloor}
-              max={sliderMax}
-              step={1}
-              disabled={sliderDisabled}
-              value={[Math.min(Math.max(sliderShown, amountFloor), sliderMax)]}
-              onValueChange={(value) => setSliderDraft(value[0] ?? amountFloor)}
-              onValueCommit={(value) => {
-                const next = value[0] ?? amountFloor;
-                setSliderDraft(null);
-                setAmountFloorCommit(next > amountFloor ? next : null);
-                setPage(1);
+          <label className="flex h-10 min-w-0 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
+            Mínimo
+            <input
+              aria-label="Mínimo"
+              inputMode="decimal"
+              value={minAmountInput}
+              onChange={(event) => setMinAmountInput(event.target.value)}
+              onBlur={commitAmounts}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  commitAmounts();
+                }
               }}
+              placeholder="R$"
+              className="w-24 bg-transparent outline-none"
             />
-            <span className="shrink-0 text-sm font-medium tabular-nums">{money.format(sliderShown)}</span>
-          </div>
+          </label>
+          <label className="flex h-10 min-w-0 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
+            Máximo
+            <input
+              aria-label="Máximo"
+              inputMode="decimal"
+              value={maxAmountInput}
+              onChange={(event) => setMaxAmountInput(event.target.value)}
+              onBlur={commitAmounts}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  commitAmounts();
+                }
+              }}
+              placeholder="R$"
+              className="w-24 bg-transparent outline-none"
+            />
+          </label>
         </div>
-        {proposalListSummary != null && amountCeiling <= amountFloor && (
-          <p className="mt-2 text-xs text-muted-foreground">Não há valor acima do mínimo neste período.</p>
-        )}
+        {amountError && <p className="mt-2 text-xs text-red-600">{amountError}</p>}
       </div>
 
       <div className="shrink-0">

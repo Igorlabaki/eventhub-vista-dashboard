@@ -194,6 +194,8 @@ export const proposalService = {
     if (params.summary) queryParams.append('summary', 'true');
     if (params.approved !== undefined) queryParams.append('approved', params.approved.toString());
     if (params.minAmount !== undefined) queryParams.append('minAmount', String(params.minAmount));
+    if (params.maxAmount !== undefined) queryParams.append('maxAmount', String(params.maxAmount));
+    if (params.createdWithinDays !== undefined) queryParams.append('createdWithinDays', String(params.createdWithinDays));
 
     const response = await api.get<ProposalListResponse>(`/proposal/list?${queryParams.toString()}`);
     return response.data;
