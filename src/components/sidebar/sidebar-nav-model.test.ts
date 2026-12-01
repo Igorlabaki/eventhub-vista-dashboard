@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { publicVenuePresentationShareUrl } from "@/lib/public-venue-presentation";
 import { Permissions } from "@/types/permissions";
+import { compareNavLabels } from "./nav-label-width";
 import {
   flatNavItems,
   internalItemHref,
@@ -154,6 +155,46 @@ describe("sidebar por secoes", () => {
       { title: "Entrar em contato", href: "contact", icon, dialog: "contact" },
       { title: "Enviar Orçamento", href: "proposal", icon, dialog: "proposal" },
     ]);
+  });
+
+  it("ordena os itens de cada subtitulo pela largura das letras", () => {
+    const ordered = (sections: typeof venueSections, id: string) =>
+      sections
+        .find((section) => section.id === id)!
+        .items.map((item) => item.title)
+        .sort(compareNavLabels);
+
+    expect(ordered(venueSections, "dia-a-dia")).toEqual([
+      "Agenda",
+      "Eventos",
+      "Visão Geral",
+      "Orçamentos",
+      "Notificações",
+    ]);
+    expect(ordered(venueSections, "comercial")).toEqual([
+      "Serviços",
+      "Contatos",
+      "Despesas",
+      "Relatórios",
+      "Metas/Preços",
+    ]);
+    expect(ordered(venueSections, "a-casa")).toEqual([
+      "Site",
+      "Fotos",
+      "Regras",
+      "Link tree",
+      "Apresentação",
+      "Características",
+    ]);
+    expect(ordered(proposalSections, "orcamento")).toEqual(["Editar", "Visão Geral", "Ver Histórico"]);
+    expect(ordered(proposalSections, "falar-com-o-cliente")).toEqual([
+      "Link do evento",
+      "Indicar parceiros",
+      "Entrar em contato",
+      "Enviar Orçamento",
+    ]);
+    expect(ordered(proposalSections, "fechar")).toEqual(["Agendar Data", "Gerar Contrato", "Efetuar Pagamento"]);
+    expect(ordered(proposalSections, "no-dia")).toEqual(["Documentos", "Programação", "Lista de Presença"]);
   });
 
   it("escolhe a visao geral como primeiro destino quando ela esta permitida", () => {

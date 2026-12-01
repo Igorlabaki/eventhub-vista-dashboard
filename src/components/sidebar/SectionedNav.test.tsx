@@ -203,6 +203,39 @@ describe("SectionedNav", () => {
     expect(html).not.toContain(">Notificações<");
   });
 
+  it("mostra os itens do subtitulo do mais curto ao mais largo", () => {
+    const html = renderToStaticMarkup(
+      <MemoryRouter>
+        <SectionedNav
+          sections={[
+            {
+              id: "comercial",
+              title: "Comercial",
+              alwaysOpen: true,
+              items: [
+                { title: "Metas/Preços", href: "/goals", icon },
+                { title: "Despesas", href: "/expenses", icon },
+                { title: "Serviços", href: "/services", icon },
+                { title: "Relatórios", href: "/reports", icon },
+                { title: "Contatos", href: "/contacts", icon },
+              ],
+            },
+          ]}
+          isCollapsed={false}
+          collapsedMode="always-open"
+          isActive={() => false}
+          onNavigate={() => undefined}
+        />
+      </MemoryRouter>,
+    );
+
+    const positions = ["Serviços", "Contatos", "Despesas", "Relatórios", "Metas/Preços"].map((title) =>
+      html.indexOf(`>${title}<`),
+    );
+    expect(positions.every((position) => position >= 0)).toBe(true);
+    expect([...positions].sort((left, right) => left - right)).toEqual(positions);
+  });
+
   it("no modo recolhido mostra o dia a dia e configuracoes, sem os outros grupos", () => {
     const html = markup("/venue/1", true);
 
