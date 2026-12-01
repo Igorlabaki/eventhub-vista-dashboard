@@ -1,3 +1,4 @@
+import AdminDashboard from "@/pages/AdminDashboard";
 import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -113,6 +114,7 @@ const App = () => {
                 <Route path="*" element={<NotFound />} />
                 <Route path="/" element={<Navigate to="/login" replace />} />
               {/* Organization */}
+                <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
                 <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
                 <Route path="/organization/:id/venues" element={<ProtectedRoute requiredPermission="VIEW_ORG_VENUES"><OrganizationVenues /></ProtectedRoute>} />
                 <Route path="/organization/:id/owners" element={<ProtectedRoute requiredPermission="VIEW_ORG_OWNERS"><OrganizationOwners /></ProtectedRoute>} />

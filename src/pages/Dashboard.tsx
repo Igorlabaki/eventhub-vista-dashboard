@@ -1,3 +1,5 @@
+import { Link } from "react-router-dom";
+import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -13,6 +15,7 @@ import { useVenueStore } from "@/store/venueStore";
 export default function Dashboard() {
   const [isCreating, setIsCreating] = useState(false);
   const { user } = useUserStore();
+  const { access } = useAdminAccess();
   const { organizations, fetchOrganizations, isLoading, error, clearError } = useOrganizationStore();
   const { toast } = useToast();
  
@@ -43,6 +46,11 @@ export default function Dashboard() {
 
   return (
     <DashboardLayout title="Organizações" subtitle="Gerencie suas organizações">
+      {access.data === true && !access.isError && (
+        <Button asChild variant="outline" className="mb-4">
+          <Link to="/admin">Administração geral</Link>
+        </Button>
+      )}
       <PageHeader
         count={organizations.length}
         onCreateClick={handleCreateClick}
