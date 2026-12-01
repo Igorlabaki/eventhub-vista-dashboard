@@ -117,23 +117,35 @@ export function suggestPrintFields(page: OcrPage): PrintSuggestions {
   const question = new Set(body.filter((block) => isQuestionBlock(block.text)));
   const speakers = new Set<string>();
   const pending: string[] = [];
+  const labeled: LabeledLine[] = [];
 
   for (const block of body) {
     if (question.has(block) || isStamp(block.text) || isLinkOnly(block.text)) continue;
     for (const line of block.text.split(/\n/)) {
       const name = speakerName(line);
       if (name) speakers.add(name);
-      if (!isIgnoredLine(line)) pending.push(line);
+      const peeled = peelLabeled(line);
+      if (peeled) {
+        labeled.push(peeled);
+        continue;
+      }
+      if (isIgnoredLine(line) || isBarePrompt(line)) continue;
+      pending.push(line);
     }
   }
 
   const lines = pending.filter((line, index) => !isMenuCluster(pending, index));
 
   const answer = lines.join("\n");
+  const free = parseAnswer(answer);
+  const fromLines = suggestionsFromLabeled(labeled);
   const suggestions: PrintSuggestions = {
-    ...parseAnswer(answer),
-    categoria: collectCategory(answer),
-    origem: collectOrigin(answer),
+    data: mergeDate(fromLines.data, free.data),
+    inicio: mergeClock(fromLines.inicio, free.inicio),
+    fim: mergeClock(fromLines.fim, free.fim),
+    quantidade: mergeQuantity(fromLines.quantidade, free.quantidade),
+    categoria: mergeChoice(fromLines.categoria, collectCategory(answer), "categorias-conflitantes"),
+    origem: mergeChoice(fromLines.origem, collectOrigin(answer), "origens-conflitantes"),
     whatsapp: group
       ? { status: "ausente", reason: "cabecalho-de-grupo" }
       : collectWhatsapp(header.map((block) => block.text).join("\n")),
@@ -333,8 +345,9 @@ function isHeader(block: OcrBlock, page: OcrPage): boolean {
 }
 
 function isQuestionBlock(text: string): boolean {
-  if (QUESTION_MARKERS.some((marker) => fold(text).includes(marker))) return true;
   const lines = text.split(/\n/).map((line) => fold(line)).filter(Boolean);
+  if (lines.some((line) => peelLabeled(line))) return false;
+  if (QUESTION_MARKERS.some((marker) => fold(text).includes(marker))) return true;
   return lines.length >= 2 && lines.every((line) => OPTION.test(line));
 }
 
@@ -366,8 +379,168 @@ function speakerName(line: string): string | null {
   const match = fold(line).match(/^([a-z][a-z ]{1,24}):\s+\S/);
   if (!match) return null;
   const name = match[1].trim();
-  if (SPEAKER_LABELS.has(name)) return null;
+  if (SPEAKER_LABELS.has(name) || matchLabel(name)) return null;
   return name;
+}
+
+type LabeledField = "data" | "inicio" | "fim" | "horario" | "quantidade" | "categoria" | "origem";
+
+type LabeledLine = {
+  field: LabeledField;
+  value: string;
+};
+
+function peelLabeled(line: string): LabeledLine | null {
+  const cleaned = fold(line).replace(/^[•*-]\s*/, "");
+  const colon = cleaned.indexOf(":");
+  if (colon <= 0) return null;
+  const label = cleaned.slice(0, colon).replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  const value = stripLinks(cleaned.slice(colon + 1)).replace(/\s+/g, " ").trim();
+  if (!value) return null;
+  const field = matchLabel(label);
+  if (!field) return null;
+  return { field, value };
+}
+
+function isBarePrompt(line: string): boolean {
+  const cleaned = fold(line).replace(/^[•*-]\s*/, "");
+  const colon = cleaned.indexOf(":");
+  const value = colon === -1 ? "" : cleaned.slice(colon + 1).trim();
+  if (value) return false;
+  const label = (colon === -1 ? cleaned : cleaned.slice(0, colon)).replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  return matchLabel(label) !== null;
+}
+
+function matchLabel(label: string): LabeledField | null {
+  if (/^data( do evento)?$/.test(label)) return "data";
+  if (/^horario d[eo] (inicio|comeco)$/.test(label) || /^(inicio|comeco)$/.test(label)) return "inicio";
+  if (/^horario d[eo] (fim|termino)$/.test(label) || /^(fim|termino)$/.test(label)) return "fim";
+  if (/^horario$/.test(label)) return "horario";
+  if (/^(quantidade( de pessoas)?|numero( estimado)? de (pessoas|convidados)|convidados|pessoas)$/.test(label)) return "quantidade";
+  if (/^(tipo( de evento)?|categoria)$/.test(label)) return "categoria";
+  if (/^(origem|como (nos|voce) conheceu\b.*|por onde (nos|voce) conheceu\b.*|canal pelo qual\b.*)$/.test(label)) return "origem";
+  return null;
+}
+
+function suggestionsFromLabeled(lines: LabeledLine[]): Omit<PrintSuggestions, "whatsapp"> {
+  let data = empty<CivilDate>();
+  let inicio = empty<string>();
+  let fim = empty<string>();
+  let quantidade = empty<number>();
+  let categoria = empty<EventCategory>();
+  let origem = empty<TrafficSource>();
+
+  for (const line of lines) {
+    if (line.field === "data") data = mergeDate(data, collectDates(line.value).field);
+    if (line.field === "inicio" || line.field === "fim") {
+      const parsed = parseDirectedClock(line.value, line.field);
+      inicio = mergeClock(inicio, parsed.inicio);
+      fim = mergeClock(fim, parsed.fim);
+    }
+    if (line.field === "horario") {
+      const times = collectTimes(line.value);
+      if (isEmpty(times.inicio) && isEmpty(times.fim)) continue;
+      inicio = mergeClock(inicio, times.inicio);
+      fim = mergeClock(fim, times.fim);
+    }
+    if (line.field === "quantidade") quantidade = mergeQuantity(quantidade, parseQuantityValue(line.value));
+    if (line.field === "categoria") categoria = mergeChoice(categoria, collectCategory(line.value), "categorias-conflitantes");
+    if (line.field === "origem") origem = mergeChoice(origem, collectOrigin(line.value), "origens-conflitantes");
+  }
+
+  return { data, inicio, fim, quantidade, categoria, origem };
+}
+
+function parseDirectedClock(value: string, side: "inicio" | "fim"): { inicio: FieldSuggestion<string>; fim: FieldSuggestion<string> } {
+  const single = singleClock(value);
+  if (single) {
+    return side === "inicio"
+      ? { inicio: single, fim: empty() }
+      : { inicio: empty(), fim: single };
+  }
+  const times = collectTimes(value);
+  if (!isEmpty(times.inicio) || !isEmpty(times.fim)) return { inicio: times.inicio, fim: times.fim };
+  const invalid: FieldSuggestion<string> = { status: "ausente", reason: "horario-invalido" };
+  return side === "inicio" ? { inicio: invalid, fim: empty() } : { inicio: empty(), fim: invalid };
+}
+
+function singleClock(value: string): FieldSuggestion<string> | null {
+  const match = /^(\d{1,2})(?::(\d{2})|h(\d{2})?)?$/.exec(value.trim());
+  if (!match) return null;
+  const parsed = clock(match[1], match[2] ?? match[3]);
+  if (!parsed) return { status: "ausente", reason: "horario-invalido" };
+  return clockField(parsed);
+}
+
+function parseQuantityValue(value: string): FieldSuggestion<number> {
+  const parsed = collectQuantity(value);
+  if (!isEmpty(parsed)) return parsed;
+  if (/^\d{1,4}$/.test(value)) {
+    const count = Number(value);
+    if (count >= 1) return { status: "pronto", value: count };
+  }
+  return empty();
+}
+
+function mergeDate(left: FieldSuggestion<CivilDate>, right: FieldSuggestion<CivilDate>): FieldSuggestion<CivilDate> {
+  if (isEmpty(left)) return right;
+  if (isEmpty(right)) return left;
+  if (sameDate(left, right)) return preferDate(left, right);
+  return { status: "ambiguo", reason: "datas-conflitantes" };
+}
+
+function sameDate(left: FieldSuggestion<CivilDate>, right: FieldSuggestion<CivilDate>): boolean {
+  if (!left.value || !right.value) return false;
+  if (left.value.day !== right.value.day || left.value.month !== right.value.month) return false;
+  if (left.value.year !== undefined && right.value.year !== undefined && left.value.year !== right.value.year) return false;
+  return left.status !== "ambiguo" && right.status !== "ambiguo";
+}
+
+function preferDate(left: FieldSuggestion<CivilDate>, right: FieldSuggestion<CivilDate>): FieldSuggestion<CivilDate> {
+  const day = left.value?.day ?? right.value?.day;
+  const month = left.value?.month ?? right.value?.month;
+  const year = left.value?.year ?? right.value?.year;
+  if (day === undefined || month === undefined) return { status: "ambiguo", reason: "datas-conflitantes" };
+  if (year === undefined) return { status: "parcial", value: { day, month }, reason: "ano-ausente" };
+  return { status: "pronto", value: { day, month, year } };
+}
+
+function mergeClock(left: FieldSuggestion<string>, right: FieldSuggestion<string>): FieldSuggestion<string> {
+  if (isEmpty(left)) return right;
+  if (isEmpty(right)) return left;
+  if (left.value && right.value && left.value === right.value && left.status !== "ambiguo" && right.status !== "ambiguo") {
+    return left.reason === "depois-das-22h" || right.reason === "depois-das-22h"
+      ? { status: "pronto", value: left.value, reason: "depois-das-22h" }
+      : { status: "pronto", value: left.value };
+  }
+  return { status: "ambiguo", reason: "horarios-conflitantes" };
+}
+
+function mergeQuantity(left: FieldSuggestion<number>, right: FieldSuggestion<number>): FieldSuggestion<number> {
+  if (isEmpty(left)) return right;
+  if (isEmpty(right)) return left;
+  if (left.reason === "quantidade-em-faixa" || right.reason === "quantidade-em-faixa") {
+    return { status: "ambiguo", reason: "quantidade-em-faixa" };
+  }
+  if (left.status === "pronto" && right.status === "pronto" && left.value === right.value) return left;
+  return { status: "ambiguo", reason: "quantidades-conflitantes" };
+}
+
+function mergeChoice<T>(left: FieldSuggestion<T>, right: FieldSuggestion<T>, conflict: string): FieldSuggestion<T> {
+  if (isEmpty(left)) return right;
+  if (isEmpty(right)) return left;
+  if (left.status === "pronto" && right.status === "pronto" && left.value === right.value) {
+    return left.reason ? left : right;
+  }
+  return { status: "ambiguo", reason: conflict };
+}
+
+function isEmpty<T>(field: FieldSuggestion<T>): boolean {
+  return field.status === "ausente" && !field.reason;
+}
+
+function empty<T>(): FieldSuggestion<T> {
+  return { status: "ausente" };
 }
 
 function containsEventSignal(text: string): boolean {

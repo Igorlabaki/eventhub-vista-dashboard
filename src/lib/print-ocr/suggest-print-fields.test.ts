@@ -232,6 +232,80 @@ describe("categoria, WhatsApp e origem", () => {
   });
 });
 
+describe("roteiro preenchido linha a linha", () => {
+  const gloria = [
+    "Nome: Glória",
+    "• Data do evento: 19/12",
+    "• Horario do inicio: 15h",
+    "• Horario do fim: 21h",
+    "• Tipo de evento (casamentos, aniversario, corporativo): corporativo",
+    "• Número estimado de convidados: 70",
+    "• Como você conheceu o AR756 (Instagram, Facebook, TikTok, Google ou outro)",
+  ].join("\n");
+
+  it("lê o roteiro da Glória e deixa os exemplos do enunciado de fora", () => {
+    const result = suggestPrintFields(page([
+      ["Glória", 70, 8, 180, 22],
+      ["+55 11 93351-2029", 70, 34, 180, 22],
+      [gloria, 16, 200, 300, 240],
+    ]));
+
+    expect(result.data).toEqual({ status: "parcial", value: { day: 19, month: 12 }, reason: "ano-ausente" });
+    expect(result.inicio).toEqual({ status: "pronto", value: "15:00" });
+    expect(result.fim).toEqual({ status: "pronto", value: "21:00" });
+    expect(result.quantidade).toEqual({ status: "pronto", value: 70 });
+    expect(result.categoria).toEqual({
+      status: "pronto",
+      value: EventCategory.CORPORATE,
+      reason: "somente-tipo-evento",
+    });
+    expect(result.origem).toEqual({ status: "ausente" });
+    expect(result.whatsapp).toEqual({ status: "pronto", value: "(11) 93351-2029" });
+  });
+
+  it("lê relógio avulso, intervalo no rótulo horário e origem só no valor", () => {
+    const clocks = suggestPrintFields(page([[
+      "Horário do início: 15h30\nHorário de término: 21:00\nQuantidade: 40",
+      20, 200, 260, 80,
+    ]]));
+    expect(clocks.inicio).toEqual({ status: "pronto", value: "15:30" });
+    expect(clocks.fim).toEqual({ status: "pronto", value: "21:00" });
+    expect(clocks.quantidade).toEqual({ status: "pronto", value: 40 });
+
+    const range = suggestPrintFields(page([["Horário: 18h às 23h", 20, 200]]));
+    expect(range.inicio).toEqual({ status: "pronto", value: "18:00" });
+    expect(range.fim).toEqual({ status: "pronto", value: "23:00", reason: "depois-das-22h" });
+
+    const origin = suggestPrintFields(page([[
+      "Como você conheceu o AR756 (Instagram, Facebook, TikTok, Google ou outro): Instagram",
+      20, 200, 320, 40,
+    ]]));
+    expect(origin.origem).toEqual({ status: "pronto", value: TrafficSource.INSTAGRAM });
+  });
+
+  it("ignora o enunciado sem resposta e mantém conflito quando os dois caminhos divergem", () => {
+    const bare = suggestPrintFields(page([[
+      "Tipo de evento (casamentos, aniversario, corporativo)",
+      20, 200, 280, 40,
+    ]]));
+    expect(bare.categoria).toEqual({ status: "ausente" });
+
+    const ranged = suggestPrintFields(page([["Número estimado de convidados: 30 a 40", 20, 200, 280, 40]]));
+    expect(ranged.quantidade).toEqual({ status: "ambiguo", reason: "quantidade-em-faixa" });
+
+    const clash = suggestPrintFields(page([["Data do evento: 19/12\n20/12", 20, 200, 220, 60]]));
+    expect(clash.data).toEqual({ status: "ambiguo", reason: "datas-conflitantes" });
+    expect(clash.data.value).toBeUndefined();
+
+    const same = suggestPrintFields(page([[
+      "Data do evento: 16/12/2026\n16/12/2026\nQuantidade: 30\n30 pessoas",
+      20, 200, 240, 90,
+    ]]));
+    expect(same.data).toEqual({ status: "pronto", value: { day: 16, month: 12, year: 2026 } });
+    expect(same.quantidade).toEqual({ status: "pronto", value: 30 });
+  });
+});
+
 function page(rows: Array<[string, number, number, number?, number?]>): OcrPage {
   return {
     width: 400,
