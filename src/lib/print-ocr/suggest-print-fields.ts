@@ -119,17 +119,33 @@ export function suggestPrintFields(page: OcrPage): PrintSuggestions {
   const pending: string[] = [];
   const labeled: LabeledLine[] = [];
 
+  let continuation: { field: LabeledField; block: OcrBlock } | undefined;
   for (const block of body) {
-    if (question.has(block) || isStamp(block.text) || isLinkOnly(block.text)) continue;
+    if (question.has(block) || isLinkOnly(block.text)) {
+      continuation = undefined;
+      continue;
+    }
     for (const line of block.text.split(/\n/)) {
-      const name = speakerName(line);
+      const previous = continuation;
+      continuation = undefined;
+      const source = cleanLabelLine(line);
+      const name = speakerName(source);
       if (name) speakers.add(name);
-      const peeled = peelLabeled(line);
+      const peeled = peelLabeled(source);
       if (peeled) {
         labeled.push(peeled);
         continue;
       }
-      if (isIgnoredLine(line) || isBarePrompt(line)) continue;
+      const bare = bareLabel(source);
+      if (bare) {
+        continuation = { field: bare, block };
+        continue;
+      }
+      if (previous && isContinuation(previous.block, block) && isFieldValue(previous.field, source)) {
+        labeled.push({ field: previous.field, value: source });
+        continue;
+      }
+      if (isStamp(line) || isIgnoredLine(line)) continue;
       pending.push(line);
     }
   }
@@ -341,7 +357,8 @@ function isHeader(block: OcrBlock, page: OcrPage): boolean {
   const height = block.bounds.y1 - block.bounds.y0;
   const midY = (block.bounds.y0 + block.bounds.y1) / 2;
   if (midY > page.height * 0.16 || height > page.height * 0.12) return false;
-  return !containsEventSignal(fold(block.text)) && fold(block.text).length <= 80;
+  const text = cleanLabelLine(block.text);
+  return !bareLabel(text) && !peelLabeled(text) && !containsEventSignal(text) && text.length <= 80;
 }
 
 function isQuestionBlock(text: string): boolean {
@@ -391,7 +408,7 @@ type LabeledLine = {
 };
 
 function peelLabeled(line: string): LabeledLine | null {
-  const cleaned = fold(line).replace(/^[•*-]\s*/, "");
+  const cleaned = cleanLabelLine(line);
   const colon = cleaned.indexOf(":");
   if (colon <= 0) return null;
   const label = cleaned.slice(0, colon).replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
@@ -402,13 +419,29 @@ function peelLabeled(line: string): LabeledLine | null {
   return { field, value };
 }
 
-function isBarePrompt(line: string): boolean {
-  const cleaned = fold(line).replace(/^[•*-]\s*/, "");
-  const colon = cleaned.indexOf(":");
-  const value = colon === -1 ? "" : cleaned.slice(colon + 1).trim();
-  if (value) return false;
-  const label = (colon === -1 ? cleaned : cleaned.slice(0, colon)).replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
-  return matchLabel(label) !== null;
+function cleanLabelLine(line: string): string {
+  return fold(line).replace(/^(?:[•*-]|\d{1,2}[.)]\s)\s*/, "");
+}
+
+function bareLabel(line: string): LabeledField | null {
+  return matchLabel(line.replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").replace(/[:?]$/, "").trim());
+}
+
+function isContinuation(previous: OcrBlock, next: OcrBlock): boolean {
+  if (previous === next) return true;
+  const gap = next.bounds.y0 - previous.bounds.y1;
+  const height = previous.bounds.y1 - previous.bounds.y0;
+  return gap >= -2 && gap <= height && Math.abs(next.bounds.x0 - previous.bounds.x0) <= height;
+}
+
+function isFieldValue(field: LabeledField, value: string): boolean {
+  if (field === "inicio" || field === "fim") return singleClock(value)?.status === "pronto";
+  if (field === "horario") return Boolean(collectTimes(value).inicio.value);
+  if (field === "data") return Boolean(collectDates(value).field.value) && !isStamp(value);
+  if (field === "quantidade") return parseQuantityValue(value).status === "pronto";
+  if (field === "categoria") return collectCategory(value).status === "pronto";
+  // A lone channel after a prompt may be the first option in a menu.
+  return false;
 }
 
 function matchLabel(label: string): LabeledField | null {
@@ -416,7 +449,7 @@ function matchLabel(label: string): LabeledField | null {
   if (/^horario d[eo] (inicio|comeco)$/.test(label) || /^(inicio|comeco)$/.test(label)) return "inicio";
   if (/^horario d[eo] (fim|termino)$/.test(label) || /^(fim|termino)$/.test(label)) return "fim";
   if (/^horario$/.test(label)) return "horario";
-  if (/^(quantidade( de pessoas)?|numero( estimado)? de (pessoas|convidados)|convidados|pessoas)$/.test(label)) return "quantidade";
+  if (/^(quantidade( de pessoas)?|(?:numero( estimado)?|n[º°o]) de (pessoas|convidados)|qtd( de pessoas)?|convidados|pessoas)$/.test(label)) return "quantidade";
   if (/^(tipo( de evento)?|categoria)$/.test(label)) return "categoria";
   if (/^(origem|como (nos|voce) conheceu\b.*|por onde (nos|voce) conheceu\b.*|canal pelo qual\b.*)$/.test(label)) return "origem";
   return null;

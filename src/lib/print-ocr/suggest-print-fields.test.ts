@@ -316,3 +316,34 @@ function page(rows: Array<[string, number, number, number?, number?]>): OcrPage 
     })),
   };
 }
+
+describe("roteiro com linhas separadas pelo OCR", () => {
+  it("recupera rótulos numerados e valores na linha seguinte", () => {
+    const result = suggestPrintFields(page([
+      ["1. Data do evento:", 24, 160, 140, 16],
+      ["17/01/2027", 24, 180, 140, 16],
+      ["2) Horário de início:", 24, 200, 140, 16],
+      ["13:30", 24, 220, 140, 16],
+      ["3. Horário de término:", 24, 240, 140, 16],
+      ["19:00", 24, 260, 140, 16],
+      ["4. Nº de convidados:", 24, 280, 140, 16],
+      ["65", 24, 300, 140, 16],
+    ]));
+    expect(result.data.value).toEqual({ day: 17, month: 1, year: 2027 });
+    expect(result.inicio.value).toBe("13:30");
+    expect(result.fim.value).toBe("19:00");
+    expect(result.quantidade.value).toBe(65);
+  });
+
+  it("não usa o relógio de outra coluna ou uma lista de canais como resposta", () => {
+    const result = suggestPrintFields(page([
+      ["Horário de início:", 24, 160, 140, 16],
+      ["13:30", 290, 180, 140, 16],
+      ["Como nos conheceu?", 24, 220, 140, 16],
+      ["Instagram", 24, 240, 140, 16],
+      ["Google", 24, 260, 140, 16],
+    ]));
+    expect(result.inicio.status).toBe("ausente");
+    expect(result.origem.status).toBe("ausente");
+  });
+});

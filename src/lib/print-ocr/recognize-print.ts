@@ -14,39 +14,45 @@ export async function recognizePrint(
     workerOptions?: OcrWorkerOptions;
   },
 ): Promise<OcrPage> {
-  if (options.signal?.aborted) {
-    throw new DOMException("A leitura foi cancelada.", "AbortError");
-  }
+  const { signal } = options;
+  const cancellation = () => new DOMException("A leitura foi cancelada.", "AbortError");
+  if (signal?.aborted) throw cancellation();
 
-  const worker = await createWorker("por", 1, {
-    ...(options.workerOptions ?? browserOcrWorkerOptions()),
-    logger: (message) => {
-      if (message.status === "recognizing text" && typeof message.progress === "number") {
-        options.onProgress?.(message.progress);
-      }
-    },
-    errorHandler: () => undefined,
-  });
+  let fail!: (error: Error) => void;
+  const interrupted = new Promise<never>((_resolve, reject) => { fail = reject; });
+  const abort = () => fail(cancellation());
+  signal?.addEventListener("abort", abort, { once: true });
+  const timer = setTimeout(() => fail(new Error("Tempo limite da leitura atingido.")), 60_000);
+  let worker: Awaited<ReturnType<typeof createWorker>> | undefined;
+  let finished = false;
 
-  const abort = () => {
-    void worker.terminate();
-  };
-  options.signal?.addEventListener("abort", abort, { once: true });
-
-  try {
-    if (options.signal?.aborted) {
-      throw new DOMException("A leitura foi cancelada.", "AbortError");
+  const read = async (): Promise<OcrPage> => {
+    worker = await createWorker("por", 1, {
+      ...(options.workerOptions ?? browserOcrWorkerOptions()),
+      logger: (message) => {
+        if (!finished && message.status === "recognizing text" && typeof message.progress === "number") {
+          options.onProgress?.(message.progress);
+        }
+      },
+      errorHandler: () => fail(new Error("Falha no leitor de imagens.")),
+    });
+    if (finished) {
+      await worker.terminate();
+      throw cancellation();
     }
     await worker.setParameters({ user_defined_dpi: "300" });
+    if (finished) throw cancellation();
     const result = await worker.recognize(image as Blob, {}, { blocks: true });
-    return {
-      width: options.width,
-      height: options.height,
-      blocks: blocksFrom(result.data.blocks),
-    };
+    return { width: options.width, height: options.height, blocks: blocksFrom(result.data.blocks) };
+  };
+
+  try {
+    return await Promise.race([read(), interrupted]);
   } finally {
-    options.signal?.removeEventListener("abort", abort);
-    await worker.terminate();
+    finished = true;
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
+    await worker?.terminate();
   }
 }
 
