@@ -575,6 +575,7 @@ export default function VenueSchedule() {
         <CardContent className="p-4">
           <Calendar
             localizer={localizer}
+            culture="pt-BR"
             events={events}
             startAccessor="start"
             endAccessor="end"
@@ -601,23 +602,27 @@ export default function VenueSchedule() {
             selectable={false}
             components={{
               toolbar: (props) => (
-                <div className="flex justify-between items-center mb-4">
-                  <div>
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex shrink-0">
                     <button
+                      type="button"
+                      aria-label="Mês anterior"
                       onClick={() => props.onNavigate("PREV")}
-                      className="px-2 py-1 rounded hover:bg-gray-100 mr-2"
+                      className="min-h-11 min-w-11 rounded hover:bg-gray-100"
                     >
                       &#8592;
                     </button>
                     <button
+                      type="button"
+                      aria-label="Próximo mês"
                       onClick={() => props.onNavigate("NEXT")}
-                      className="px-2 py-1 rounded hover:bg-gray-100"
+                      className="min-h-11 min-w-11 rounded hover:bg-gray-100"
                     >
                       &#8594;
                     </button>
                   </div>
-                  <div className="text-lg font-bold uppercase tracking-wide">
-                    {format(props.label, "MMMM yyyy", { locale: ptBR })}
+                  <div className="text-base font-bold uppercase tracking-wide sm:text-lg">
+                    {props.label}
                   </div>
                   <div></div>
                 </div>
