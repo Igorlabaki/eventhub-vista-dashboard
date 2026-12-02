@@ -38,6 +38,7 @@ describe("pagina publica de links", () => {
 
         expect(html).toContain("rounded-xl");
         expect(html).not.toContain("rounded-full");
+        expect(html).toContain('aria-label="Compartilhar página"');
         expect(html).toContain("<footer");
         expect(html).toContain("Siga nas redes sociais:");
         expect(html).toContain("background-color:#111111");

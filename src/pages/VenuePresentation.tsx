@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { PublicShareButton } from "@/components/venue/PublicShareButton";
 import { Link, useParams } from "react-router-dom";
 import { ArrowRight, Calendar, Check, CircleCheck, ClipboardList, Clock, HelpCircle, House, Info, MapPin } from "lucide-react";
 import { FaFacebook, FaGlobe, FaInstagram, FaTiktok, FaWhatsapp } from "react-icons/fa";
@@ -384,8 +385,15 @@ export default function VenuePresentation() {
                     Conversar com nossa equipe
                   </a>
                 )}
+                <PublicShareButton label="Compartilhar apresentação" />
               </div>
             </section>
+          )}
+
+          {!view.showInvestment && (
+            <div className="text-center">
+              <PublicShareButton label="Compartilhar apresentação" />
+            </div>
           )}
 
           {view.mapQuery && (

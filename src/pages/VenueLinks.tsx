@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useParams } from "react-router-dom";
+import { PublicShareButton } from "@/components/venue/PublicShareButton";
 import { ArrowUpRight, Calendar, ClipboardList, GripVertical, Link2, Mail, MapPin, Play, Presentation, ScrollText, Store, Trash2, UtensilsCrossed } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { LucideIcon } from "lucide-react";
@@ -181,6 +182,9 @@ export function VenueLinksView({
         >
         <main className="flex flex-1 flex-col items-center px-3 py-10">
             <div className="flex w-full max-w-md flex-col items-center">
+                <div className="self-end">
+                    <PublicShareButton label="Compartilhar página" iconOnly />
+                </div>
                 <header className="mb-10 flex w-full flex-col items-center gap-4 text-center">
                     {house.logoUrl ? (
                         <img src={house.logoUrl} alt={`Logo ${house.name}`} className="max-h-24 max-w-64 object-contain" />

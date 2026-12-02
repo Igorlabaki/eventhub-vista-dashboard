@@ -3,6 +3,7 @@ import { proposalKeyMatches, usePublicProposalKey } from "@/lib/proposal-public-
 import { useProposalStore } from "@/store/proposalStore";
 import { ArrowRight, Calendar, Check, CircleCheck, Clock, HelpCircle, House, Info, MapPin, Users } from "lucide-react";
 import { FaFacebook, FaGlobe, FaInstagram, FaTiktok, FaWhatsapp } from "react-icons/fa";
+import { PublicShareButton } from "@/components/venue/PublicShareButton";
 import NotFound from "./NotFound";
 import { Proposal } from "@/types/proposal";
 import { eventDurationHours } from "@/lib/event-duration";
@@ -1211,6 +1212,9 @@ export default function ProposalView() {
                 </a>
               </div>
             )}
+            <div className="mb-4 text-center">
+              <PublicShareButton label="Compartilhar orçamento" />
+            </div>
             <div className="mb-4 text-center sm:hidden">
               <button
                 type="button"
