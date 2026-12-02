@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { Component, useState, useEffect, useMemo, type ReactNode } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -39,7 +39,7 @@ import { showSuccessToast } from "@/components/ui/success-toast";
 import { useVenueStore } from "@/store/venueStore";
 import { useUserStore } from "@/store/userStore";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import AccessDenied from "@/components/accessDenied";
 import { PageHeader } from "@/components/PageHeader";
@@ -100,11 +100,44 @@ function generateTimeOptions() {
   return options;
 }
 
+class ScheduleErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    if (!this.state.failed) return this.props.children;
+
+    return (
+      <DashboardLayout title="Agenda">
+        <div role="alert" className="space-y-3">
+          <p>Não foi possível abrir a agenda.</p>
+          <Button variant="outline" onClick={() => this.setState({ failed: false })}>
+            Tentar novamente
+          </Button>
+        </div>
+      </DashboardLayout>
+    );
+  }
+}
+
 export default function VenueSchedule() {
+  const { id } = useParams();
+  return (
+    <ScheduleErrorBoundary key={id}>
+      <VenueScheduleContent />
+    </ScheduleErrorBoundary>
+  );
+}
+
+function VenueScheduleContent() {
   const {
     dateEvents,
     fetchDateEvents,
     isLoading,
+    error: eventsError,
     createOvernightEvent,
     updateOvernightEvent,
     deleteDateEvent,
@@ -113,6 +146,7 @@ export default function VenueSchedule() {
   const [showForm, setShowForm] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const { selectedVenue } = useVenueStore();
+  const venueId = selectedVenue.id;
   const { user } = useUserStore();
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
@@ -162,22 +196,21 @@ export default function VenueSchedule() {
     });
   };
 
-  const events = useMemo(
-    () =>
-      dateEvents.map((event) => ({
-        id: event.id,
-        title: event.title,
-        start: wallClockToCalendarDate(event.startDate),
-        end: wallClockToCalendarDate(event.endDate),
-        allDay: false,
-        resource: event,
-      })),
-    [dateEvents]
-  );
+  const { events, hasInvalidEvents } = useMemo(() => {
+    const venueEvents = dateEvents.filter((event) => event?.venueId === venueId);
+    const events = venueEvents.flatMap((event) => {
+      if (!event.startDate || !event.endDate) return [];
+      const start = wallClockToCalendarDate(event.startDate);
+      const end = wallClockToCalendarDate(event.endDate);
+      if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start) return [];
+      return [{ id: event.id, title: event.title, start, end, allDay: false, resource: event }];
+    });
+    return { events, hasInvalidEvents: events.length !== venueEvents.length };
+  }, [dateEvents, venueId]);
 
   useEffect(() => {
-    fetchDateEvents();
-  }, []);
+    void fetchDateEvents(venueId);
+  }, [fetchDateEvents, venueId]);
 
   useEffect(() => {
     if (!selectedVenue?.organizationId) return;
@@ -262,7 +295,7 @@ export default function VenueSchedule() {
         isEditing ? "Data atualizada com sucesso!" : "Data criada com sucesso!"
       );
       showSuccessToast({ title, description: message });
-      await fetchDateEvents();
+      await fetchDateEvents(venueId);
       setShowForm(false);
       setIsEditing(false);
       setSelectedEvent(null);
@@ -338,7 +371,7 @@ export default function VenueSchedule() {
                   "Data excluída com sucesso!"
                 );
                 showSuccessToast({ title, description: message });
-                await fetchDateEvents();
+                await fetchDateEvents(venueId);
                 setSelectedEvent(null);
                 setShowForm(false);
                 setIsEditing(false);
@@ -573,62 +606,78 @@ export default function VenueSchedule() {
       )}
       <Card className="shadow-lg border-0">
         <CardContent className="p-4">
-          <Calendar
-            localizer={localizer}
-            culture="pt-BR"
-            events={events}
-            startAccessor="start"
-            endAccessor="end"
-            style={{ height: 600 }}
-            messages={{
-              next: "Próximo",
-              previous: "Anterior",
-              today: "Hoje",
-              month: "Mês",
-              week: "Semana",
-              day: "Dia",
-              agenda: "Agenda",
-              date: "Data",
-              time: "Hora",
-              event: "Evento",
-              noEventsInRange: "Nenhum evento neste período.",
-            }}
-            views={["month"]}
-            onSelectEvent={(event) => setSelectedEvent(event.resource)}
-            onSelectSlot={() => setSelectedEvent(null)}
-            eventPropGetter={eventStyleGetter}
-            popup
-            toolbar={true}
-            selectable={false}
-            components={{
-              toolbar: (props) => (
-                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex shrink-0">
-                    <button
-                      type="button"
-                      aria-label="Mês anterior"
-                      onClick={() => props.onNavigate("PREV")}
-                      className="min-h-11 min-w-11 rounded hover:bg-gray-100"
-                    >
-                      &#8592;
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Próximo mês"
-                      onClick={() => props.onNavigate("NEXT")}
-                      className="min-h-11 min-w-11 rounded hover:bg-gray-100"
-                    >
-                      &#8594;
-                    </button>
+          {hasInvalidEvents && !isLoading && !eventsError && (
+            <p role="alert" className="mb-3 text-sm text-destructive">
+              Alguns eventos têm datas inválidas e não puderam ser exibidos.
+            </p>
+          )}
+          {isLoading ? (
+            <p role="status">Carregando agenda…</p>
+          ) : eventsError ? (
+            <div role="alert" className="space-y-3">
+              <p>Não foi possível carregar os eventos da agenda.</p>
+              <Button variant="outline" onClick={() => void fetchDateEvents(venueId)}>
+                Tentar novamente
+              </Button>
+            </div>
+          ) : (
+            <Calendar
+              localizer={localizer}
+              culture="pt-BR"
+              events={events}
+              startAccessor="start"
+              endAccessor="end"
+              style={{ height: 600 }}
+              messages={{
+                next: "Próximo",
+                previous: "Anterior",
+                today: "Hoje",
+                month: "Mês",
+                week: "Semana",
+                day: "Dia",
+                agenda: "Agenda",
+                date: "Data",
+                time: "Hora",
+                event: "Evento",
+                noEventsInRange: "Nenhum evento neste período.",
+              }}
+              views={["month"]}
+              onSelectEvent={(event) => setSelectedEvent(event.resource)}
+              onSelectSlot={() => setSelectedEvent(null)}
+              eventPropGetter={eventStyleGetter}
+              popup
+              toolbar={true}
+              selectable={false}
+              components={{
+                toolbar: (props) => (
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex shrink-0">
+                      <button
+                        type="button"
+                        aria-label="Mês anterior"
+                        onClick={() => props.onNavigate("PREV")}
+                        className="min-h-11 min-w-11 rounded hover:bg-gray-100"
+                      >
+                        &#8592;
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Próximo mês"
+                        onClick={() => props.onNavigate("NEXT")}
+                        className="min-h-11 min-w-11 rounded hover:bg-gray-100"
+                      >
+                        &#8594;
+                      </button>
+                    </div>
+                    <div className="text-base font-bold uppercase tracking-wide sm:text-lg">
+                      {props.label}
+                    </div>
+                    <div></div>
                   </div>
-                  <div className="text-base font-bold uppercase tracking-wide sm:text-lg">
-                    {props.label}
-                  </div>
-                  <div></div>
-                </div>
-              ),
-            }}
-          />
+                ),
+              }}
+            />
+          )}
         </CardContent>
       </Card>
       {/* Detalhes do evento selecionado */}
