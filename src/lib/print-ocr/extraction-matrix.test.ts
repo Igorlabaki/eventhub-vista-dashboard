@@ -2,10 +2,11 @@ import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { createCanvas, GlobalFonts } from "@napi-rs/canvas";
 import { describe, expect, it } from "vitest";
-import { EventCategory, TrafficSource } from "@/types/proposal";
+import { EventCategory, ProposalType, TrafficSource } from "@/types/proposal";
 import type { OcrPage } from "./ocr-types";
 import { recognizePrint } from "./recognize-print";
 import { suggestPrintFields, type FieldSuggestion, type PrintSuggestions } from "./suggest-print-fields";
+import { editedReviewPatch, reviewPrint } from "./review-print";
 import { validatePrintImage } from "./validate-print-image";
 
 const FIELDS = ["data", "inicio", "fim", "quantidade", "categoria", "whatsapp", "origem"] as const;
@@ -112,9 +113,9 @@ const CASES: ProofCase[] = [
       STAMP,
     ],
     expected: {
-      data: { status: "ambiguo", reason: "datas-conflitantes" },
-      inicio: { status: "ambiguo", reason: "horarios-conflitantes" },
-      fim: { status: "ambiguo", reason: "horarios-conflitantes" },
+      data: { status: "ambiguo", reason: "datas-conflitantes", alternatives: [{ day: 16, month: 12 }, { day: 20, month: 12 }] },
+      inicio: { status: "ambiguo", reason: "horarios-conflitantes", alternatives: ["18:00", "19:00"] },
+      fim: { status: "ambiguo", reason: "horarios-conflitantes", alternatives: ["23:00", "22:00"] },
       quantidade: { status: "ausente" },
       categoria: { status: "ausente" },
       whatsapp: EXAMPLE.whatsapp,
@@ -177,6 +178,51 @@ type MatrixRow = {
 };
 
 describe("matriz de extração com amostras sintéticas", () => {
+  it.each([
+    {
+      lines: ["Maíra", "28/02 ou 7/03", "15h as 19h", "Aniversário", "80 pessoas"],
+      name: "Maíra", start: "15:00", end: "19:00", guests: "80",
+      category: EventCategory.BIRTHDAY, alternatives: 2,
+    },
+    {
+      lines: ["Nome: Isadora", "Data do evento: 15/12", "Horário do início: 10h", "Horário do fim: 18h",
+        "Tipo de evento: pool party de final de ano da", "empresa", "Número estimado de convidados: 40",
+        "Como você conheceu:", "google"],
+      name: "Isadora", start: "10:00", end: "18:00", guests: "40",
+      category: EventCategory.CORPORATE, alternatives: 0,
+    },
+  ])("lê a imagem e prepara a aplicação de $name nos dois formulários", async (scenario) => {
+    const image = renderProof({
+      ...CASES[0],
+      blocks: [HEADER, { role: "question", lines: ["Para montar o orçamento, me envie:", "Nome", "Data do evento"] },
+        { role: "answer", lines: scenario.lines }],
+    });
+    const page = await recognizePrint(image.bytes, {
+      width: image.width,
+      height: image.height,
+      workerOptions: {
+        langPath: fileURLToPath(new URL("../../../node_modules/@tesseract.js-data/por/4.0.0_best_int", import.meta.url)),
+        gzip: true,
+        cacheMethod: "none",
+      },
+    });
+    const suggestions = suggestPrintFields(page);
+    expect(suggestions.nome?.value).toBe(scenario.name);
+    expect(suggestions.data.alternatives?.length ?? 0).toBe(scenario.alternatives);
+    if (scenario.name === "Isadora") expect(suggestions.origem.value).toBe(TrafficSource.GOOGLE);
+    for (const modality of ["per-day", "per-person"] as const) {
+      const snapshot = { type: ProposalType.EVENT, dirty: {} };
+      const plan = reviewPrint({ modality, suggestions, snapshot });
+      const { patch, issues } = editedReviewPatch({ plan, snapshot });
+      expect(issues).toEqual([]);
+      expect(patch).toMatchObject({
+        completeClientName: scenario.name, startHour: scenario.start, endHour: scenario.end,
+        guestNumber: scenario.guests, eventCategory: scenario.category,
+      });
+      expect(patch.date ?? patch.startDay).toBeUndefined();
+    }
+  }, 120000);
+
   it("compara o parser com o esperado antes de olhar a imagem", () => {
     for (const proof of CASES) {
       expect(suggestPrintFields(scriptedPage(proof)), proof.id).toEqual(proof.expected);
@@ -215,7 +261,7 @@ function parserRow(proof: ProofCase): MatrixRow {
 async function ocrRow(proof: ProofCase): Promise<MatrixRow> {
   const image = renderProof(proof);
   const checked = validatePrintImage(image.bytes);
-  if (!checked.ok) {
+  if (checked.ok === false) {
     return {
       id: proof.id,
       layer: "ocr",
@@ -284,7 +330,8 @@ function scriptedPage(proof: ProofCase): OcrPage {
 function renderProof(proof: ProofCase): { bytes: Uint8Array; width: number; height: number } {
   ensureFont();
   const width = 800;
-  const height = proof.cropHeader ? 980 : 1400;
+  const contentHeight = 246 + proof.blocks.reduce((height, block) => height + 80 + block.lines.length * 46, 0);
+  const height = Math.max(proof.cropHeader ? 980 : 1400, contentHeight);
   const canvas = createCanvas(width, height);
   const ctx = canvas.getContext("2d");
   const theme = proof.theme === "escuro"

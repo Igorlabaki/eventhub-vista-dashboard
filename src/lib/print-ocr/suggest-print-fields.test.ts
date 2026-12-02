@@ -78,9 +78,9 @@ describe("extração de data, horário e quantidade", () => {
 
   it("deixa alternativas de data e horário para revisão", () => {
     const result = suggestPrintFields(page([["pode ser 16/12 ou 20/12\ndas 18h às 23h ou 19h às 22h", 24, 200, 240, 80]]));
-    expect(result.data).toEqual({ status: "ambiguo", reason: "datas-conflitantes" });
-    expect(result.inicio).toEqual({ status: "ambiguo", reason: "horarios-conflitantes" });
-    expect(result.fim).toEqual({ status: "ambiguo", reason: "horarios-conflitantes" });
+    expect(result.data).toEqual({ status: "ambiguo", reason: "datas-conflitantes", alternatives: [{ day: 16, month: 12 }, { day: 20, month: 12 }] });
+    expect(result.inicio).toEqual({ status: "ambiguo", reason: "horarios-conflitantes", alternatives: ["18:00", "19:00"] });
+    expect(result.fim).toEqual({ status: "ambiguo", reason: "horarios-conflitantes", alternatives: ["23:00", "22:00"] });
     expect(result.data.value).toBeUndefined();
     expect(result.inicio.value).toBeUndefined();
   });
@@ -294,7 +294,7 @@ describe("roteiro preenchido linha a linha", () => {
     expect(ranged.quantidade).toEqual({ status: "ambiguo", reason: "quantidade-em-faixa" });
 
     const clash = suggestPrintFields(page([["Data do evento: 19/12\n20/12", 20, 200, 220, 60]]));
-    expect(clash.data).toEqual({ status: "ambiguo", reason: "datas-conflitantes" });
+    expect(clash.data).toEqual({ status: "ambiguo", reason: "datas-conflitantes", alternatives: [{ day: 19, month: 12 }, { day: 20, month: 12 }] });
     expect(clash.data.value).toBeUndefined();
 
     const same = suggestPrintFields(page([[
@@ -303,6 +303,50 @@ describe("roteiro preenchido linha a linha", () => {
     ]]));
     expect(same.data).toEqual({ status: "pronto", value: { day: 16, month: 12, year: 2026 } });
     expect(same.quantidade).toEqual({ status: "pronto", value: 30 });
+  });
+});
+
+describe("respostas em prints inteiros", () => {
+  it("sugere nome livre e mantém as duas datas", () => {
+    const result = suggestPrintFields(page([
+      [QUESTION, 180, 160, 190, 220],
+      ["Maíra", 24, 440, 120, 15],
+      ["28/02 ou 7/03", 24, 459, 150, 15],
+      ["15h as 19h", 24, 478, 150, 15],
+      ["Aniversário", 24, 497, 150, 15],
+      ["80 pessoas", 24, 516, 150, 15],
+    ]));
+    expect(result).toMatchObject({
+      nome: { status: "ambiguo", value: "Maíra", reason: "nome-inferido" },
+      data: { alternatives: [{ day: 28, month: 2 }, { day: 7, month: 3 }] },
+      inicio: { value: "15:00" },
+      fim: { value: "19:00" },
+      categoria: { value: EventCategory.BIRTHDAY },
+      quantidade: { value: 80 },
+      origem: { status: "ausente" },
+    });
+  });
+
+  it.each(["10", "10h"])("lê o roteiro e continuações com início %s", (hour) => {
+    const result = suggestPrintFields(page([
+      [QUESTION, 180, 160, 190, 220],
+      ["Oi!\nNome: Isadora\nData do evento: 15/12\n11:39 * Horário do início: " + hour +
+        "\nHorário do fim: 18h\nTipo de evento (casamentos, aniversário, corporativo): pool party de final de ano da", 24, 440, 310, 95],
+      ["empresa", 24, 537, 110, 15],
+      ["1051 * Número estimado de convidados: 40", 24, 556, 300, 15],
+      ["Como você conheceu (Instagram, Facebook, TikTok, Google ou outro):", 24, 575, 300, 15],
+      ["google", 24, 594, 100, 15],
+      ["e uma outra dúvida sobre a banda", 24, 660, 260, 15],
+    ]));
+    expect(result).toMatchObject({
+      nome: { status: "pronto", value: "Isadora" },
+      data: { status: "parcial", value: { day: 15, month: 12 } },
+      inicio: { value: "10:00" },
+      fim: { value: "18:00" },
+      categoria: { value: EventCategory.CORPORATE },
+      quantidade: { value: 40 },
+      origem: { value: TrafficSource.GOOGLE },
+    });
   });
 });
 

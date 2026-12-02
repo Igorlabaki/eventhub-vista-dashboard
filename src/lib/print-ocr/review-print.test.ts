@@ -30,6 +30,26 @@ const blank = (): FormSnapshot => ({
 });
 
 describe("revisão no modal", () => {
+  it.each(["per-day", "per-person"] as const)("aplica nome e outros campos enquanto a data aguarda escolha em %s", (modality) => {
+    const snapshot = blank();
+    const suggestions = ready({
+      nome: { status: "ambiguo", value: "Maíra", reason: "nome-inferido" },
+      data: { status: "ambiguo", reason: "datas-conflitantes", alternatives: [{ day: 28, month: 2 }, { day: 7, month: 3 }] },
+    });
+    const id = modality === "per-day" ? "startDay" : "date";
+    const pending = reviewPrint({ modality, suggestions, snapshot });
+    expect(pending.needsYear).toBe(true);
+    expect(editedReviewPatch({ plan: pending, snapshot }).patch).toMatchObject({ completeClientName: "Maíra", guestNumber: "40" });
+    expect(editedReviewPatch({ plan: pending, snapshot }).patch[id]).toBeUndefined();
+    const plan = reviewPrint({ modality, suggestions, snapshot, year: 2027 });
+    expect(plan.rows.find((row) => row.id === id)?.choices?.map((choice) => choice.value))
+      .toEqual(["2027-02-28", "2027-03-07"]);
+    const result = editedReviewPatch({ plan, snapshot, edits: { [id]: "2027-03-07", completeClientName: "Maíra Silva" } });
+    expect(result).toMatchObject({ issues: [], patch: { [id]: "2027-03-07", completeClientName: "Maíra Silva" } });
+    const dirty = { ...snapshot, completeClientName: "Nome digitado", dirty: { completeClientName: true } };
+    expect(reviewPrint({ modality, suggestions, snapshot: dirty }).rows[0].tone).toBe("kept");
+  });
+
   it("prepara as duas modalidades e guarda a data em wall-clock", () => {
     const person = reviewPrint({ modality: "per-person", suggestions: ready(), snapshot: blank() });
     const day = reviewPrint({ modality: "per-day", suggestions: ready(), snapshot: blank() });

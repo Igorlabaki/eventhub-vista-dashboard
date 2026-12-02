@@ -6,6 +6,7 @@ import type { PrintSuggestions, FieldSuggestion } from "./suggest-print-fields";
 export type Modality = "per-person" | "per-day";
 
 export type ApplyField =
+  | "completeClientName"
   | "date"
   | "startDay"
   | "endDay"
@@ -19,6 +20,7 @@ export type ApplyField =
 export type ReviewPatch = Partial<Record<ApplyField, string>>;
 
 export type FormSnapshot = {
+  completeClientName?: string;
   date?: string;
   startDay?: string;
   endDay?: string;
@@ -34,7 +36,7 @@ export type FormSnapshot = {
 
 export type ReviewTone = "apply" | "pending" | "kept";
 
-export type ReviewControl = "none" | "date" | "time" | "number" | "phone" | "category" | "origin";
+export type ReviewControl = "none" | "text" | "date" | "time" | "number" | "phone" | "category" | "origin";
 
 export type ReviewEdits = Partial<Record<ApplyField, string>>;
 
@@ -52,6 +54,7 @@ export type ReviewRow = {
   replacesDefault: boolean;
   control: ReviewControl;
   draft: string;
+  choices?: { label: string; value: string }[];
 };
 
 export type ReviewPlan = {
@@ -80,16 +83,16 @@ const TIME_OPTIONS = Array.from({ length: 48 }, (_, index) => {
 const REASONS: Record<string, string> = {
   "ano-ausente": YEAR_FIRST,
   "data-invalida": "A data lida não é válida.",
-  "datas-conflitantes": "Há mais de uma data. Escolha no formulário.",
+  "datas-conflitantes": "Há mais de uma data. Escolha a desejada após informar o ano, se necessário.",
   "horario-invalido": "O horário lido não é válido.",
-  "horarios-conflitantes": "Há mais de um horário. Escolha no formulário.",
+  "horarios-conflitantes": "Há mais de um horário. Confira as opções.",
   "depois-das-22h": AFTER_22,
   "possivel-virada-de-dia": "O intervalo pode cruzar a meia-noite. Ajuste no formulário.",
   "quantidade-em-faixa": "A quantidade está em faixa. Informe um número.",
-  "quantidades-conflitantes": "Há quantidades diferentes. Escolha no formulário.",
+  "quantidades-conflitantes": "Há quantidades diferentes. Confira as opções.",
   "somente-tipo-evento": "A categoria só entra quando o tipo é Evento.",
-  "categorias-conflitantes": "Há mais de uma categoria. Escolha no formulário.",
-  "origens-conflitantes": "Há mais de uma origem. Escolha no formulário.",
+  "categorias-conflitantes": "Há mais de uma categoria. Confira as opções.",
+  "origens-conflitantes": "Há mais de uma origem. Confira as opções.",
   "selecao-manual": "A origem não está na lista. Selecione no formulário.",
   "cabecalho-de-grupo": "Conversa em grupo. Informe o WhatsApp no formulário.",
   "numeros-distintos": "Há mais de um número. Informe o WhatsApp no formulário.",
@@ -128,6 +131,7 @@ type Draft = {
   replacesDefault: boolean;
   value?: string;
   input?: string;
+  choices?: ReviewRow["choices"];
   locked?: boolean;
 };
 
@@ -158,6 +162,7 @@ export function reviewPrint(input: {
   const { modality, suggestions, snapshot, maxGuest, year } = input;
   const rows: ReviewRow[] = [];
   const patch: ReviewPatch = {};
+  commit(rows, patch, nameDraft(suggestions.nome, snapshot));
   const date = dateDraft(modality, suggestions, snapshot, year);
   let needsYear = false;
 
@@ -189,12 +194,14 @@ function commit(rows: ReviewRow[], patch: ReviewPatch, draft: Draft | null) {
     tone: draft.tone,
     replacesDefault: draft.replacesDefault,
     control,
+    ...(draft.choices && { choices: draft.choices }),
     draft: control === "none" ? "" : (draft.input ?? draft.value ?? ""),
   });
 }
 
 function reviewControl(draft: Draft): ReviewControl {
   if (draft.tone === "kept" || draft.locked) return "none";
+  if (draft.id === "completeClientName") return "text";
   if (draft.id === "date" || draft.id === "startDay" || draft.id === "endDay") return "date";
   if (draft.id === "startHour" || draft.id === "endHour") return "time";
   if (draft.id === "guestNumber") return "number";
@@ -208,6 +215,20 @@ export function reviewTimeChoices(modality: Modality): string[] {
   return TIME_OPTIONS;
 }
 
+function nameDraft(field: FieldSuggestion<string> | undefined, snapshot: FormSnapshot): Draft | null {
+  if (!field) return null;
+  const id = "completeClientName";
+  const label = "Nome do cliente";
+  const suggestion = field.value ?? field.alternatives?.join(" / ") ?? "";
+  if (snapshot.dirty[id]) return kept(id, label, suggestion);
+  if (field.status === "pronto" && field.value) return apply(id, label, suggestion, "", field.value);
+  return {
+    ...pending(id, label, suggestion, field.alternatives ? "Escolha o nome do pedido." : "Confira o nome sugerido."),
+    input: field.value,
+    choices: field.alternatives?.map((value) => ({ label: value, value })),
+  };
+}
+
 function dateDraft(
   modality: Modality,
   suggestions: PrintSuggestions,
@@ -218,8 +239,20 @@ function dateDraft(
   if (field.status === "ausente" && !field.reason) return null;
   const id: ApplyField = modality === "per-person" ? "date" : "startDay";
   const label = LABELS[modality][id] ?? "Data";
-  const suggestion = field.value ? formatCivil(field.value, year) : "Não encontrada";
+  const suggestion = field.alternatives?.map((option) => formatCivil(option)).join(" / ")
+    ?? (field.value ? formatCivil(field.value, year) : "Não encontrada");
   if (snapshot.dirty[id]) return { draft: kept(id, label, suggestion), needsYear: false };
+  if (field.alternatives?.length) {
+    const choices = field.alternatives.flatMap((option) => {
+      const selectedYear = option.year ?? year;
+      const value = selectedYear === undefined ? null : civilIso(option.day, option.month, selectedYear);
+      return value ? [{ label: formatCivil(option, year), value }] : [];
+    });
+    return {
+      draft: { ...pending(id, label, suggestion, reasonText(field.reason)), choices },
+      needsYear: field.alternatives.some((option) => option.year === undefined),
+    };
+  }
   if (field.status === "pronto" && field.value?.year) {
     const iso = civilIso(field.value.day, field.value.month, field.value.year);
     if (!iso) return { draft: pending(id, label, suggestion, "A data lida não é válida."), needsYear: false };
@@ -260,6 +293,22 @@ function hourDrafts(modality: Modality, suggestions: PrintSuggestions, snapshot:
   return [start, end].filter((row): row is Draft => row !== null);
 }
 
+function pendingChoices<T>(
+  id: ApplyField,
+  label: string,
+  suggestion: string,
+  field: FieldSuggestion<T>,
+  labelFor: (value: T) => string = String,
+  accepts: (value: T) => boolean = () => true,
+): Draft {
+  const choices = field.alternatives?.filter(accepts)
+    .map((value) => ({ label: labelFor(value), value: String(value) }));
+  return {
+    ...pending(id, label, field.alternatives?.map(labelFor).join(" / ") ?? suggestion, reasonText(field.reason)),
+    ...(choices?.length && { choices }),
+  };
+}
+
 function hourCandidate(
   id: "startHour" | "endHour",
   field: FieldSuggestion<string>,
@@ -270,7 +319,9 @@ function hourCandidate(
   const label = LABELS[modality][id] ?? "Horário";
   const suggestion = field.value ?? "Não encontrado";
   if (snapshot.dirty[id]) return kept(id, label, suggestion);
-  if (field.status !== "pronto" || !field.value) return pending(id, label, suggestion, reasonText(field.reason));
+  if (field.status !== "pronto" || !field.value) {
+    return pendingChoices(id, label, suggestion, field, String, (value) => !hourBlock(value, modality));
+  }
   const blocked = hourBlock(field.value, modality);
   if (blocked) return pending(id, label, suggestion, blocked);
   const detail = modality === "per-person" && field.reason === "depois-das-22h" ? AFTER_22 : "";
@@ -289,7 +340,9 @@ function quantityDraft(
   const label = LABELS[modality][id] ?? "Quantidade";
   const suggestion = field.value === undefined ? "Não encontrada" : String(field.value);
   if (snapshot.dirty.guestNumber) return kept(id, label, suggestion);
-  if (field.status !== "pronto" || field.value === undefined) return pending(id, label, suggestion, reasonText(field.reason));
+  if (field.status !== "pronto" || field.value === undefined) {
+    return pendingChoices(id, label, suggestion, field, String, (value) => !maxGuest || value <= maxGuest);
+  }
   if (maxGuest && field.value > maxGuest) {
     return pending(id, label, suggestion, `A capacidade deste espaço é ${maxGuest}.`);
   }
@@ -303,8 +356,10 @@ function categoryDraft(modality: Modality, suggestions: PrintSuggestions, snapsh
   const label = LABELS[modality][id] ?? "Categoria";
   const suggestion = optionLabel(EVENT_CATEGORY_OPTIONS, field.value) || "Não encontrada";
   if (snapshot.dirty.eventCategory) return kept(id, label, suggestion);
-  if (field.status !== "pronto" || !field.value) return pending(id, label, suggestion, reasonText(field.reason));
   if (snapshot.type !== ProposalType.EVENT) return { ...pending(id, label, suggestion, TYPE_STAYS), locked: true };
+  if (field.status !== "pronto" || !field.value) {
+    return pendingChoices(id, label, suggestion, field, (value) => optionLabel(EVENT_CATEGORY_OPTIONS, value));
+  }
   return apply(id, label, suggestion, "", field.value);
 }
 
@@ -327,7 +382,9 @@ function originDraft(modality: Modality, suggestions: PrintSuggestions, snapshot
   const label = LABELS[modality][id] ?? "Origem";
   const suggestion = optionLabel(TRAFFIC_SOURCE_OPTIONS, field.value) || "Não encontrada";
   if (snapshot.dirty.trafficSource) return kept(id, label, suggestion);
-  if (field.status !== "pronto" || !field.value) return pending(id, label, suggestion, reasonText(field.reason));
+  if (field.status !== "pronto" || !field.value) {
+    return pendingChoices(id, label, suggestion, field, (value) => optionLabel(TRAFFIC_SOURCE_OPTIONS, value));
+  }
   const current = snapshot.trafficSource;
   const replacesDefault = Boolean(current && current !== field.value);
   const detail = replacesDefault ? `Substitui o padrão ${optionLabel(TRAFFIC_SOURCE_OPTIONS, current)}.` : "";
@@ -475,6 +532,7 @@ function acceptEdit(
   snapshot: FormSnapshot,
   maxGuest: number | null | undefined,
 ): { value: string } | { message: string } {
+  if (row.control === "text") return { value: raw };
   if (row.control === "date") return acceptDate(raw);
   if (row.control === "number") return acceptGuest(raw, maxGuest);
   if (row.control === "phone") {

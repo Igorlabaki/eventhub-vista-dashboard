@@ -61,6 +61,27 @@ describe("painel de revisão", () => {
     expect(html).toContain("Não aplicar");
   });
 
+  it("renderiza nome editável e opções de data com indicação de revisão", () => {
+    const form = { ...snapshot, dirty: {} };
+    const plan = reviewPrint({
+      modality: "per-person",
+      snapshot: form,
+      year: 2027,
+      suggestions: {
+        ...suggestions,
+        nome: { status: "ambiguo", value: "Maíra", reason: "nome-inferido" },
+        data: { status: "ambiguo", reason: "datas-conflitantes", alternatives: [{ day: 28, month: 2 }, { day: 7, month: 3 }] },
+      },
+    });
+    const html = render(plan, form);
+    expect(html).toContain('for="print-review-completeClientName"');
+    expect(html).toContain('value="Maíra"');
+    expect(html).toContain("Confira antes de aplicar");
+    expect(html).toContain('aria-label="Data do evento — opções do print"');
+    expect(html).toContain('value="2027-02-28"');
+    expect(html).toContain('value="2027-03-07"');
+  });
+
   it("pede o ano quando a data veio incompleta", () => {
     const plan = reviewPrint({
       modality: "per-person",

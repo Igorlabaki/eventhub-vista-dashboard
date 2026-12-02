@@ -60,7 +60,7 @@ export function PrintReviewView({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Enter") {
         const target = event.target instanceof HTMLElement ? event.target : null;
-        if (target?.tagName !== "BUTTON") event.preventDefault();
+        if (target?.tagName !== "BUTTON" && target?.tagName !== "SELECT") event.preventDefault();
         return;
       }
       const action = reviewKeyAction(event.key);
@@ -122,7 +122,13 @@ export function PrintReviewView({
               value={year ?? ""}
               onChange={(event) => {
                 const next = Number(event.target.value);
-                if (Number.isInteger(next) && next >= 2000) onYear(next);
+                if (Number.isInteger(next) && next >= 2000) {
+                  const date = plan.rows.find((row) => row.control === "date" && row.choices);
+                  if (date && date.choices?.some((choice) => choice.value === edits[date.id])) {
+                    setEdits(({ [date.id]: _selected, ...rest }) => rest);
+                  }
+                  onYear(next);
+                }
               }}
             >
               <option value="">Escolha o ano</option>
@@ -228,6 +234,30 @@ function ReviewControlField({
     <>
       <label htmlFor={id} className="text-sm font-medium">{row.label}</label>
       <p className="text-sm text-muted-foreground">{row.suggestion}</p>
+      {!!row.choices?.length && (
+        <select
+          aria-label={row.label + " — opções do print"}
+          className={FIELD}
+          value={row.choices.some((choice) => choice.value === value) ? value : ""}
+          onChange={(event) => onChange(row.id, event.target.value)}
+          {...described}
+        >
+          <option value="">Escolha uma opção</option>
+          {row.choices.map((choice) => (
+            <option key={choice.value} value={choice.value}>{choice.label}</option>
+          ))}
+        </select>
+      )}
+      {row.control === "text" && (
+        <input
+          id={id}
+          className={FIELD}
+          type="text"
+          value={value}
+          onChange={(event) => onChange(row.id, event.target.value)}
+          {...described}
+        />
+      )}
       {row.control === "date" && (
         <input
           id={id}
@@ -331,7 +361,7 @@ function lineStatus(
 ): { strong: string; rest: string } {
   if (issue) return { strong: "", rest: issue.message };
   if (row.control !== "none" && value.trim() && included) {
-    return { strong: "Pronta para aplicar", rest: row.detail };
+    return { strong: row.tone === "pending" ? "Confira antes de aplicar" : "Pronta para aplicar", rest: row.detail };
   }
   if (row.control !== "none" && !value.trim() && row.tone === "apply") {
     return { strong: "", rest: "Não entra no formulário." };

@@ -716,6 +716,7 @@ function personSnapshot(form: UseFormReturn<FormValues>): FormSnapshot {
   const values = form.getValues();
   const dirty = form.formState.dirtyFields;
   return {
+    completeClientName: values.completeClientName,
     date: values.date,
     startHour: values.startHour,
     endHour: values.endHour,
@@ -725,6 +726,7 @@ function personSnapshot(form: UseFormReturn<FormValues>): FormSnapshot {
     trafficSource: values.trafficSource,
     type: values.type,
     dirty: {
+      completeClientName: Boolean(dirty.completeClientName),
       date: Boolean(dirty.date),
       startHour: Boolean(dirty.startHour),
       endHour: Boolean(dirty.endHour),

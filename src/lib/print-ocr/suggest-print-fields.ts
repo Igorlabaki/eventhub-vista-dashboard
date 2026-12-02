@@ -7,6 +7,7 @@ export type SuggestionStatus = "pronto" | "parcial" | "ambiguo" | "ausente";
 export type FieldSuggestion<T> = {
   status: SuggestionStatus;
   value?: T;
+  alternatives?: T[];
   reason?: string;
 };
 
@@ -17,6 +18,7 @@ export type CivilDate = {
 };
 
 export type PrintSuggestions = {
+  nome?: FieldSuggestion<string>;
   data: FieldSuggestion<CivilDate>;
   inicio: FieldSuggestion<string>;
   fim: FieldSuggestion<string>;
@@ -29,7 +31,7 @@ export type PrintSuggestions = {
 const PHONE = /(?:\+\s*55\s*)?\(?\d{2}\)?\s*\d{4,5}[-\s.]?\d{4}/g;
 
 const CATEGORIES: Array<[EventCategory, RegExp]> = [
-  [EventCategory.CORPORATE, /\b(confraternizacao|empresarial|corporativ\w*)\b/],
+  [EventCategory.CORPORATE, /\b(confraternizacao|empresas?|empresarial|corporativ\w*)\b/],
   [EventCategory.BIRTHDAY, /\baniversario\b/],
   [EventCategory.BACHELOR_PARTY, /\bdespedida\b/],
   [EventCategory.WEDDING, /\bcasamento\b/],
@@ -119,34 +121,50 @@ export function suggestPrintFields(page: OcrPage): PrintSuggestions {
   const pending: string[] = [];
   const labeled: LabeledLine[] = [];
 
+  const freeLines: Array<{ text: string; block: OcrBlock }> = [];
+  let categoryLine: { label: LabeledLine; block: OcrBlock } | undefined;
   let continuation: { field: LabeledField; block: OcrBlock } | undefined;
   for (const block of body) {
     if (question.has(block) || isLinkOnly(block.text)) {
       continuation = undefined;
+      categoryLine = undefined;
       continue;
     }
     for (const line of block.text.split(/\n/)) {
       const previous = continuation;
       continuation = undefined;
-      const source = cleanLabelLine(line);
+      const raw = stripLabelMarker(line);
+      const source = fold(raw);
+      const priorCategory = categoryLine;
+      categoryLine = undefined;
       const name = speakerName(source);
       if (name) speakers.add(name);
-      const peeled = peelLabeled(source);
+      const peeled = peelLabeled(raw);
       if (peeled) {
         labeled.push(peeled);
+        if (peeled.field === "categoria" && isEmpty(collectCategory(peeled.value))) {
+          categoryLine = { label: peeled, block };
+        }
         continue;
       }
       const bare = bareLabel(source);
       if (bare) {
-        continuation = { field: bare, block };
+        if ((bare !== "origem" && bare !== "nome") || source.endsWith(":")) continuation = { field: bare, block };
         continue;
       }
-      if (previous && isContinuation(previous.block, block) && isFieldValue(previous.field, source)) {
-        labeled.push({ field: previous.field, value: source });
+      if (priorCategory && isContinuation(priorCategory.block, block) && /^empresas?$/.test(source)) {
+        priorCategory.label.value += " " + source;
+        continue;
+      }
+      if (previous && isContinuation(previous.block, block)
+        && (isFieldValue(previous.field, source)
+          || (previous.field === "origem" && OPTION.test(source)))) {
+        labeled.push({ field: previous.field, value: previous.field === "nome" ? raw : source });
         continue;
       }
       if (isStamp(line) || isIgnoredLine(line)) continue;
       pending.push(line);
+      freeLines.push({ text: raw, block });
     }
   }
 
@@ -166,8 +184,33 @@ export function suggestPrintFields(page: OcrPage): PrintSuggestions {
       ? { status: "ausente", reason: "cabecalho-de-grupo" }
       : collectWhatsapp(header.map((block) => block.text).join("\n")),
   };
+  const name = suggestName(labeled, freeLines);
+  if (name) suggestions.nome = name;
   if (group || speakers.size >= 2) return downgrade(suggestions);
   return suggestions;
+}
+
+function suggestName(
+  labeled: LabeledLine[],
+  lines: Array<{ text: string; block: OcrBlock }>,
+): FieldSuggestion<string> | undefined {
+  const explicit = labeled.filter((line) => line.field === "nome").map((line) => line.value);
+  const inferred = explicit.length ? [] : lines.filter(({ text, block }, index) => {
+    const next = lines[index + 1];
+    if (!isName(text) || !next || !collectDates(fold(next.text)).spans.length) return false;
+    const nearby = lines.slice(index + 1, index + 5);
+    const boundary = nearby.findIndex((line, offset) =>
+      !isContinuation(offset ? nearby[offset - 1].block : block, line.block));
+    const details = parseAnswer((boundary < 0 ? nearby : nearby.slice(0, boundary))
+      .map((line) => line.text).join("\n"));
+    return Boolean(details.inicio.value && details.quantidade.value);
+  }).map(({ text }) => text);
+  const names = [...new Map([...explicit, ...inferred].map((name) => [fold(name), name])).values()];
+  if (names.length > 1) return { status: "ambiguo", alternatives: names, reason: "nomes-conflitantes" };
+  if (!names.length) return undefined;
+  return explicit.length
+    ? { status: "pronto", value: names[0] }
+    : { status: "ambiguo", value: names[0], reason: "nome-inferido" };
 }
 
 function parseAnswer(raw: string): Pick<PrintSuggestions, "data" | "inicio" | "fim" | "quantidade"> {
@@ -213,10 +256,10 @@ function dateField(found: CivilDate[], invalid: boolean): FieldSuggestion<CivilD
   if (!unique.length) return invalid ? { status: "ausente", reason: "data-invalida" } : { status: "ausente" };
   const [first] = unique;
   const sameDay = unique.every((item) => item.day === first.day && item.month === first.month);
-  if (!sameDay) return { status: "ambiguo", reason: "datas-conflitantes" };
+  if (!sameDay) return dateConflict(unique);
   const years = unique.map((item) => item.year).filter((year): year is number => year !== undefined);
   const distinctYears = [...new Set(years)];
-  if (distinctYears.length > 1) return { status: "ambiguo", reason: "datas-conflitantes" };
+  if (distinctYears.length > 1) return dateConflict(unique);
   if (distinctYears.length === 1) return { status: "pronto", value: { day: first.day, month: first.month, year: distinctYears[0] } };
   return { status: "parcial", value: { day: first.day, month: first.month }, reason: "ano-ausente" };
 }
@@ -244,8 +287,11 @@ function collectTimes(text: string): {
     return { inicio: empty, fim: empty, spans };
   }
   if (unique.length > 1) {
-    const conflict: FieldSuggestion<string> = { status: "ambiguo", reason: "horarios-conflitantes" };
-    return { inicio: conflict, fim: conflict, spans };
+    return {
+      inicio: rangeClock(unique.map((range) => range.start)),
+      fim: rangeClock(unique.map((range) => range.end)),
+      spans,
+    };
   }
 
   const [{ start, end }] = unique;
@@ -291,14 +337,14 @@ function collectQuantity(text: string): FieldSuggestion<number> {
     if (value >= 1) singles.add(value);
   }
   if (singles.size === 1) return { status: "pronto", value: [...singles][0] };
-  if (singles.size > 1) return { status: "ambiguo", reason: "quantidades-conflitantes" };
+  if (singles.size > 1) return conflict("quantidades-conflitantes", [...singles]);
   return { status: "ausente" };
 }
 
 function collectCategory(raw: string): FieldSuggestion<EventCategory> {
   const folded = fold(stripLinks(raw));
   const found = [...new Set(CATEGORIES.filter(([, pattern]) => pattern.test(folded)).map(([category]) => category))];
-  if (found.length > 1) return { status: "ambiguo", reason: "categorias-conflitantes" };
+  if (found.length > 1) return conflict("categorias-conflitantes", found);
   if (found.length === 1) return { status: "pronto", value: found[0], reason: "somente-tipo-evento" };
   return { status: "ausente" };
 }
@@ -306,7 +352,7 @@ function collectCategory(raw: string): FieldSuggestion<EventCategory> {
 function collectOrigin(raw: string): FieldSuggestion<TrafficSource> {
   const folded = fold(stripLinks(raw));
   const found = [...new Set(ORIGINS.filter(([, pattern]) => pattern.test(folded)).map(([source]) => source))];
-  if (found.length > 1) return { status: "ambiguo", reason: "origens-conflitantes" };
+  if (found.length > 1) return conflict("origens-conflitantes", found);
   if (found.length === 1) return { status: "pronto", value: found[0] };
   if (UNKNOWN_CHANNEL.test(folded)) return { status: "ambiguo", reason: "selecao-manual" };
   if (/^outros?$/.test(folded) || /\boutros?\s+(canal|meio|lugar)\b/.test(folded)) {
@@ -338,6 +384,7 @@ function nationalPhone(raw: string): string | null {
 
 function downgrade(suggestions: PrintSuggestions): PrintSuggestions {
   return {
+    ...(suggestions.nome && { nome: unclear(suggestions.nome) }),
     data: unclear(suggestions.data),
     inicio: unclear(suggestions.inicio),
     fim: unclear(suggestions.fim),
@@ -400,7 +447,7 @@ function speakerName(line: string): string | null {
   return name;
 }
 
-type LabeledField = "data" | "inicio" | "fim" | "horario" | "quantidade" | "categoria" | "origem";
+type LabeledField = "nome" | "data" | "inicio" | "fim" | "horario" | "quantidade" | "categoria" | "origem";
 
 type LabeledLine = {
   field: LabeledField;
@@ -408,19 +455,29 @@ type LabeledLine = {
 };
 
 function peelLabeled(line: string): LabeledLine | null {
-  const cleaned = cleanLabelLine(line);
+  const cleaned = stripLabelMarker(line);
   const colon = cleaned.indexOf(":");
   if (colon <= 0) return null;
-  const label = cleaned.slice(0, colon).replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
+  const label = fold(cleaned.slice(0, colon)).replace(/\([^)]*\)/g, " ").replace(/\s+/g, " ").trim();
   const value = stripLinks(cleaned.slice(colon + 1)).replace(/\s+/g, " ").trim();
   if (!value) return null;
   const field = matchLabel(label);
   if (!field) return null;
-  return { field, value };
+  return { field, value: field === "nome" ? value : fold(value) };
+}
+
+function stripLabelMarker(line: string): string {
+  return line.trim().replace(/^(?:(?:\d{1,2}:\d{2}|\d{4})\s+(?=[•*·-]\s))?(?:[•*·-]|\d{1,2}[.)]\s)\s*/, "");
+}
+
+function isName(value: string): boolean {
+  return /^\p{L}[\p{L}\p{M}'\u2019-]*(?:\s+\p{L}[\p{L}\p{M}'\u2019-]*){0,4}$/u.test(value)
+    && !/^(oi|ola|bom|boa|nome|empresa|obrigad[oa])\b/.test(fold(value))
+    && isEmpty(collectCategory(fold(value))) && isEmpty(collectOrigin(fold(value)));
 }
 
 function cleanLabelLine(line: string): string {
-  return fold(line).replace(/^(?:[•*-]|\d{1,2}[.)]\s)\s*/, "");
+  return fold(stripLabelMarker(line));
 }
 
 function bareLabel(line: string): LabeledField | null {
@@ -435,6 +492,7 @@ function isContinuation(previous: OcrBlock, next: OcrBlock): boolean {
 }
 
 function isFieldValue(field: LabeledField, value: string): boolean {
+  if (field === "nome") return isName(value);
   if (field === "inicio" || field === "fim") return singleClock(value)?.status === "pronto";
   if (field === "horario") return Boolean(collectTimes(value).inicio.value);
   if (field === "data") return Boolean(collectDates(value).field.value) && !isStamp(value);
@@ -445,6 +503,7 @@ function isFieldValue(field: LabeledField, value: string): boolean {
 }
 
 function matchLabel(label: string): LabeledField | null {
+  if (label === "nome") return "nome";
   if (/^data( do evento)?$/.test(label)) return "data";
   if (/^horario d[eo] (inicio|comeco)$/.test(label) || /^(inicio|comeco)$/.test(label)) return "inicio";
   if (/^horario d[eo] (fim|termino)$/.test(label) || /^(fim|termino)$/.test(label)) return "fim";
@@ -455,7 +514,7 @@ function matchLabel(label: string): LabeledField | null {
   return null;
 }
 
-function suggestionsFromLabeled(lines: LabeledLine[]): Omit<PrintSuggestions, "whatsapp"> {
+function suggestionsFromLabeled(lines: LabeledLine[]): Omit<PrintSuggestions, "whatsapp" | "nome"> {
   let data = empty<CivilDate>();
   let inicio = empty<string>();
   let fim = empty<string>();
@@ -519,7 +578,16 @@ function mergeDate(left: FieldSuggestion<CivilDate>, right: FieldSuggestion<Civi
   if (isEmpty(left)) return right;
   if (isEmpty(right)) return left;
   if (sameDate(left, right)) return preferDate(left, right);
-  return { status: "ambiguo", reason: "datas-conflitantes" };
+  return dateConflict(dedupeDates([
+    ...(left.alternatives ?? (left.value ? [left.value] : [])),
+    ...(right.alternatives ?? (right.value ? [right.value] : [])),
+  ]));
+}
+
+function dateConflict(dates: CivilDate[]): FieldSuggestion<CivilDate> {
+  const alternatives = dates.filter((date) => date.year !== undefined
+    || !dates.some((other) => other.year !== undefined && other.day === date.day && other.month === date.month));
+  return { status: "ambiguo", reason: "datas-conflitantes", alternatives };
 }
 
 function sameDate(left: FieldSuggestion<CivilDate>, right: FieldSuggestion<CivilDate>): boolean {
@@ -546,7 +614,11 @@ function mergeClock(left: FieldSuggestion<string>, right: FieldSuggestion<string
       ? { status: "pronto", value: left.value, reason: "depois-das-22h" }
       : { status: "pronto", value: left.value };
   }
-  return { status: "ambiguo", reason: "horarios-conflitantes" };
+  return conflict("horarios-conflitantes", [...fieldValues(left), ...fieldValues(right)]);
+}
+
+function rangeClock(times: string[]): FieldSuggestion<string> {
+  return times.every((time) => time === times[0]) ? clockField(times[0]) : conflict("horarios-conflitantes", times);
 }
 
 function mergeQuantity(left: FieldSuggestion<number>, right: FieldSuggestion<number>): FieldSuggestion<number> {
@@ -556,16 +628,25 @@ function mergeQuantity(left: FieldSuggestion<number>, right: FieldSuggestion<num
     return { status: "ambiguo", reason: "quantidade-em-faixa" };
   }
   if (left.status === "pronto" && right.status === "pronto" && left.value === right.value) return left;
-  return { status: "ambiguo", reason: "quantidades-conflitantes" };
+  return conflict("quantidades-conflitantes", [...fieldValues(left), ...fieldValues(right)]);
 }
 
-function mergeChoice<T>(left: FieldSuggestion<T>, right: FieldSuggestion<T>, conflict: string): FieldSuggestion<T> {
+function mergeChoice<T>(left: FieldSuggestion<T>, right: FieldSuggestion<T>, reason: string): FieldSuggestion<T> {
   if (isEmpty(left)) return right;
   if (isEmpty(right)) return left;
   if (left.status === "pronto" && right.status === "pronto" && left.value === right.value) {
     return left.reason ? left : right;
   }
-  return { status: "ambiguo", reason: conflict };
+  return conflict(reason, [...fieldValues(left), ...fieldValues(right)]);
+}
+
+function fieldValues<T>(field: FieldSuggestion<T>): T[] {
+  return field.alternatives ?? (field.value === undefined ? [] : [field.value]);
+}
+
+function conflict<T>(reason: string, values: T[]): FieldSuggestion<T> {
+  const alternatives = [...new Set(values)];
+  return { status: "ambiguo", reason, ...(alternatives.length && { alternatives }) };
 }
 
 function isEmpty<T>(field: FieldSuggestion<T>): boolean {
