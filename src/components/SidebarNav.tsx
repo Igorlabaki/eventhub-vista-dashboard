@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Building, Calendar, ChevronRight, Menu, House } from "lucide-react";
+import { Building, Calendar, ChevronRight, Menu, House, Shield } from "lucide-react";
 import { OrganizationNav } from "@/components/organization/OrganizationNav";
 import { VenueNav } from "@/components/venue/VenueNav";
 import { WebsiteNav } from "@/components/website/WebsiteNav";
@@ -12,6 +12,7 @@ import { useVenueStore } from "@/store/venueStore";
 import { useUserStore } from "@/store/userStore";
 import { useProposalStore } from "@/store/proposalStore";
 import ProposalNav from "@/components/ProposalNav";
+import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { sidebarLevel } from "@/components/sidebar/sidebar-level";
 
 export function SidebarNav({
@@ -23,6 +24,7 @@ export function SidebarNav({
 }) {
   const location = useLocation();
   const params = useParams();
+  const { access } = useAdminAccess();
   const [isCollapsed, setIsCollapsed] = useState(false);
 
   const { currentOrganization, fetchOrganizationById } = useOrganizationStore();
@@ -128,6 +130,23 @@ export function SidebarNav({
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden py-4">
         <div className="shrink-0 space-y-1 px-2">
+          {access.data === true && !access.isError && (
+            <Link
+              to="/admin"
+              aria-label="Administração geral"
+              aria-current={location.pathname === "/admin" ? "page" : undefined}
+              className={cn(
+                "flex items-center px-3 py-2 text-sm font-medium rounded-md hover:bg-eventhub-tertiary/20 hover:text-eventhub-primary",
+                location.pathname === "/admin"
+                  ? "bg-eventhub-tertiary/30 text-eventhub-primary"
+                  : "text-gray-700"
+              )}
+              onClick={handleNavItemClick}
+            >
+              <Shield className="h-5 w-5 shrink-0 mr-2" aria-hidden="true" />
+              {!isCollapsed && <span>Administração geral</span>}
+            </Link>
+          )}
           <Link
             to="/dashboard"
             className={cn(

@@ -1,9 +1,16 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { cn } from "@/lib/utils";
 import { SidebarNav } from "@/components/SidebarNav";
 import { mobileSidebarSheetClassName } from "./mobile-sidebar-sheet";
+
+
+const useAdminAccess = vi.hoisted(() => vi.fn(() => ({
+  access: { data: false, isError: false },
+})));
+
+vi.mock("@/hooks/useAdminAccess", () => ({ useAdminAccess }));
 
 function classOf(html: string, attr: string) {
   const tag = html.match(new RegExp(`<div[^>]*${attr}[^>]*>`))?.[0] ?? "";
@@ -42,6 +49,17 @@ describe("sidebar mobile", () => {
     expect(desktop).not.toContain("min-h-11");
     expect(desktop).not.toContain("h-dvh");
     expect(desktopClass).not.toContain("data-mobile-nav");
+  });
+
+  it("coloca Administração geral acima de Organizações apenas para admins globais", () => {
+    for (const mobile of [true, false]) {
+      expect(nav(mobile)).not.toContain('href="/admin"');
+      useAdminAccess.mockReturnValueOnce({ access: { data: true, isError: false } });
+      const html = nav(mobile);
+      const admin = html.indexOf('href="/admin"');
+      expect(admin).toBeGreaterThan(-1);
+      expect(admin).toBeLessThan(html.indexOf('href="/dashboard"'));
+    }
   });
 
   it("a folha usa a altura visivel, deixa faixa para fechar e nao duplica o botao", () => {
