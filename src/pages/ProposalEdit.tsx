@@ -1,4 +1,4 @@
-import { chosenServiceHours, sameDayEventHours, serviceHourFieldError } from "@/lib/event-duration";
+import { chosenServiceHours, explicitStayHours, sameDayEventHours, serviceHourFieldError } from "@/lib/event-duration";
 import { DashboardServiceChoices } from "@/components/proposal/DashboardServiceChoices";
 import { requiredServiceIds } from "@/lib/required-service-ids";
 import { useForm } from "react-hook-form";
@@ -80,6 +80,7 @@ const editProposalSchema = z.object({
     totalAmountInput: z.string().min(1, "Valor total é obrigatório"),
     serviceIds: z.array(z.string()).default([]),
     date: z.string().min(1, "Data do evento é obrigatória"),
+    checkoutDay: z.string(),
     startHour: z.string().min(1, "Horário de início é obrigatório"),
     endHour: z.string().min(1, "Horário de fim é obrigatório"),
   }).refine((data) => data.type !== ProposalType.EVENT || !!data.eventCategory, {
@@ -102,6 +103,13 @@ export default function ProposalEdit() {
   const [discountInput, setDiscountInput] = useState("");
   const [discountTouched, setDiscountTouched] = useState(false);
   const { selectedVenue } = useVenueStore();
+  const savedStartDay = currentProposal?.startDate ? wallClockDateIso(currentProposal.startDate) : "";
+  const savedEndDay = currentProposal?.endDate ? wallClockDateIso(currentProposal.endDate) : "";
+  const isStay = Boolean(
+    (selectedVenue?.id === currentProposal?.venueId && selectedVenue?.hasOvernightStay) ||
+    currentProposal?.type === ProposalType.OVERNIGHT ||
+    (savedStartDay && savedEndDay > savedStartDay),
+  );
   const form = useForm<EditProposalFormValues>({
     resolver: zodResolver(editProposalSchema),
     defaultValues: {
@@ -119,6 +127,7 @@ export default function ProposalEdit() {
         totalAmountInput: "",
         serviceIds: [],
         date: "",
+        checkoutDay: "",
         startHour: "",
         endHour: "",
       },
@@ -149,6 +158,7 @@ export default function ProposalEdit() {
           totalAmountInput: currentProposal.totalAmount?.toString() || "",
           serviceIds: (currentProposal.proposalServices || []).map(service => service.serviceId),
           date: currentProposal.startDate ? wallClockDateIso(currentProposal.startDate) : '',
+          checkoutDay: currentProposal.endDate ? wallClockDateIso(currentProposal.endDate) : "",
           startHour: currentProposal.startDate ? wallClockTime(currentProposal.startDate) : '',
           endHour: currentProposal.endDate ? wallClockTime(currentProposal.endDate) : '',
         },
@@ -178,15 +188,19 @@ export default function ProposalEdit() {
   const guestNumberValue = form.watch("data.guestNumber");
   const selectedServiceIds = form.watch("data.serviceIds");
   const dateValue = form.watch("data.date");
+  const checkoutDayValue = form.watch("data.checkoutDay");
   const startHourValue = form.watch("data.startHour");
   const endHourValue = form.watch("data.endHour");
   const typeValue = form.watch("data.type");
   const totalAmountValue = form.watch("data.totalAmountInput");
   const isBarter = typeValue === ProposalType.BARTER;
-  const eventHours = sameDayEventHours(dateValue || "", startHourValue || "", endHourValue || "");
+  const eventHours = isStay
+    ? explicitStayHours(dateValue, checkoutDayValue, startHourValue, endHourValue)
+    : sameDayEventHours(dateValue, startHourValue, endHourValue);
   const quoteInput = buildQuoteInput({
     venueId: currentProposal?.venueId || "",
     date: dateValue,
+    checkoutDay: isStay ? checkoutDayValue : undefined,
     startHour: startHourValue,
     endHour: endHourValue,
     guestNumber: guestNumberValue,
@@ -243,11 +257,21 @@ export default function ProposalEdit() {
   }, [serviceHoursInput, eventHours]);
 
   const onSubmit = async (data: EditProposalFormValues) => {
+    const { date, checkoutDay, startHour, endHour } = data.data;
+    const duration = isStay
+      ? explicitStayHours(date, checkoutDay, startHour, endHour)
+      : sameDayEventHours(date, startHour, endHour);
+    if (isStay && duration === null) {
+      form.setError("data.checkoutDay", {
+        message: checkoutDay ? "Informe um checkout válido e posterior ao check-in." : "Informe a data de checkout.",
+      });
+      return;
+    }
     const { serviceHours, errors: hourErrors } = chosenServiceHours(
       services ?? [],
       data.data.serviceIds,
       serviceHoursInput,
-      sameDayEventHours(data.data.date, data.data.startHour, data.data.endHour),
+      duration,
     );
     if (Object.keys(hourErrors).length > 0) {
       setServiceHourErrors(hourErrors);
@@ -262,7 +286,7 @@ export default function ProposalEdit() {
         data: {
           completeClientName: data.data.completeClientName,
           completeCompanyName: data.data.completeCompanyName,
-          date: data.data.date,
+          ...(isStay ? { startDay: date, endDay: checkoutDay } : { date }),
           venueId: currentProposal?.venueId || '',
           endHour: data.data.endHour,
           whatsapp: data.data.whatsapp,
@@ -321,7 +345,7 @@ export default function ProposalEdit() {
 
   return (
     <DashboardLayout title="Editar Orçamento">
-      {!currentProposal ? (
+      {!currentProposal || currentProposal.id !== id ? (
         <ProposalEditSkeleton />
       ) : (
         <FormLayout
@@ -401,13 +425,13 @@ export default function ProposalEdit() {
               />
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className={isStay ? "grid grid-cols-1 gap-4 md:grid-cols-2" : "grid grid-cols-1 gap-4 md:grid-cols-3"}>
               <FormField
                 control={form.control}
                 name="data.date"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Data do evento :</FormLabel>
+                    <FormLabel>{isStay ? "Data de check-in" : "Data do evento"}</FormLabel>
                     <FormControl>
                       <Input type="date" {...field} />
                     </FormControl>
@@ -420,10 +444,10 @@ export default function ProposalEdit() {
                 name="data.startHour"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Horário Início</FormLabel>
+                    <FormLabel>{isStay ? "Horário de check-in" : "Horário Início"}</FormLabel>
                     <FormControl>
-                      <Select 
-                        value={field.value} 
+                      {isStay ? <Input type="time" {...field} /> : <Select
+                        value={field.value}
                         onValueChange={(value) => {
                           field.onChange(value);
                           // Calcular horário de fim automaticamente baseado na duração padrão
@@ -445,20 +469,40 @@ export default function ProposalEdit() {
                             </SelectItem>
                           ))}
                         </SelectContent>
-                      </Select>
+                      </Select>}
                     </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
               />
+              {isStay && (
+                <FormField
+                  control={form.control}
+                  name="data.checkoutDay"
+                  render={({ field, fieldState }) => (
+                    <FormItem>
+                      <FormLabel>Data de checkout</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                      {!fieldState.error && dateValue && eventHours === null && (
+                        <p className="text-sm font-medium text-destructive">
+                          {field.value ? "Informe um checkout válido e posterior ao check-in." : "Informe a data de checkout."}
+                        </p>
+                      )}
+                    </FormItem>
+                  )}
+                />
+              )}
               <FormField
                 control={form.control}
                 name="data.endHour"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Horário Fim</FormLabel>
+                    <FormLabel>{isStay ? "Horário de checkout" : "Horário Fim"}</FormLabel>
                     <FormControl>
-                      <Select value={field.value} onValueChange={field.onChange}>
+                      {isStay ? <Input type="time" {...field} /> : <Select value={field.value} onValueChange={field.onChange}>
                         <SelectTrigger>
                           <SelectValue placeholder="Selecione o horário" />
                         </SelectTrigger>
@@ -469,7 +513,7 @@ export default function ProposalEdit() {
                             </SelectItem>
                           ))}
                         </SelectContent>
-                      </Select>
+                      </Select>}
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -702,4 +746,4 @@ export default function ProposalEdit() {
       )}
     </DashboardLayout>
   );
-} 
+}

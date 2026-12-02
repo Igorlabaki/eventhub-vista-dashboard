@@ -38,6 +38,21 @@ export function stayEventHours(startDay: string, endDay: string, checkIn: string
     );
 }
 
+export function explicitStayHours(startDay: string, endDay: string, checkIn: string, checkOut: string): number | null {
+    const start = parseStayInstant(startDay, checkIn);
+    const end = parseStayInstant(endDay, checkOut);
+    return start !== null && end !== null && end > start
+        ? Math.floor((end - start) / 3_600_000)
+        : null;
+}
+
+function parseStayInstant(day: string, hour: string): number | null {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !/^\d{2}:\d{2}$/.test(hour)) return null;
+    const literal = `${day}T${hour}:00.000Z`;
+    const instant = new Date(literal);
+    return Number.isFinite(instant.getTime()) && instant.toISOString() === literal ? instant.getTime() : null;
+}
+
 export function eventDurationHours(startDate: Date, endDate: Date): number {
     if (endDate.getTime() < startDate.getTime()) {
         const nextDayEndDate = new Date(endDate);

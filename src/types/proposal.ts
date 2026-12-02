@@ -142,9 +142,12 @@ export interface CreateProposalPerPersonDTO {
   trafficSource: TrafficSource;
 }
 
-export interface ProposalQuoteInput {
+export type ProposalDateInput =
+  | { date: string; startDay?: never; endDay?: never }
+  | { date?: never; startDay: string; endDay: string };
+
+export type ProposalQuoteInput = ProposalDateInput & {
   venueId: string;
-  date: string;
   startHour: string;
   endHour: string;
   guestNumber: number;
@@ -233,10 +236,9 @@ export interface UpdateProposalPerDayDTO {
 
 export interface UpdateProposalPerPersonDTO {
   proposalId: string;
-  data: {
+  data: ProposalDateInput & {
     completeClientName: string;
     completeCompanyName?: string;
-    date: string;
     venueId: string;
     endHour: string;
     whatsapp: string;

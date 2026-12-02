@@ -18,6 +18,25 @@ const filled = {
 };
 
 describe("entrada da cotacao do orcamento", () => {
+    it("envia os dois dias e usa a duração do pernoite para limitar as horas", () => {
+        const stay = {
+            ...filled,
+            date: "2026-12-12",
+            checkoutDay: "2026-12-14",
+            startHour: "14:30",
+            endHour: "11:15",
+            selectedServiceIds: ["led"],
+            serviceHoursInput: { led: "44" },
+        };
+        expect(buildQuoteInput(stay)).toMatchObject({
+            startDay: "2026-12-12", endDay: "2026-12-14",
+            serviceHours: [{ serviceId: "led", hours: 44 }],
+        });
+        expect(buildQuoteInput(stay)).not.toHaveProperty("date");
+        expect(buildQuoteInput({ ...stay, serviceHoursInput: { led: "45" } })).toBeNull();
+        expect(buildQuoteInput({ ...stay, checkoutDay: "2026-12-12" })).toBeNull();
+        expect(buildQuoteInput({ ...stay, checkoutDay: "" })).toBeNull();
+    });
     it("monta a entrada com os campos preenchidos", () => {
         expect(buildQuoteInput(filled)).toEqual({
             venueId: "venue-1",

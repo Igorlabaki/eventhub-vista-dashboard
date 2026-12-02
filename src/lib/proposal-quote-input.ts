@@ -1,10 +1,11 @@
-import { chosenServiceHours, sameDayEventHours } from "@/lib/event-duration";
+import { chosenServiceHours, explicitStayHours, sameDayEventHours } from "@/lib/event-duration";
 import { chosenServiceCourtesy } from "@/lib/service-courtesy";
 import { ProposalQuoteInput, ProposalType } from "@/types/proposal";
 
 type QuoteFormValues = {
     venueId: string;
     date?: string | null;
+    checkoutDay?: string;
     startHour?: string | null;
     endHour?: string | null;
     guestNumber?: string | null;
@@ -16,10 +17,12 @@ type QuoteFormValues = {
 };
 
 export function buildQuoteInput(values: QuoteFormValues): ProposalQuoteInput | null {
-    const { venueId, date, startHour, endHour } = values;
+    const { venueId, date, checkoutDay, startHour, endHour } = values;
     if (!venueId || !date || !startHour || !endHour) return null;
 
-    const eventHours = sameDayEventHours(date, startHour, endHour);
+    const eventHours = checkoutDay === undefined
+        ? sameDayEventHours(date, startHour, endHour)
+        : explicitStayHours(date, checkoutDay, startHour, endHour);
     if (eventHours == null) return null;
 
     const guestNumber = Number(values.guestNumber);
@@ -44,7 +47,7 @@ export function buildQuoteInput(values: QuoteFormValues): ProposalQuoteInput | n
 
     return {
         venueId,
-        date,
+        ...(checkoutDay === undefined ? { date } : { startDay: date, endDay: checkoutDay }),
         startHour,
         endHour,
         guestNumber,
