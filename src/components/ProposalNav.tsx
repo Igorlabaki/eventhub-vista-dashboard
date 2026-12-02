@@ -36,6 +36,7 @@ import {
 interface ProposalNavProps {
   isCollapsed: boolean;
   onNavItemClick: () => void;
+  onDialog?: (dialog: SidebarDialog) => void;
   proposal: Proposal;
   hold?: boolean;
 }
@@ -59,6 +60,7 @@ const proposalIcons: Record<string, ElementType> = {
 export function ProposalNav({
   isCollapsed,
   onNavItemClick,
+  onDialog,
   proposal,
   hold = false,
 }: ProposalNavProps) {
@@ -122,20 +124,24 @@ export function ProposalNav({
       collapsedMode="always-open"
       isActive={(href) => location.pathname === href}
       onNavigate={onNavItemClick}
-      onDialog={setClientDialog}
+      onDialog={onDialog ?? setClientDialog}
     />
-    <ContactMessageDialog
-      open={clientDialog === "contact"}
-      onOpenChange={(open) => {
-        if (!open) setClientDialog(null);
-      }}
-    />
-    <SendProposalDialog
-      open={clientDialog === "proposal"}
-      onOpenChange={(open) => {
-        if (!open) setClientDialog(null);
-      }}
-    />
+    {!onDialog && (
+      <>
+        <ContactMessageDialog
+          open={clientDialog === "contact"}
+          onOpenChange={(open) => {
+            if (!open) setClientDialog(null);
+          }}
+        />
+        <SendProposalDialog
+          open={clientDialog === "proposal"}
+          onOpenChange={(open) => {
+            if (!open) setClientDialog(null);
+          }}
+        />
+      </>
+    )}
     </>
   );
 }

@@ -11,7 +11,10 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SidebarNav } from "./SidebarNav";
+import { ContactMessageDialog } from "./proposal/ContactMessageDialog";
+import { SendProposalDialog } from "./proposal/SendProposalDialog";
 import { mobileSidebarSheetClassName } from "./sidebar/mobile-sidebar-sheet";
+import type { SidebarDialog } from "./sidebar/sidebar-nav-model";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useOrganizationStore } from "@/store/organizationStore";
 import { authService } from "@/services/auth.service";
@@ -31,6 +34,11 @@ export function Header({ title, subtitle }: HeaderProps) {
   const params = useParams();
   
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [clientDialog, setClientDialog] = useState<SidebarDialog | null>(null);
+
+  const closeClientDialog = (open: boolean) => {
+    if (!open) setClientDialog(null);
+  };
 
   useEffect(() => {
     const media = window.matchMedia("(min-width: 768px)");
@@ -133,13 +141,28 @@ export function Header({ title, subtitle }: HeaderProps) {
       <SheetContent
         side="left"
         hideClose
+        onCloseAutoFocus={(event) => {
+          if (clientDialog) event.preventDefault();
+        }}
         overlayClassName="bg-black/30"
         aria-describedby={undefined}
         className={mobileSidebarSheetClassName}
       >
         <SheetTitle className="sr-only">Menu</SheetTitle>
-        <SidebarNav showOnMobile onClose={() => setMobileMenuOpen(false)} />
+        <SidebarNav
+          showOnMobile
+          onClose={() => setMobileMenuOpen(false)}
+          onProposalDialog={setClientDialog}
+        />
       </SheetContent>
+      <ContactMessageDialog
+        open={clientDialog === "contact"}
+        onOpenChange={closeClientDialog}
+      />
+      <SendProposalDialog
+        open={clientDialog === "proposal"}
+        onOpenChange={closeClientDialog}
+      />
     </Sheet>
   );
 }

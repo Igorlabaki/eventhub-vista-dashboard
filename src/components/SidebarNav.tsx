@@ -14,13 +14,16 @@ import { useProposalStore } from "@/store/proposalStore";
 import ProposalNav from "@/components/ProposalNav";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { sidebarLevel } from "@/components/sidebar/sidebar-level";
+import type { SidebarDialog } from "@/components/sidebar/sidebar-nav-model";
 
 export function SidebarNav({
   showOnMobile = false,
   onClose,
+  onProposalDialog,
 }: {
   showOnMobile?: boolean;
   onClose?: () => void;
+  onProposalDialog?: (dialog: SidebarDialog) => void;
 }) {
   const location = useLocation();
   const params = useParams();
@@ -221,6 +224,7 @@ export function SidebarNav({
               organizationId={currentOrganization?.id}
               isCollapsed={isCollapsed}
               onNavItemClick={handleNavItemClick}
+              onDialog={onProposalDialog}
             />
           )}
 
