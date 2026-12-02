@@ -224,7 +224,6 @@ export function SidebarNav({
               organizationId={currentOrganization?.id}
               isCollapsed={isCollapsed}
               onNavItemClick={handleNavItemClick}
-              onDialog={onProposalDialog}
             />
           )}
 
@@ -258,6 +257,7 @@ export function SidebarNav({
               hold={level.hold}
               isCollapsed={isCollapsed}
               onNavItemClick={handleNavItemClick}
+              onDialog={onProposalDialog}
               proposal={currentProposal}
             />
           )}

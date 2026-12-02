@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Menu, Bell, User, LogOut } from "lucide-react";
@@ -35,6 +35,7 @@ export function Header({ title, subtitle }: HeaderProps) {
   
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [clientDialog, setClientDialog] = useState<SidebarDialog | null>(null);
+  const pendingClientDialog = useRef<SidebarDialog | null>(null);
 
   const closeClientDialog = (open: boolean) => {
     if (!open) setClientDialog(null);
@@ -142,7 +143,12 @@ export function Header({ title, subtitle }: HeaderProps) {
         side="left"
         hideClose
         onCloseAutoFocus={(event) => {
-          if (clientDialog) event.preventDefault();
+          const nextDialog = pendingClientDialog.current;
+          if (!nextDialog) return;
+
+          event.preventDefault();
+          pendingClientDialog.current = null;
+          setClientDialog(nextDialog);
         }}
         overlayClassName="bg-black/30"
         aria-describedby={undefined}
@@ -152,7 +158,9 @@ export function Header({ title, subtitle }: HeaderProps) {
         <SidebarNav
           showOnMobile
           onClose={() => setMobileMenuOpen(false)}
-          onProposalDialog={setClientDialog}
+          onProposalDialog={(dialog) => {
+            pendingClientDialog.current = dialog;
+          }}
         />
       </SheetContent>
       <ContactMessageDialog
