@@ -5,6 +5,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 
 // Rotas públicas que não precisam de autenticação
 export const PUBLIC_ROUTES = [
+  '/enquete/:id',
   '/venue/:id/form',
   '/venue/:id/rules/view',
   '/venue/:id/apresentacao',
@@ -70,4 +71,4 @@ export function useBootstrapUser() {
     }
     fetchUser();
   }, [user, setUser, setIsAuthenticated, navigate, isPublicRoute]);
-} 
+}

@@ -24,7 +24,6 @@ import { FilterList } from "./filterList";
 const items = [{ name: "Ana" }, { name: "Bruno" }];
 
 const callers: Array<[string, string]> = [
-  ["person/person-list.tsx", "pessoas"],
   ["expense/expense-list.tsx", "despesas"],
   ["venue/VenuesList.tsx", "espacos"],
   ["../pages/OrganizationOwners.tsx", "proprietarios"],

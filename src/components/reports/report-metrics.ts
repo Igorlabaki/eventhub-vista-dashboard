@@ -38,6 +38,7 @@ export interface CategorySlice {
   key: string | null;
   name: string;
   value: number;
+  amount: number;
   percent: number;
   color: string;
 }
@@ -167,11 +168,12 @@ function wholePercents(values: number[]): number[] {
 
 /** Categorias com quantidade no ano, da maior para a menor; valor desconhecido soma em `Outro`. */
 export function buildCategorySlices(counts: EventCategoryCount[] | undefined): CategorySlice[] {
-  const totals = new Map<string | null, number>();
-  (counts ?? []).forEach(({ key, count }) => {
+  const totals = new Map<string | null, { count: number; amount: number }>();
+  (counts ?? []).forEach(({ key, count, amount }) => {
     const known = key === null || EVENT_CATEGORY_OPTIONS.some((option) => option.value === key);
     const slot = known ? key : "OTHER";
-    totals.set(slot, (totals.get(slot) ?? 0) + (count || 0));
+    const current = totals.get(slot) ?? { count: 0, amount: 0 };
+    totals.set(slot, { count: current.count + (count || 0), amount: current.amount + (amount || 0) });
   });
   const entries = [
     ...EVENT_CATEGORY_OPTIONS.map((option) => ({
@@ -181,7 +183,10 @@ export function buildCategorySlices(counts: EventCategoryCount[] | undefined): C
     })),
     { key: null, name: UNCATEGORIZED_LABEL, color: UNCATEGORIZED_COLOR },
   ]
-    .map((entry) => ({ ...entry, value: totals.get(entry.key) ?? 0 }))
+    .map((entry) => {
+      const total = totals.get(entry.key) ?? { count: 0, amount: 0 };
+      return { ...entry, value: total.count, amount: total.amount };
+    })
     .filter((entry) => entry.value > 0)
     .sort((a, b) => b.value - a.value);
   const percents = wholePercents(entries.map((entry) => entry.value));

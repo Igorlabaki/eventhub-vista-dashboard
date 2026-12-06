@@ -14,7 +14,7 @@ import { PanelRouteGateInput, panelRouteGate } from "./panel-route-gate";
 
 interface ProtectedRouteProps {
   children: JSX.Element;
-  requiredPermission?: string;
+  requiredPermission?: PanelRouteGateInput["requiredPermission"];
 }
 
 function panelGateNow(input: Omit<

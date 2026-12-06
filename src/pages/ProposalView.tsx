@@ -1,13 +1,24 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link, useLocation } from "react-router-dom";
+import { ProposalOptionConfirmation } from "@/components/proposal/PublishedProposalOptions";
+import { ProposalEventCard } from "@/components/proposal/ProposalEventCard";
+import { ProposalOptionList } from "@/components/proposal/ProposalOptionList";
+import { ProposalOptionPollManager } from "@/components/proposal/ProposalOptionPollManager";
+import { ProposalChoiceNotice } from "@/components/proposal/ProposalChoiceNotice";
+import { showSuccessToast } from "@/components/ui/success-toast";
+import { proposalOptionsService, type OptionAdjustment, type OptionAdjustmentQuote, type PublishedOptions, type ReviewedOptionAdjustment } from "@/services/proposal-options.service";
+import { AdjustPublishedOptionDialog } from "@/components/proposal/AdjustPublishedOptionDialog";
+import { wallClockDateIso, wallClockTime } from "@/lib/wall-clock-datetime";
+import { findPublishedOption, proposalWithPublishedOption } from "@/lib/published-proposal-option";
 import { proposalKeyMatches, usePublicProposalKey } from "@/lib/proposal-public-url";
 import { useProposalStore } from "@/store/proposalStore";
-import { ArrowRight, Calendar, Check, CircleCheck, Clock, HelpCircle, House, Info, MapPin, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, Calendar, Check, CircleCheck, HelpCircle, MapPin } from "lucide-react";
 import { FaFacebook, FaGlobe, FaInstagram, FaTiktok, FaWhatsapp } from "react-icons/fa";
 import { PublicShareButton } from "@/components/venue/PublicShareButton";
 import NotFound from "./NotFound";
 import { Proposal } from "@/types/proposal";
 import { eventDurationHours } from "@/lib/event-duration";
-import { wallClockDateIso, wallClockTime } from "@/lib/wall-clock-datetime";
 import { chosenHoursLabel, publicHourlyRate, quotedServiceAmount, quotedServiceDetail, sortProposalServicesByPricing } from "@/lib/service-price-label";
 import { courtesyDetail } from "@/lib/service-courtesy";
 import {
@@ -41,21 +52,6 @@ import {
   CarouselNext,
   CarouselPrevious,
 } from "@/components/ui/carousel";
-
-const MONTHS_PT = [
-  "janeiro",
-  "fevereiro",
-  "março",
-  "abril",
-  "maio",
-  "junho",
-  "julho",
-  "agosto",
-  "setembro",
-  "outubro",
-  "novembro",
-  "dezembro",
-];
 
 function formatCurrency(value: number) {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -145,18 +141,6 @@ function hourlyRatesForChoices(
     });
     return typeof rate === "number" ? [[choice.id, rate]] : [];
   }));
-}
-
-function eventDateLabel(value: string | Date) {
-  const [year, month, day] = wallClockDateIso(value).split("-");
-  return `${day} de ${MONTHS_PT[Number(month) - 1] || month} de ${year}`;
-}
-
-function hourLabel(value: string) {
-  const [hour, minute = "00"] = value.split(":");
-  const hourNumber = Number(hour);
-  if (!hour || Number.isNaN(hourNumber)) return value;
-  return minute === "00" ? `${hourNumber}h` : `${hourNumber}h${minute}`;
 }
 
 const actionButtonMotion =
@@ -512,10 +496,28 @@ function RevealBlock({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function ProposalView() {
-  const id = usePublicProposalKey();
+export default function ProposalView({ preview }: { preview?: { reference: string; data: PublishedOptions } } = {}) {
+  const location = useLocation();
+  const [previewOption, setPreviewOption] = useState<string | null>(null);
+  const [listPosition, setListPosition] = useState<{ id: string; y: number } | null>(null);
+  const selectorParams = new URLSearchParams(location.search);
+  const optionId = preview ? previewOption : selectorParams.get("opcao");
+  const requestedRevision = preview ? null : selectorParams.get("versao");
+  selectorParams.delete("opcao");
+  selectorParams.delete("versao");
+  const listHref = `${location.pathname}${selectorParams.size ? `?${selectorParams}` : ""}`;
+  const routeId = usePublicProposalKey();
+  const id = preview?.reference ?? routeId;
+  const isPreview = Boolean(preview);
   const { currentProposal, isLoading, error, fetchProposalById, setCurrentProposal } =
     useProposalStore();
+  const hasPublishedOptions = !!preview || Boolean(proposalKeyMatches(currentProposal, id) && currentProposal?.optionSet?.publishedRevision);
+  const publishedOptions = useQuery({
+    queryKey: ["published-proposal-options", id],
+    queryFn: () => proposalOptionsService.published(id!),
+    enabled: Boolean(id && hasPublishedOptions && !preview),
+    retry: false,
+  });
   const [presentation, setPresentation] = useState<ProposalPresentation | null>(
     null
   );
@@ -524,7 +526,7 @@ export default function ProposalView() {
   const photos = usePublicPhotoEdit({
     images: presentation?.images ?? [],
     catalog: presentation?.catalog ?? [],
-    canReorder: Boolean(presentation?.canReorder),
+    canReorder: !preview && Boolean(presentation?.canReorder),
     onReorder: async (ids) => {
       if (!currentProposal?.id) throw new Error("missing proposal");
       await proposalService.reorderProposalImages(currentProposal.id, ids);
@@ -567,13 +569,13 @@ export default function ProposalView() {
 
   useEffect(() => {
     setCoverSettled(false);
-    if (id) {
+    if (id && !isPreview) {
       fetchProposalById(id);
     }
-  }, [id, fetchProposalById]);
+  }, [id, fetchProposalById, isPreview]);
 
   useEffect(() => {
-    if (!id) return;
+    if (!id || hasPublishedOptions) return;
     let cancelled = false;
     proposalService.listPublicProposalServices(id)
       .then((response) => {
@@ -585,7 +587,7 @@ export default function ProposalView() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, hasPublishedOptions]);
 
   useEffect(() => {
     if (!id) {
@@ -612,6 +614,7 @@ export default function ProposalView() {
   }, [id]);
 
   useEffect(() => {
+    if (isPreview) return;
     document.title = presentation?.name
       ? venueTabTitle(presentation.name, presentation.slogan)
       : EVENTHUB_TAB_TITLE;
@@ -620,7 +623,7 @@ export default function ProposalView() {
       document.title = EVENTHUB_TAB_TITLE;
       releaseIcon();
     };
-  }, [presentation?.name, presentation?.slogan, presentation?.faviconUrl]);
+  }, [isPreview, presentation?.name, presentation?.slogan, presentation?.faviconUrl]);
 
   useEffect(() => {
     if (!id || presentationLoading || readyForId === id) return;
@@ -652,10 +655,50 @@ export default function ProposalView() {
   }, [id, presentationLoading, presentation, readyForId]);
 
   const proposalMatchesRoute = proposalKeyMatches(currentProposal, id);
-  const dataSettled = !isLoading && !presentationLoading && proposalMatchesRoute;
+  const dataSettled = (preview || !isLoading) && !presentationLoading && proposalMatchesRoute;
   const pageReady = dataSettled && readyForId === id;
+  const optionData = preview?.data ?? publishedOptions.data;
+  const publishedDetail = findPublishedOption(optionData, optionId, requestedRevision);
+  const confirmedOption = optionData?.options.find((option) => option.id === optionData.selectedOptionId);
+  const adjustmentId = `${id}:${optionData?.revision}:${publishedDetail?.id}`;
+  const [adjustments, setAdjustments] = useState<Record<string, { quote: OptionAdjustmentQuote; reviewed: ReviewedOptionAdjustment }>>({});
+  const adjusted = optionData?.selectedOptionId ? undefined : adjustments[adjustmentId];
+  const selectedDetail = publishedDetail && (adjusted?.quote.option ?? publishedDetail);
+  const canAdjustOption = !!publishedDetail && !preview && !optionData?.selectedOptionId &&
+    !currentProposal?.approved && !currentProposal?.paid && !currentProposal?.termsAccepted && !(currentProposal?.amountPaid ?? 0);
+  const optionCatalog = useQuery({
+    queryKey: ["published-option-services", adjustmentId],
+    queryFn: () => proposalOptionsService.quoteAdjustment(id, { revision: optionData!.revision, optionId: publishedDetail!.id }),
+    enabled: canAdjustOption,
+    retry: false,
+  });
+  const optionChoices = adjusted?.quote.services ?? optionCatalog.data?.services ?? [];
+  const adjustmentInput = selectedDetail && (adjusted?.reviewed.input ?? {
+    startDay: wallClockDateIso(selectedDetail.startDate), endDay: wallClockDateIso(selectedDetail.endDate),
+    startHour: wallClockTime(selectedDetail.startDate), endHour: wallClockTime(selectedDetail.endDate),
+    guestNumber: selectedDetail.guestNumber,
+  });
 
-  if (!isLoading && !presentationLoading && (error || !currentProposal)) return <NotFound />;
+  async function adjustOption(input: OptionAdjustment) {
+    if (!canAdjustOption || !publishedDetail || !optionData) return;
+    const quote = await proposalOptionsService.quoteAdjustment(id, { revision: optionData.revision, optionId: publishedDetail.id, adjustment: input });
+    if (!quote.key) throw new Error("A cotação não retornou a composição para conferência.");
+    const key = quote.key;
+    setAdjustments((current) => ({ ...current, [adjustmentId]: { quote, reviewed: { input, key } } }));
+  }
+
+  const selectedDetailId = selectedDetail?.id;
+  useLayoutEffect(() => {
+    if (!pageReady || !hasPublishedOptions) return;
+    if (selectedDetailId) {
+      document.getElementById("proposal-option-detail-top")?.scrollIntoView();
+    } else if (listPosition && !optionId) {
+      document.getElementById(`proposal-option-${listPosition.id}`)?.focus({ preventScroll: true });
+      window.scrollTo(0, listPosition.y);
+    }
+  }, [pageReady, hasPublishedOptions, selectedDetailId, optionId, listPosition]);
+
+  if (!isLoading && !presentationLoading && ((!preview && error) || !currentProposal)) return <NotFound />;
   if (!pageReady) {
     return (
       <PublicProposalPageSkeleton
@@ -667,8 +710,12 @@ export default function ProposalView() {
   }
   if (!currentProposal) return <NotFound />;
 
+  const displayedProposal = selectedDetail ? proposalWithPublishedOption(currentProposal, selectedDetail) : currentProposal;
   const {
     guestNumber,
+    exemptGuestCount = 0,
+    halfGuestCount = 0,
+    extraHourCourtesyQuantity = 0,
     startDate,
     endDate,
     basePrice,
@@ -676,14 +723,10 @@ export default function ProposalView() {
     extraHourPrice,
     totalAmount,
     proposalServices,
-  } = currentProposal;
+  } = displayedProposal;
 
   const serviceList = sortProposalServicesByPricing(proposalServices || []);
-  const discount = discountBreakdown(currentProposal);
-  const durationHours = Math.round(
-    (new Date(endDate).getTime() - new Date(startDate).getTime()) /
-      (1000 * 60 * 60)
-  );
+  const discount = discountBreakdown(displayedProposal);
   const house = presentation;
   const detailedAmenities = house?.amenities.filter(hasAmenityDetail) ?? [];
   const amenityDetail = amenityIndex === null ? null : detailedAmenities[amenityIndex] ?? null;
@@ -697,18 +740,6 @@ export default function ProposalView() {
   const pageBackground = primary || "#111315";
   const pageText = textColor || "#f7f7f5";
   const cardText = textColor || "#181818";
-  const sectionTitleClass = "text-[20px] font-bold tracking-[-0.035em]";
-  const sectionLeadClass = "mt-1 text-[15px] font-normal leading-[1.6] opacity-70";
-  const whatsapp = house?.whatsappNumber || "";
-  const proposalLink = typeof window === "undefined" ? "" : window.location.href;
-  const visitMessage = [
-    house?.name
-      ? `Olá! Recebi o orçamento da ${house.name} e gostaria de agendar uma visita para conhecer o espaço.`
-      : "Olá! Recebi o orçamento e gostaria de agendar uma visita para conhecer o espaço.",
-    "",
-    "Segue o link da minha proposta:",
-    proposalLink,
-  ].join("\n");
   const cardStyle = {
     backgroundColor: secondary || "#ffffff",
     color: cardText,
@@ -723,6 +754,132 @@ export default function ProposalView() {
   const showSpaceFooter = Boolean(
     house && (house.logoUrl || footerSocials.length > 0)
   );
+  const spaceBrand = (
+    <>
+      {house?.logoUrl ? (
+        <img
+          src={house.logoUrl}
+          alt={`Logo ${house.name}`}
+          className="max-h-24 max-w-64 object-contain mb-4 motion-safe:animate-logo-in"
+        />
+      ) : (
+        <div className="flex items-center justify-center mb-4 motion-safe:animate-logo-in">
+          <Calendar className="h-8 w-8 text-eventhub-primary" style={textColor ? { color: textColor } : undefined} />
+          <span className="ml-2 font-bold text-3xl text-eventhub-primary" style={textColor ? { color: textColor } : undefined}>
+            EventHub
+          </span>
+        </div>
+      )}
+      {house?.slogan?.trim() ? (
+        <p className="mb-6 max-w-2xl whitespace-pre-line text-center text-[15px] font-normal leading-[1.6] motion-safe:animate-logo-in">
+          {house.slogan.trim()}
+        </p>
+      ) : null}
+    </>
+  );
+  const spaceFooter = showSpaceFooter || (hasPublishedOptions && !selectedDetail) ? (
+    <footer
+      className="w-full flex flex-col md:flex-row items-center md:items-start justify-between py-8 px-6 gap-y-8 md:gap-y-0 md:gap-x-8"
+      style={{
+        backgroundColor: secondary || "#4f46e5",
+        color: textColor || "#ffffff",
+      }}
+    >
+      {house?.logoUrl && (
+        <div className="flex flex-col items-center md:items-start max-w-xl">
+          <img
+            src={house.logoUrl}
+            alt={`Logo ${house.name}`}
+            className="max-h-16 max-w-48 object-contain"
+          />
+        </div>
+      )}
+      {!house?.logoUrl && footerSocials.length === 0 && <span className="font-semibold">{house?.name || "EventHub"}</span>}
+      {footerSocials.length > 0 && (
+        <div className="flex flex-col items-center md:items-start">
+          <span className="text-lg font-semibold mb-4 md:mb-6">
+            Siga nas redes sociais:
+          </span>
+          <div className="flex gap-8 justify-center md:justify-start">
+            {footerSocials.map((link) => (
+              <a
+                key={link.label}
+                href={link.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={link.label}
+                aria-label={link.label}
+                className="hover:scale-110 transition-transform"
+                style={{ color: "inherit" }}
+              >
+                <link.icon size={26} />
+              </a>
+            ))}
+          </div>
+        </div>
+      )}
+    </footer>
+  ) : null;
+
+  if (hasPublishedOptions && !selectedDetail) {
+    return (
+      <div className="flex min-h-screen flex-col font-['Manrope',sans-serif]" style={{ color: pageText, backgroundColor: pageBackground }}>
+        <main className="flex-1 px-4 py-10">
+          <div className="mx-auto max-w-4xl space-y-6">
+            <header className="flex flex-col items-center text-center">
+              {spaceBrand}
+              <h1 className="text-2xl font-bold">Opções para seu evento</h1>
+            </header>
+            {confirmedOption && <ProposalChoiceNotice name={confirmedOption.name} cardStyle={cardStyle} />}
+            {!preview && optionData && optionData.options.length >= 2 &&
+              <ProposalOptionPollManager key={`${id}:${optionData.revision}`} reference={id}
+                publication={optionData} venue={{
+                  name: house?.name || "EventHub", logoUrl: house?.logoUrl,
+                  proposalPrimaryColor: primary, proposalSecondaryColor: secondary, proposalTextColor: textColor,
+                }} />}
+            {optionId && optionData && <div role="status">
+              <p>Essa opção não está disponível nesta versão. Confira as opções atuais abaixo.</p>
+              <Link className="underline" to={listHref} replace>Voltar às opções</Link>
+            </div>}
+            {optionData?.options.length ? <ProposalOptionList
+              options={optionData.options}
+              cardStyle={cardStyle}
+              house={house}
+              selectedId={optionData.selectedOptionId}
+              detailHref={preview ? undefined : (option) => {
+                const params = new URLSearchParams(selectorParams);
+                params.set("opcao", option);
+                params.set("versao", String(optionData.revision));
+                return `${location.pathname}?${params}`;
+              }}
+              openOption={(option) => {
+                setListPosition({ id: option, y: window.scrollY });
+                if (preview) setPreviewOption(option);
+              }}
+            /> : publishedOptions.isError || optionData || publishedOptions.data === null ? (
+              <div role="alert" className="space-y-2">
+                <p>Não foi possível carregar as opções publicadas.</p>
+                <button type="button" className="underline" onClick={() => void publishedOptions.refetch()}>Tentar novamente</button>
+              </div>
+            ) : <p role="status">Carregando opções…</p>}
+          </div>
+        </main>
+        {spaceFooter}
+      </div>
+    );
+  }
+  const sectionTitleClass = "text-[20px] font-bold tracking-[-0.035em]";
+  const sectionLeadClass = "mt-1 text-[15px] font-normal leading-[1.6] opacity-70";
+  const whatsapp = house?.whatsappNumber || "";
+  const proposalLink = typeof window === "undefined" ? "" : window.location.href;
+  const visitMessage = [
+    house?.name
+      ? `Olá! Recebi o orçamento da ${house.name} e gostaria de agendar uma visita para conhecer o espaço.`
+      : "Olá! Recebi o orçamento e gostaria de agendar uma visita para conhecer o espaço.",
+    "",
+    "Segue o link da minha proposta:",
+    proposalLink,
+  ].join("\n");
   const mapQuery = house
     ? [house.street, house.streetNumber, house.neighborhood, house.city, house.state]
         .filter(Boolean)
@@ -798,34 +955,26 @@ export default function ProposalView() {
       className="flex min-h-screen flex-col font-['Manrope',sans-serif] text-[15px] font-normal leading-[1.6]"
       style={{ color: pageText, backgroundColor: pageBackground }}
     >
-      <ManageProposalButton
+      {!preview && <ManageProposalButton
         proposalId={currentProposal.id}
         venueId={currentProposal.venueId}
         backgroundColor={secondary || "#ffffff"}
         color={cardText}
-      />
-      <main className="flex flex-1 flex-col items-center justify-start px-3 py-10">
+      />}
+      <main id="proposal-option-detail-top" className={`flex flex-1 flex-col items-center justify-start px-3 py-10 ${selectedDetail && !preview ? "pb-24 sm:pb-10" : ""}`}>
         <div className="flex w-full max-w-3xl flex-col gap-5">
+          {selectedDetail && (preview ? (
+            <button type="button" className="inline-flex w-fit items-center gap-2 rounded-xl border border-current px-4 py-2"
+              onClick={() => setPreviewOption(null)}><ArrowLeft className="h-4 w-4" />Voltar às opções</button>
+          ) : (
+            <Link to={listHref} className="fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-3 z-20 inline-flex w-fit items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold shadow-lg sm:static"
+              style={cardStyle}><ArrowLeft className="h-4 w-4" aria-hidden="true" />Voltar às opções</Link>
+          ))}
           <header className="flex flex-col items-center text-center">
-            {house?.logoUrl ? (
-              <img
-                src={house.logoUrl}
-                alt={`Logo ${house.name}`}
-                className="max-h-24 max-w-64 object-contain mb-4 motion-safe:animate-logo-in"
-              />
-            ) : (
-              <div className="flex items-center justify-center mb-4 motion-safe:animate-logo-in">
-                <Calendar className="h-8 w-8 text-eventhub-primary" style={textColor ? { color: textColor } : undefined} />
-                <span className="ml-2 font-bold text-3xl text-eventhub-primary" style={textColor ? { color: textColor } : undefined}>
-                  EventHub
-                </span>
-              </div>
-            )}
-            {house?.slogan?.trim() ? (
-              <p className="mb-6 max-w-2xl whitespace-pre-line text-center text-[15px] font-normal leading-[1.6] motion-safe:animate-logo-in">
-                {house.slogan.trim()}
-              </p>
-            ) : null}
+            {spaceBrand}
+            {confirmedOption && <div className="mb-5 w-full">
+              <ProposalChoiceNotice name={confirmedOption.name} cardStyle={cardStyle} />
+            </div>}
             {tourVideo ? (
               <ProposalTourVideo
                 video={tourVideo}
@@ -836,80 +985,17 @@ export default function ProposalView() {
             )}
           </header>
 
-          <section className="rounded-xl px-5 py-6 shadow-lg motion-safe:animate-rise-in" style={cardStyle}>
-            <p className="text-[11px] font-medium uppercase tracking-[0.16em] opacity-60">
-              Proposta personalizada
-            </p>
-            <h2 className={`${sectionTitleClass} mt-2`}>
-              {house?.name ? `Seu evento na ${house.name}` : "Seu evento"}
-            </h2>
-            <p className={sectionLeadClass}>
-              Preparamos esta proposta especialmente para a sua celebração.
-            </p>
-            <div className="my-5 border-t border-current/15" />
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <div>
-                <p className="flex items-center gap-2 text-[13px] opacity-70">
-                  <Calendar className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  Data do evento
-                </p>
-                <p className="mt-1 text-[18px] font-bold tracking-[-0.03em]">
-                  {eventDateLabel(startDate) === eventDateLabel(endDate)
-                    ? eventDateLabel(startDate)
-                    : `${eventDateLabel(startDate)} até ${eventDateLabel(endDate)}`}
-                </p>
-              </div>
-              <div>
-                <p className="flex items-center gap-2 text-[13px] opacity-70">
-                  <Clock className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  {house?.hasOvernightStay ? "Estadia" : "Horário reservado"}
-                </p>
-                <p className="mt-1 text-[18px] font-bold tracking-[-0.03em]">
-                  {house?.hasOvernightStay
-                    ? `Check-in ${house.checkIn ? hourLabel(house.checkIn) : "—"} · Check-out ${house.checkOut ? hourLabel(house.checkOut) : "—"}`
-                    : `${hourLabel(wallClockTime(startDate))} às ${hourLabel(wallClockTime(endDate))} · ${durationHours === 1 ? "1 hora" : `${durationHours} horas`}`}
-                </p>
-              </div>
-              <div>
-                <p className="flex items-center gap-2 text-[13px] opacity-70">
-                  <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  Convidados previstos
-                </p>
-                <p className="mt-1 text-[18px] font-bold tracking-[-0.03em]">
-                  {guestNumber === 1 ? "1 pessoa" : `${guestNumber} pessoas`}
-                </p>
-              </div>
-              {house && (
-                <div>
-                  <p className="flex items-center gap-2 text-[13px] opacity-70">
-                    <House className="h-4 w-4 shrink-0" aria-hidden="true" />
-                    Capacidade do espaço
-                  </p>
-                  <p className="mt-1 text-[18px] font-bold tracking-[-0.03em]">
-                    Até {house.maxGuest} pessoas
-                  </p>
-                </div>
-              )}
-            </div>
-            {house?.hasOvernightStay && house.minimumNights ? (
-              <>
-                <div className="my-5 border-t border-current/15" />
-                <p className="flex items-center gap-2 text-[14px]">
-                  <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  Mínimo de {house.minimumNights} {house.minimumNights === 1 ? "noite" : "noites"}.
-                </p>
-              </>
-            ) : null}
-            {house && !house.hasOvernightStay && (house.openingHour || house.closingHour) && (
-              <>
-                <div className="my-5 border-t border-current/15" />
-                <p className="flex items-center gap-2 text-[14px]">
-                  <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
-                  Horário de funcionamento do espaço: {house.openingHour ? hourLabel(house.openingHour) : "—"} às {house.closingHour ? hourLabel(house.closingHour) : "—"}.
-                </p>
-              </>
-            )}
-          </section>
+          <ProposalEventCard
+            house={house}
+            cardStyle={cardStyle}
+            optionName={selectedDetail?.name}
+            approved={currentProposal.approved}
+            startDate={startDate}
+            endDate={endDate}
+            guestNumber={guestNumber}
+            exemptGuestCount={exemptGuestCount}
+            halfGuestCount={halfGuestCount}
+          />
 
           {tourVideo ? (coverBlock ? <RevealBlock>{coverBlock}</RevealBlock> : null) : galleryBlock}
 
@@ -963,7 +1049,7 @@ export default function ProposalView() {
                     : undefined
                 }
               />
-              {whatsapp && (
+              {whatsapp && !preview && (
                 <div className="mt-5 flex flex-col gap-4 border-t border-current/15 pt-5 sm:flex-row sm:items-center sm:justify-between">
                   <div>
                     <p className="font-bold tracking-[-0.03em]">Quer conhecer pessoalmente?</p>
@@ -989,33 +1075,34 @@ export default function ProposalView() {
             </RevealBlock>
           )}
 
-          {(serviceList.length > 0 || (serviceChoices?.length ?? 0) > 0) && (
+          {(serviceList.length > 0 || (selectedDetail ? optionChoices.length > 0 : (serviceChoices?.length ?? 0) > 0)) && (
             <RevealBlock>
             <section className="rounded-xl px-5 py-6 shadow-lg" style={cardStyle}>
               <div className="flex items-start justify-between gap-4">
                 <h2 className={sectionTitleClass}>Sua experiência inclui</h2>
-                <button
+                {(!selectedDetail || canAdjustOption) && <button
                   type="button"
                   onClick={() => setServicesOpen(true)}
                   className={`inline-flex shrink-0 items-center justify-center rounded-full border border-current/40 px-4 py-1.5 text-[14px] font-medium hover:bg-white/10 ${actionButtonMotion}`}
                 >
                   Alterar serviços
-                </button>
+                </button>}
               </div>
-              <UpdateProposalServicesDialog
+              {(!selectedDetail || canAdjustOption) && <UpdateProposalServicesDialog
                 open={servicesOpen}
                 onOpenChange={setServicesOpen}
                 proposalId={currentProposal.id}
                 approved={Boolean(currentProposal.approved)}
                 paid={Boolean(currentProposal.paid)}
-                choices={serviceChoices ?? []}
+                choices={selectedDetail ? optionChoices : serviceChoices ?? []}
                 hourlyRates={hourlyRatesForChoices(
-                  serviceChoices ?? [],
+                  selectedDetail ? optionChoices : serviceChoices ?? [],
                   proposalServices,
                   eventDurationHours(new Date(startDate), new Date(endDate)),
                 )}
                 eventHours={eventDurationHours(new Date(startDate), new Date(endDate))}
-                loadFailed={serviceChoicesFailed}
+                loadFailed={selectedDetail ? optionCatalog.isError || optionCatalog.isPending : serviceChoicesFailed}
+                onAdjust={adjustmentInput ? (serviceIds, serviceHours) => adjustOption({ ...adjustmentInput, serviceIds, serviceHours }) : undefined}
                 discountPercent={currentProposal.discountPercent}
                 onSaved={(data, serviceHours) => {
                   const hoursById = new Map(serviceHours.map((entry) => [entry.serviceId, entry.hours]));
@@ -1034,7 +1121,7 @@ export default function ProposalView() {
                     };
                   }) ?? current);
                 }}
-              />
+              />}
               <p className={sectionLeadClass}>
                 Serviços para que você aproveite cada momento com mais tranquilidade.
               </p>
@@ -1105,15 +1192,20 @@ export default function ProposalView() {
           <section className="rounded-xl px-5 py-6 shadow-lg" style={cardStyle}>
             <div className="flex items-start justify-between gap-4">
               <h2 className={sectionTitleClass}>Seu investimento</h2>
-              <button
+              {(!selectedDetail || canAdjustOption) && <button
                 type="button"
                 onClick={() => setRecalculateOpen(true)}
                 className={`hidden shrink-0 items-center justify-center rounded-full border border-current/40 px-4 py-1.5 text-[14px] font-medium hover:bg-white/10 sm:inline-flex ${actionButtonMotion}`}
               >
                 Alterar orçamento
-              </button>
+              </button>}
             </div>
-            <RecalculateProposalDialog
+            {canAdjustOption && adjustmentInput && <AdjustPublishedOptionDialog
+              open={recalculateOpen} onOpenChange={setRecalculateOpen} input={adjustmentInput}
+              overnight={!!house?.hasOvernightStay || adjustmentInput.startDay !== adjustmentInput.endDay}
+              maxGuest={house?.maxGuest} discount={displayedProposal.discountPercent} onAdjust={adjustOption}
+            />}
+            {!selectedDetail && <RecalculateProposalDialog
               open={recalculateOpen}
               onOpenChange={setRecalculateOpen}
               proposalId={currentProposal.id}
@@ -1124,13 +1216,17 @@ export default function ProposalView() {
               paid={Boolean(currentProposal.paid)}
               maxGuest={house?.maxGuest}
               discountPercent={currentProposal.discountPercent}
-              onSaved={(data) => setCurrentProposal({ ...currentProposal, ...data })}
-            />
+              onSaved={(data) => setCurrentProposal({
+                ...currentProposal, ...data,
+                startDate: new Date(data.startDate), endDate: new Date(data.endDate),
+              })}
+            />}
             <p className={sectionLeadClass}>
               {house?.name
                 ? `Confira os valores para realizar seu evento na ${house.name}.`
                 : "Confira os valores para realizar seu evento."}
             </p>
+            {adjusted && <p role="status" className="mt-2 text-sm font-medium">Valores atualizados para esta simulação.</p>}
             <div className="mt-4 space-y-2">
               <div className="flex items-baseline justify-between gap-4">
                 <span>Locação exclusiva do espaço</span>
@@ -1173,6 +1269,9 @@ export default function ProposalView() {
                   </div>
                 </div>
               )}
+              {extraHourCourtesyQuantity > 0 && (
+                <p className="mb-2 text-sm">{extraHourCourtesyQuantity} h extras de cortesia · {extraHoursQty} h extras cobradas</p>
+              )}
               <p className="text-[15px] font-medium">Investimento total</p>
               <p className="mt-1 text-[30px] font-extrabold leading-none tracking-[-0.04em] tabular-nums">
                 {formatCurrency(totalAmount)}
@@ -1182,7 +1281,8 @@ export default function ProposalView() {
                 <div className="flex items-baseline justify-between gap-4">
                   <span>Referência por convidado</span>
                   <span className="tabular-nums">
-                    {guestNumber && basePrice ? formatCurrency(basePrice / guestNumber) : "-"}
+                    {guestNumber - exemptGuestCount - halfGuestCount / 2 > 0 && basePrice
+                      ? formatCurrency(basePrice / (guestNumber - exemptGuestCount - halfGuestCount / 2)) : "-"}
                   </span>
                 </div>
                 <div className="flex items-baseline justify-between gap-4">
@@ -1197,25 +1297,26 @@ export default function ProposalView() {
             <p className="mb-3 text-center">
               Nossa equipe está à disposição para esclarecer suas dúvidas e ajudar você a dar o próximo passo.
             </p>
-            {whatsapp && (
-              <div className="mb-4 text-center">
+            <div className="mx-auto mb-4 grid w-fit max-w-full auto-rows-fr gap-3 text-center">
+              {whatsapp && !preview && (
                 <a
                   href={`https://wa.me/${whatsapp.replace(/\D/g, "")}?text=${encodeURIComponent(
                     `Olá, gostaria de saber mais sobre a ${house?.name}.`
                   )}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={`inline-flex items-center justify-center gap-2 rounded-full bg-[#1FA855] px-6 py-3 text-[15px] font-bold text-white hover:bg-[#188a46] ${actionButtonMotion}`}
+                  className={`inline-flex items-center justify-center gap-2 rounded-full border border-transparent bg-[#1FA855] px-6 py-3 text-[15px] font-bold leading-5 text-white hover:bg-[#188a46] ${actionButtonMotion}`}
                 >
                   <FaWhatsapp size={18} />
                   Conversar com nossa equipe
                 </a>
-              </div>
-            )}
-            <div className="mb-4 text-center">
-              <PublicShareButton label="Compartilhar orçamento" />
+              )}
+              {!preview && <PublicShareButton
+                label="Compartilhar orçamento"
+                className="px-6 py-3 text-[15px] leading-5"
+              />}
             </div>
-            <div className="mb-4 text-center sm:hidden">
+            {(!selectedDetail || canAdjustOption) && <div className="mb-4 text-center sm:hidden">
               <button
                 type="button"
                 onClick={() => setRecalculateOpen(true)}
@@ -1223,7 +1324,27 @@ export default function ProposalView() {
               >
                 Alterar orçamento
               </button>
-            </div>
+            </div>}
+            {selectedDetail && optionData && <ProposalOptionConfirmation
+              key={`${optionData.revision}:${selectedDetail.id}`}
+              option={selectedDetail}
+              reviewedAdjustment={adjusted?.reviewed}
+              revision={optionData.revision}
+              selectedId={optionData.selectedOptionId}
+              preview={!!preview}
+              reference={id}
+              closed={!!(currentProposal.approved || currentProposal.paid || currentProposal.termsAccepted || (currentProposal.amountPaid ?? 0) > 0)}
+              onChoice={() => {
+                showSuccessToast({ title: "Opção confirmada!", description: selectedDetail.name });
+                void publishedOptions.refetch();
+              }}
+              onReload={async () => {
+                const fresh = await publishedOptions.refetch({ throwOnError: true });
+                if (adjusted && fresh.data?.revision === optionData.revision && !fresh.data.selectedOptionId) {
+                  await adjustOption(adjusted.reviewed.input);
+                }
+              }}
+            />}
           </section>
           </RevealBlock>
 
@@ -1257,48 +1378,7 @@ export default function ProposalView() {
           )}
         </div>
       </main>
-      {showSpaceFooter && (
-        <footer
-          className="w-full flex flex-col md:flex-row items-center md:items-start justify-between py-8 px-6 gap-y-8 md:gap-y-0 md:gap-x-8"
-          style={{
-            backgroundColor: secondary || "#4f46e5",
-            color: textColor || "#ffffff",
-          }}
-        >
-          {house?.logoUrl && (
-            <div className="flex flex-col items-center md:items-start max-w-xl">
-              <img
-                src={house.logoUrl}
-                alt={`Logo ${house.name}`}
-                className="max-h-16 max-w-48 object-contain"
-              />
-            </div>
-          )}
-          {footerSocials.length > 0 && (
-            <div className="flex flex-col items-center md:items-start">
-              <span className="text-lg font-semibold mb-4 md:mb-6">
-                Siga nas redes sociais:
-              </span>
-              <div className="flex gap-8 justify-center md:justify-start">
-                {footerSocials.map((link) => (
-                  <a
-                    key={link.label}
-                    href={link.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={link.label}
-                    aria-label={link.label}
-                    className="hover:scale-110 transition-transform"
-                    style={{ color: "inherit" }}
-                  >
-                    <link.icon size={26} />
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-        </footer>
-      )}
+      {spaceFooter}
       <Dialog
         open={activePhoto !== null}
         onOpenChange={(open) => {

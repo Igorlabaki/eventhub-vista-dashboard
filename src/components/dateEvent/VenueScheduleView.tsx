@@ -1,0 +1,382 @@
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { addMonths, format, isToday } from "date-fns";
+import { ptBR } from "date-fns/locale";
+import { Calendar, type dateFnsLocalizer } from "react-big-calendar";
+import { CalendarDays, ChevronLeft, ChevronRight, Clock, ExternalLink, Pencil, Users, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { cn } from "@/lib/utils";
+import { wallClockDateBr, wallClockTime } from "@/lib/wall-clock-datetime";
+import {
+  groupScheduleMonth, scheduleDayKey, scheduleDayLabel, scheduleTimeRange, scheduleType,
+  scheduleTypes, type ScheduleEvent,
+} from "@/lib/venue-schedule";
+import type { DateEvent } from "@/types/dateEvent";
+import "@/styles/venue-schedule.css";
+
+type ScheduleProps = {
+  localizer: ReturnType<typeof dateFnsLocalizer>;
+  events: ScheduleEvent[];
+  loading: boolean;
+  error: string | null;
+  hasInvalidEvents: boolean;
+  onRetry: () => void;
+  onOpenEvent: (proposalId: string) => void;
+  onEdit?: (event: DateEvent) => void;
+};
+
+type ScheduleMode = "month" | "list";
+type ScheduleFilter = "all" | keyof typeof scheduleTypes;
+
+const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+
+const MonthActions = createContext<{
+  selectedId?: string;
+  selectEvent: (event: ScheduleEvent, trigger: HTMLButtonElement) => void;
+  showMore: (day: Date, trigger: HTMLButtonElement) => void;
+} | null>(null);
+
+function MonthDate({ date, label }: { date: Date; label: string }) {
+  return <span className="venue-schedule-date" aria-current={isToday(date) ? "date" : undefined}>{label}</span>;
+}
+
+function MonthEvent({ event }: { event: ScheduleEvent }) {
+  const actions = useContext(MonthActions);
+  const type = scheduleTypes[scheduleType(event.resource)];
+  const time = wallClockTime(event.resource.startDate);
+  return (
+    <button
+      type="button"
+      className={cn("venue-schedule-event", type.tone)}
+      aria-pressed={actions?.selectedId === event.id}
+      aria-label={`${type.label}, ${time}, ${event.title}`}
+      onClick={(e) => actions?.selectEvent(event, e.currentTarget)}
+    >
+      <span className="block truncate font-medium">{time} {event.title}</span>
+      <span className="block truncate text-[0.65rem]">{type.label}</span>
+    </button>
+  );
+}
+
+function MonthShowMore({ count, slotDate }: { count: number; slotDate: Date }) {
+  const actions = useContext(MonthActions);
+  return (
+    <button type="button" className="rbc-show-more" onClick={(e) => actions?.showMore(slotDate, e.currentTarget)}>
+      + {count} compromisso{count === 1 ? "" : "s"}
+    </button>
+  );
+}
+
+const monthComponents = { month: { dateHeader: MonthDate }, event: MonthEvent, showMore: MonthShowMore };
+
+function ScheduleSkeleton({ mode }: { mode: ScheduleMode }) {
+  const pulse = "motion-reduce:animate-none";
+
+  return (
+    <>
+      <p role="status" className="sr-only">Carregando agenda…</p>
+      {mode === "month" ? (
+        <Card className="p-2 sm:p-4" aria-hidden="true">
+          <div className="venue-schedule-calendar flex flex-col overflow-hidden rounded-md border">
+            <div className="grid grid-cols-7 border-b py-2">
+              {weekdays.map((day) => (
+                <Skeleton key={day} className={cn("mx-auto h-3 w-1/2 max-w-8", pulse)} />
+              ))}
+            </div>
+            {Array.from({ length: 5 }, (_, week) => (
+              <div key={week} className="grid flex-1 grid-cols-7 divide-x border-b last:border-b-0">
+                {weekdays.map((day, index) => (
+                  <div key={day} className="min-w-0 space-y-2 p-1 sm:p-2">
+                    <Skeleton className={cn("ml-auto size-3", pulse)} />
+                    {(week + index) % 3 === 0 && <Skeleton className={cn("h-6 w-full", pulse)} />}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        </Card>
+      ) : (
+        <Card className="space-y-4 p-3" aria-hidden="true">
+          {[2, 3, 2].map((count, group) => (
+            <div key={group}>
+              <Skeleton className={cn("h-9 w-full", pulse)} />
+              <div className="divide-y">
+                {Array.from({ length: count }, (_, row) => (
+                  <div key={row} className="flex items-center justify-between gap-4 px-3 py-3">
+                    <div className="min-w-0 flex-1 space-y-2 lg:flex lg:items-center lg:gap-4 lg:space-y-0">
+                      <Skeleton className={cn("h-3 w-20 shrink-0", pulse)} />
+                      <Skeleton className={cn("h-4 w-3/4 max-w-52", pulse)} />
+                    </div>
+                    <Skeleton className={cn("h-5 w-14 shrink-0 rounded-full", pulse)} />
+                  </div>
+                ))}
+              </div>
+            </div>
+          ))}
+        </Card>
+      )}
+    </>
+  );
+}
+
+function TypeBadge({ event }: { event: ScheduleEvent }) {
+  const type = scheduleTypes[scheduleType(event.resource)];
+  return <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", type.tone)}>{type.label}</span>;
+}
+
+function ScheduleRows({ events, date, selectedId, onSelect }: {
+  events: ScheduleEvent[];
+  date: Date;
+  selectedId?: string;
+  onSelect: (event: ScheduleEvent, trigger: HTMLButtonElement) => void;
+}) {
+  return (
+    <ul className="divide-y divide-border">
+      {events.map((event) => (
+        <li key={event.id}>
+          <button
+            type="button"
+            className={cn(
+              "grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-md px-3 py-3 text-left text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring lg:grid-cols-[7.5rem_minmax(0,1fr)_auto]",
+              selectedId === event.id && "bg-primary/10"
+            )}
+            aria-pressed={selectedId === event.id}
+            onClick={(e) => onSelect(event, e.currentTarget)}
+          >
+            <span className="text-xs tabular-nums text-muted-foreground">{scheduleTimeRange(event, date)}</span>
+            <span className="col-start-1 row-start-2 break-words font-medium lg:col-start-2 lg:row-start-1">{event.title}</span>
+            <span className="col-start-2 row-span-2 row-start-1 lg:col-start-3 lg:row-span-1"><TypeBadge event={event} /></span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function VenueScheduleView({
+  localizer, events, loading, error, hasInvalidEvents, onRetry, onOpenEvent, onEdit,
+}: ScheduleProps) {
+  const [date, setDate] = useState(() => new Date());
+  const [preferredMode, setPreferredMode] = useState<ScheduleMode>();
+  const [filter, setFilter] = useState<ScheduleFilter>("all");
+  const [selectedId, setSelectedId] = useState<string>();
+  const [overflowDay, setOverflowDay] = useState<Date>();
+  const isMobile = useIsMobile();
+  const mode = preferredMode ?? (isMobile ? "list" : "month");
+  const month = useRef<HTMLHeadingElement>(null);
+  const sheetTitle = useRef<HTMLHeadingElement>(null);
+  const trigger = useRef<HTMLElement | null>(null);
+  const todayGroup = useRef<HTMLElement>(null);
+  const [goToToday, setGoToToday] = useState(0);
+
+  const filteredEvents = useMemo(
+    () => events.filter((event) => filter === "all" || scheduleType(event.resource) === filter),
+    [events, filter]
+  );
+  const groups = useMemo(() => groupScheduleMonth(filteredEvents, date), [filteredEvents, date]);
+  const inMonth = new Set(groups.flatMap((group) => group.events.map((event) => event.id)));
+  const selected = filteredEvents.find((event) => event.id === selectedId && inMonth.has(event.id));
+  const overflow = overflowDay && groupScheduleMonth(filteredEvents, overflowDay)
+    .find((group) => scheduleDayKey(group.date) === scheduleDayKey(overflowDay));
+
+  useEffect(() => {
+    if (goToToday) todayGroup.current?.scrollIntoView({ block: "nearest" });
+  }, [goToToday]);
+
+  // Reconcile selection with the current period, filter and loaded data.
+  if (selectedId && !selected && !loading) setSelectedId(undefined);
+
+  const useSheet = mode === "month" || isMobile;
+  const detailOpen = Boolean(selected && useSheet && !loading && !error);
+  const sheetOpen = Boolean(detailOpen || overflow);
+
+  useEffect(() => {
+    if (detailOpen && overflowDay) sheetTitle.current?.focus();
+  }, [detailOpen, overflowDay]);
+  const closeDetails = () => {
+    setSelectedId(undefined);
+    setOverflowDay(undefined);
+  };
+  const selectEvent = (event: ScheduleEvent, button: HTMLButtonElement) => {
+    if (!overflowDay) trigger.current = button;
+    if (!inMonth.has(event.id)) setDate(event.start);
+    setSelectedId(event.id);
+  };
+  const changeDate = (next: Date) => {
+    setDate(next);
+    setOverflowDay(undefined);
+  };
+  const showMore = (day: Date, button: HTMLButtonElement) => {
+    trigger.current = button;
+    setSelectedId(undefined);
+    setOverflowDay(day);
+  };
+  const monthLabel = format(date, "MMMM 'de' yyyy", { locale: ptBR });
+
+  const proposalId = selected?.resource.proposalId;
+  const details = selected && (
+    <div className="space-y-4">
+      <TypeBadge event={selected} />
+      <dl className="space-y-3 border-t pt-4 text-sm">
+        <div className="flex items-center gap-2">
+          <dt><CalendarDays aria-hidden className="size-4" /><span className="sr-only">Data</span></dt>
+          <dd>{wallClockDateBr(selected.resource.startDate)}{scheduleDayKey(selected.start) !== scheduleDayKey(selected.end) && ` a ${wallClockDateBr(selected.resource.endDate)}`}</dd>
+        </div>
+        <div className="flex items-center gap-2">
+          <dt><Clock aria-hidden className="size-4" /><span className="sr-only">Horário</span></dt>
+          <dd>{wallClockTime(selected.resource.startDate)} – {wallClockTime(selected.resource.endDate)}</dd>
+        </div>
+        {selected.resource.proposal?.guestNumber != null && (
+          <div className="flex items-center gap-2">
+            <dt><Users aria-hidden className="size-4" /><span className="sr-only">Convidados</span></dt>
+            <dd>{selected.resource.proposal.guestNumber} convidados</dd>
+          </div>
+        )}
+      </dl>
+      {proposalId ? (
+        <Button variant="outline" onClick={() => onOpenEvent(proposalId)}>
+          <ExternalLink aria-hidden className="size-4" /> Abrir evento
+        </Button>
+      ) : onEdit && (
+        <Button variant="outline" onClick={() => { closeDetails(); onEdit(selected.resource); }}>
+          <Pencil aria-hidden className="size-4" /> Editar data
+        </Button>
+      )}
+    </div>
+  );
+
+  return (
+    <div className="min-w-0 space-y-4">
+      <Card className="flex flex-wrap items-center justify-between gap-3 p-3" role="group" aria-label="Controles da agenda">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1">
+            <Button variant="outline" size="icon" aria-label="Mês anterior" onClick={() => changeDate(addMonths(date, -1))}>
+              <ChevronLeft aria-hidden className="size-4" />
+            </Button>
+            <h2 ref={month} tabIndex={-1} aria-live="polite" className="px-2 text-sm font-semibold capitalize sm:text-base">{monthLabel}</h2>
+            <Button variant="outline" size="icon" aria-label="Próximo mês" onClick={() => changeDate(addMonths(date, 1))}>
+              <ChevronRight aria-hidden className="size-4" />
+            </Button>
+          </div>
+          <Button variant="outline" onClick={() => {
+            changeDate(new Date());
+            if (mode === "list") {
+              setGoToToday((request) => request + 1);
+            }
+          }}>Hoje</Button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={filter} onValueChange={(value: ScheduleFilter) => { setFilter(value); setOverflowDay(undefined); }}>
+            <SelectTrigger className="w-auto min-w-36" aria-label="Filtrar por tipo"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">Todos os tipos</SelectItem>
+              {Object.entries(scheduleTypes).map(([value, type]) => <SelectItem key={value} value={value}>{type.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <div className="flex gap-1 rounded-lg border p-1" role="group" aria-label="Visualização">
+            {(["month", "list"] as const).map((view) => (
+              <Button
+                key={view} size="sm" variant={mode === view ? "default" : "ghost"} aria-pressed={mode === view}
+                onClick={() => { setPreferredMode(view); setOverflowDay(undefined); }}
+              >{view === "month" ? "Mês" : "Lista"}</Button>
+            ))}
+          </div>
+        </div>
+      </Card>
+      {loading ? (
+        <ScheduleSkeleton mode={mode} />
+      ) : error ? (
+        <Card className="space-y-3 p-4" role="alert">
+          <p>Não foi possível carregar os eventos da agenda.</p>
+          <Button variant="outline" onClick={onRetry}>Tentar novamente</Button>
+        </Card>
+      ) : (
+        <>
+          {hasInvalidEvents && <p role="alert" className="text-sm text-destructive">Alguns eventos com datas inválidas não puderam ser exibidos.</p>}
+          {groups.length === 0 && (
+            <p role="status" className="rounded-lg border bg-card p-4 text-sm text-muted-foreground">
+              {filter === "all" ? "Nenhum compromisso neste mês." : "Nenhum resultado para o tipo selecionado."}
+            </p>
+          )}
+          {mode === "month" ? (
+            <Card className="min-w-0 p-2 sm:p-4">
+              <MonthActions.Provider value={{ selectedId: selected?.id, selectEvent, showMore }}>
+                <Calendar
+                  localizer={localizer}
+                  culture="pt-BR"
+                  className="venue-schedule-calendar"
+                  date={date}
+                  events={filteredEvents}
+                  selected={selected}
+                  views={["month"]}
+                  defaultView="month"
+                  toolbar={false}
+                  drilldownView={null}
+                  doShowMoreDrillDown={false}
+                  onNavigate={changeDate}
+                  formats={{ weekdayFormat: (day: Date) => weekdays[day.getDay()] }}
+                  components={monthComponents}
+                />
+              </MonthActions.Provider>
+            </Card>
+          ) : (
+            <div className={cn("grid min-w-0 items-start gap-4", selected && "md:grid-cols-[minmax(0,1fr)_minmax(15rem,18rem)]")}>
+              {groups.length > 0 && (
+                <Card className="min-w-0 space-y-4 p-3">
+                  {groups.map((group) => (
+                    <section key={scheduleDayKey(group.date)} ref={isToday(group.date) ? todayGroup : undefined}>
+                      <h3 className="rounded-md bg-muted px-3 py-2 text-sm font-semibold capitalize" aria-current={isToday(group.date) ? "date" : undefined}>
+                        {scheduleDayLabel(group.date)}
+                      </h3>
+                      <ScheduleRows events={group.events} date={group.date} selectedId={selectedId} onSelect={selectEvent} />
+                    </section>
+                  ))}
+                </Card>
+              )}
+              {selected && !useSheet && (
+                <Card className="min-w-0 space-y-4 p-4">
+                  <div className="flex items-start justify-between gap-2">
+                    <h3 className="min-w-0 break-words font-semibold">{selected.title}</h3>
+                    <Button variant="ghost" size="icon" className="shrink-0" aria-label="Fechar detalhes" onClick={() => {
+                      closeDetails();
+                      trigger.current?.focus();
+                    }}><X aria-hidden className="size-4" /></Button>
+                  </div>
+                  {details}
+                </Card>
+              )}
+            </div>
+          )}
+        </>
+      )}
+      <Sheet open={sheetOpen} onOpenChange={(open) => { if (!open) closeDetails(); }}>
+        <SheetContent
+          hideClose
+          className="w-full overflow-y-auto motion-reduce:animate-none sm:max-w-md"
+          overlayClassName="motion-reduce:animate-none"
+          aria-describedby={undefined}
+          onCloseAutoFocus={(e) => {
+            e.preventDefault();
+            const opener = trigger.current;
+            if (opener?.isConnected && opener.getClientRects().length) opener.focus();
+            else month.current?.focus();
+          }}
+        >
+          <SheetHeader className="mb-4 flex-row items-start justify-between gap-4 space-y-0 text-left">
+            <SheetTitle ref={sheetTitle} tabIndex={-1} className={cn("min-w-0 break-words", !detailOpen && "capitalize")}>
+              {detailOpen ? selected?.title : overflow && scheduleDayLabel(overflow.date)}
+            </SheetTitle>
+            <SheetClose asChild>
+              <Button variant="ghost" size="icon" aria-label="Fechar painel" className="shrink-0"><X aria-hidden className="size-4" /></Button>
+            </SheetClose>
+          </SheetHeader>
+          {detailOpen ? details : overflow && <ScheduleRows events={overflow.events} date={overflow.date} onSelect={selectEvent} />}
+        </SheetContent>
+      </Sheet>
+    </div>
+  );
+}

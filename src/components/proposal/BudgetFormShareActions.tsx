@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Link2, QrCode } from "lucide-react";
+import { QrCode } from "lucide-react";
 import { LinkTreeQr } from "@/components/venue/LinkTreeShareActions";
 import { Button } from "@/components/ui/button";
+import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { showSuccessToast } from "@/components/ui/success-toast";
 
-const shareButtonClass =
-  "h-10 rounded-full border-primary/40 bg-white text-primary hover:bg-primary/5 hover:text-primary";
+const shareButtonClass = "h-10 rounded-full";
 
 export function BudgetFormShareActions({ url }: { url: string }) {
   const [qrOpen, setQrOpen] = useState(false);
@@ -14,9 +14,7 @@ export function BudgetFormShareActions({ url }: { url: string }) {
   return (
     <>
       <div className="flex shrink-0 gap-2">
-        <Button
-          type="button"
-          variant="outline"
+        <CopyLinkButton
           className={shareButtonClass}
           aria-label="Copiar link do formulário de orçamento"
           data-form-url={url}
@@ -28,12 +26,11 @@ export function BudgetFormShareActions({ url }: { url: string }) {
             });
           }}
         >
-          <Link2 className="h-4 w-4" />
           Copiar link
-        </Button>
+        </CopyLinkButton>
         <Button
           type="button"
-          variant="outline"
+          variant="shareOutline"
           className={shareButtonClass}
           aria-label="QR code do formulário de orçamento"
           onClick={() => setQrOpen(true)}

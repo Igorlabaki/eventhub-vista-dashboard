@@ -53,6 +53,31 @@ describe("bloco Total estimado com desconto", () => {
     expect(text).not.toContain("Total com desconto");
   });
 
+  it("lista cada servico no lugar da soma", () => {
+    const text = render("", {
+      quote: {
+        ...quote,
+        basePrice: 5000,
+        totalAmountService: 1300,
+        totalAmount: 6300,
+        serviceLines: [
+          { serviceId: "buffet", name: "Buffet", amount: 800 },
+          { serviceId: "som", name: " Som ", amount: 500 },
+        ],
+      },
+    });
+    expect(text).toContain("Buffet R$ 800,00");
+    expect(text).toContain("Som R$ 500,00");
+    expect(text).not.toContain("Serviços");
+    expect(text).toContain("Total R$ 6.300,00");
+  });
+
+  it("sem servicos nao mostra linha de servico", () => {
+    const text = render("", { quote: { ...quote, serviceLines: [], totalAmountService: 0 } });
+    expect(text).not.toContain("Serviços");
+    expect(text).not.toContain("Buffet");
+  });
+
   it("permuta esconde o campo", () => {
     expect(render("10", { isBarter: true })).not.toContain("Desconto (%)");
   });

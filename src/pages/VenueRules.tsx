@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { PageHeader } from "@/components/PageHeader";
-import { Button } from "@/components/ui/button";
+import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { publicVenueRulesShareUrl } from "@/lib/public-venue-rules";
@@ -54,9 +54,9 @@ export default function VenueRules() {
         <DashboardLayout title="Regras" subtitle="Cadastre as regras deste espaço">
             {venue?.id ? (
                 <div className="mb-6 max-w-3xl">
-                    <Button type="button" variant="outline" className="w-full" onClick={copyLink}>
+                    <CopyLinkButton className="w-full" onClick={copyLink}>
                         Copiar link das regras
-                    </Button>
+                    </CopyLinkButton>
                 </div>
             ) : null}
             {canEdit && (

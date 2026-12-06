@@ -6,6 +6,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
+import { ProposalOptionEditor } from "@/components/proposal/ProposalOptionEditor";
+import { ProposalOptionEditorSkeleton } from "@/components/proposal/ProposalOptionEditorSkeleton";
+import { proposalOptionsService } from "@/services/proposal-options.service";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -43,6 +47,9 @@ import { wallClockDateIso, wallClockTime } from "@/lib/wall-clock-datetime";
 import { buildQuoteInput } from "@/lib/proposal-quote-input";
 import { chosenServiceCourtesy, courtesyInputFromLines, wholeGuestNumber, withoutKey } from "@/lib/service-courtesy";
 import { useProposalQuote } from "@/hooks/proposal/queries/quote";
+import { NegotiatedPriceField, negotiatedPriceCents } from "@/components/proposal/NegotiatedPriceField";
+import { ExtraHourCourtesyField, extraHourCourtesyError } from "@/components/proposal/ExtraHourCourtesyField";
+import { GuestExemptionField, HalfGuestField, guestSplitError, showsGuestSplit } from "@/components/proposal/GuestExemptionField";
 import { ProposalQuoteSummary } from "@/components/proposal/ProposalQuoteSummary";
 import { applyDiscount, formatDiscountPercent, parseDiscountInput } from "@/lib/proposal-discount";
 
@@ -64,45 +71,53 @@ const trafficSources = [
   { value: TrafficSource.OTHER, label: "Outro" },
 ] as const;
 
-const editProposalSchema = z.object({
+const editProposalSchema = (generalDetailsOnly: boolean) => z.object({
   proposalId: z.string(),
   data: z.object({
     completeClientName: z.string().min(1, "Nome do cliente é obrigatório"),
     completeCompanyName: z.string().optional(),
     email: z.string().trim().refine((value) => value === "" || z.string().email().safeParse(value).success, "E-mail inválido"),
     whatsapp: z.string().min(1, "WhatsApp é obrigatório"),
-    guestNumber: z.string().min(1, "Número de convidados é obrigatório"),
+    guestNumber: z.string().min(generalDetailsOnly ? 0 : 1, "Número de convidados é obrigatório"),
     description: z.string(),
     knowsVenue: z.boolean(),
     type: z.nativeEnum(ProposalType),
     eventCategory: z.nativeEnum(EventCategory).optional(),
     trafficSource: z.nativeEnum(TrafficSource),
-    totalAmountInput: z.string().min(1, "Valor total é obrigatório"),
+    totalAmountInput: z.string().min(generalDetailsOnly ? 0 : 1, "Valor total é obrigatório"),
     serviceIds: z.array(z.string()).default([]),
-    date: z.string().min(1, "Data do evento é obrigatória"),
+    date: z.string().min(generalDetailsOnly ? 0 : 1, "Data do evento é obrigatória"),
     checkoutDay: z.string(),
-    startHour: z.string().min(1, "Horário de início é obrigatório"),
-    endHour: z.string().min(1, "Horário de fim é obrigatório"),
-  }).refine((data) => data.type !== ProposalType.EVENT || !!data.eventCategory, {
+    startHour: z.string().min(generalDetailsOnly ? 0 : 1, "Horário de início é obrigatório"),
+    endHour: z.string().min(generalDetailsOnly ? 0 : 1, "Horário de fim é obrigatório"),
+  }).refine((data) => generalDetailsOnly || data.type !== ProposalType.EVENT || !!data.eventCategory, {
     message: EVENT_CATEGORY_MESSAGE,
     path: ["eventCategory"],
   }),
 });
 
-type EditProposalFormValues = z.infer<typeof editProposalSchema>;
+type EditProposalFormValues = z.infer<ReturnType<typeof editProposalSchema>>;
 
 export default function ProposalEdit() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
-  const { fetchProposalById, updateProposalPerPerson, currentProposal, isLoading, deleteProposal } = useProposalStore();
+  const { fetchProposalById, updateProposalPerPerson, currentProposal, isLoading } = useProposalStore();
   const { services, fetchServices, isLoading: isLoadingServices } = useServiceStore();
   const [serviceHoursInput, setServiceHoursInput] = useState<Record<string, string>>({});
   const [serviceHourErrors, setServiceHourErrors] = useState<Record<string, string>>({});
   const [serviceCourtesyInput, setServiceCourtesyInput] = useState<Record<string, string>>({});
+  const [extraPrice, setExtraPrice] = useState<string | undefined>();
+  const [servicePrices, setServicePrices] = useState<Record<string, string | undefined>>({});
+  const [extraCourtesy, setExtraCourtesy] = useState("");
+  const [guestExemption, setGuestExemption] = useState("");
+  const [guestHalf, setGuestHalf] = useState("");
   const [discountInput, setDiscountInput] = useState("");
   const [discountTouched, setDiscountTouched] = useState(false);
   const { selectedVenue } = useVenueStore();
+  const [showOptions, setShowOptions] = useState(() => new URLSearchParams(window.location.search).get("opcoes") === "1");
+  const optionSet = currentProposal?.optionSet;
+  const generalDetailsOnly = Boolean(optionSet?.publishedRevision || (optionSet?.draftOptionCount ?? 0) > 1);
   const savedStartDay = currentProposal?.startDate ? wallClockDateIso(currentProposal.startDate) : "";
   const savedEndDay = currentProposal?.endDate ? wallClockDateIso(currentProposal.endDate) : "";
   const isStay = Boolean(
@@ -111,7 +126,7 @@ export default function ProposalEdit() {
     (savedStartDay && savedEndDay > savedStartDay),
   );
   const form = useForm<EditProposalFormValues>({
-    resolver: zodResolver(editProposalSchema),
+    resolver: zodResolver(editProposalSchema(generalDetailsOnly)),
     defaultValues: {
       proposalId: id,
       data: {
@@ -173,6 +188,12 @@ export default function ProposalEdit() {
       setServiceHoursInput(hours);
       setServiceHourErrors({});
       setServiceCourtesyInput(courtesyInputFromLines(currentProposal.proposalServices || []));
+      setExtraPrice(currentProposal.extraHourPriceCents ? (currentProposal.extraHourPriceCents / 100).toFixed(2).replace(".", ",") : undefined);
+      setServicePrices(Object.fromEntries((currentProposal.proposalServices ?? []).flatMap((line) =>
+        line.negotiatedPrice && line.unitPrice ? [[line.serviceId, line.unitPrice.toFixed(2).replace(".", ",")]] : [])));
+      setExtraCourtesy(currentProposal.extraHourCourtesyQuantity ? String(currentProposal.extraHourCourtesyQuantity) : "");
+      setGuestExemption(currentProposal.exemptGuestCount ? String(currentProposal.exemptGuestCount) : "");
+      setGuestHalf(currentProposal.halfGuestCount ? String(currentProposal.halfGuestCount) : "");
       const savedPercent = currentProposal.discountPercent ?? 0;
       setDiscountInput(savedPercent > 0 ? formatDiscountPercent(savedPercent) : "");
       setDiscountTouched(savedPercent > 0);
@@ -194,10 +215,38 @@ export default function ProposalEdit() {
   const typeValue = form.watch("data.type");
   const totalAmountValue = form.watch("data.totalAmountInput");
   const isBarter = typeValue === ProposalType.BARTER;
+  const pricingModel = selectedVenue?.id === currentProposal?.venueId ? selectedVenue?.pricingModel : undefined;
+  const canExemptGuests = showsGuestSplit(pricingModel, isBarter);
+  const exemptGuestCount = canExemptGuests && guestExemption !== ""
+    ? Number(guestExemption) : currentProposal?.exemptGuestCount ? 0 : undefined;
+  const halfGuestCount = canExemptGuests && guestHalf !== ""
+    ? Number(guestHalf) : currentProposal?.halfGuestCount ? 0 : undefined;
+  const exemptionError = canExemptGuests && guestSplitError(guestExemption, guestHalf, wholeGuestNumber(guestNumberValue));
   const eventHours = isStay
     ? explicitStayHours(dateValue, checkoutDayValue, startHourValue, endHourValue)
     : sameDayEventHours(dateValue, startHourValue, endHourValue);
-  const quoteInput = buildQuoteInput({
+  const standardHours = Number(selectedVenue?.standardEventDuration ?? 0);
+  const canOfferExtraCourtesy = canExemptGuests && !isStay && standardHours > 0;
+  const availableExtraHours = canOfferExtraCourtesy ? Math.max(0, (eventHours ?? 0) - standardHours) : 0;
+  const extraHourCourtesyQuantity = canOfferExtraCourtesy && extraCourtesy !== "" ? Number(extraCourtesy) : undefined;
+  const extraError = canOfferExtraCourtesy && extraHourCourtesyError(extraCourtesy, availableExtraHours);
+  const extraHourPriceCents = extraPrice === undefined ? currentProposal?.extraHourPriceCents ? null : undefined : negotiatedPriceCents(extraPrice);
+  const pricedServices = (services ?? []).filter((service) => !isBarter && selectedServiceIds.includes(service.id) && servicePrices[service.id] !== undefined);
+  const serviceOverrides = pricedServices.flatMap((service) => {
+    const unitPriceCents = negotiatedPriceCents(servicePrices[service.id] ?? "");
+    const pricingType = service.pricingType ?? "FIXED";
+    if (!unitPriceCents || (pricingType !== "FIXED" && pricingType !== "PER_HOUR" && pricingType !== "PER_PERSON")) return [];
+    return [{ serviceId: service.id, pricingType, unitPriceCents } as const];
+  });
+  const negotiatedServicePrices = Object.keys(servicePrices).length > 0 ? serviceOverrides : undefined;
+  const priceError = (extraPrice !== undefined && (extraHourPriceCents == null || availableExtraHours <= 0)) ||
+    pricedServices.length !== serviceOverrides.length;
+  const quoteInput = generalDetailsOnly || showOptions || exemptionError || extraError || priceError ? null : buildQuoteInput({
+    extraHourPriceCents,
+    negotiatedServicePrices,
+    extraHourCourtesyQuantity: extraHourCourtesyQuantity ?? (availableExtraHours > 0 ? 0 : undefined),
+    exemptGuestCount,
+    halfGuestCount,
     venueId: currentProposal?.venueId || "",
     date: dateValue,
     checkoutDay: isStay ? checkoutDayValue : undefined,
@@ -211,6 +260,8 @@ export default function ProposalEdit() {
     serviceCourtesyInput,
   });
   const { quote, isUpdating, error: quoteError } = useProposalQuote(isBarter ? null : quoteInput);
+  const extraQuotePending = Boolean(extraError || priceError || ((extraHourCourtesyQuantity !== undefined ||
+    extraHourPriceCents !== undefined || negotiatedServicePrices?.length) && (isUpdating || !quote || quoteError)));
   const courtesy = chosenServiceCourtesy({
     services: services ?? [],
     selectedIds: selectedServiceIds,
@@ -235,6 +286,7 @@ export default function ProposalEdit() {
   }, [discountTouched, discountedTotal, form]);
 
   useEffect(() => {
+    if (generalDetailsOnly) return;
     const guestNumber = parseInt(guestNumberValue || "0", 10);
     const required = requiredServiceIds(services ?? [], Number.isNaN(guestNumber) ? 0 : guestNumber);
     const current = form.getValues("data.serviceIds");
@@ -242,7 +294,7 @@ export default function ProposalEdit() {
     const next = [...new Set([...required, ...kept])];
     if (next.length === current.length && next.every((id, index) => id === current[index])) return;
     form.setValue("data.serviceIds", next);
-  }, [guestNumberValue, services, form]);
+  }, [generalDetailsOnly, guestNumberValue, services, form]);
 
   useEffect(() => {
     setServiceHourErrors((current) => {
@@ -278,7 +330,7 @@ export default function ProposalEdit() {
       return;
     }
     if (Object.keys(courtesy.errors).length > 0) return;
-    if (!isBarter && discount.error) return;
+    if ((!isBarter && discount.error) || exemptionError || extraQuotePending || (canExemptGuests && (exemptGuestCount !== undefined || halfGuestCount !== undefined) && (isUpdating || !quote || !!quoteError))) return;
 
     try {
       const response = await updateProposalPerPerson({
@@ -292,6 +344,11 @@ export default function ProposalEdit() {
           whatsapp: data.data.whatsapp,
           startHour: data.data.startHour,
           guestNumber: data.data.guestNumber,
+          ...(exemptGuestCount !== undefined ? { exemptGuestCount } : {}),
+          ...(halfGuestCount !== undefined ? { halfGuestCount } : {}),
+          ...(extraHourPriceCents !== undefined ? { extraHourPriceCents } : {}),
+          ...(negotiatedServicePrices !== undefined ? { negotiatedServicePrices } : {}),
+          ...(extraHourCourtesyQuantity !== undefined || (currentProposal?.extraHourCourtesyQuantity && !canOfferExtraCourtesy) ? { extraHourCourtesyQuantity: extraHourCourtesyQuantity ?? 0 } : {}),
           description: data.data.description,
           knowsVenue: data.data.knowsVenue,
           email: data.data.email.trim() === "" ? null : data.data.email.trim(),
@@ -324,41 +381,54 @@ export default function ProposalEdit() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!currentProposal) return;
+  const saveGeneralDetails = async ({ proposalId, data }: EditProposalFormValues) => {
     try {
-      await deleteProposal(currentProposal.id);
-      showSuccessToast({
-        title: "Orçamento excluído",
-        description: "O orçamento foi excluído com sucesso."
+      await proposalOptionsService.saveGeneralDetails(proposalId, {
+        completeClientName: data.completeClientName,
+        completeCompanyName: data.completeCompanyName,
+        email: data.email.trim() || null,
+        whatsapp: data.whatsapp,
+        description: data.description,
+        knowsVenue: data.knowsVenue,
+        eventCategory: data.type === ProposalType.EVENT ? data.eventCategory : undefined,
+        trafficSource: data.trafficSource,
       });
-      navigate(`/venue/${selectedVenue.id}/budgets`)
-    } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir orçamento. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      showSuccessToast({ title: "Orçamento atualizado", description: "Dados gerais salvos com sucesso." });
+      navigate(`/proposal/${id}`);
+    } catch (error) {
+      const { title, message } = handleBackendError(error, "Não foi possível salvar os dados gerais.");
+      toast({ title, description: message, variant: "destructive" });
     }
   };
 
   return (
     <DashboardLayout title="Editar Orçamento">
       {!currentProposal || currentProposal.id !== id ? (
-        <ProposalEditSkeleton />
+        showOptions ? <ProposalOptionEditorSkeleton /> : <ProposalEditSkeleton />
+      ) : showOptions ? (
+        <ProposalOptionEditor
+          key={currentProposal.id}
+          proposalId={currentProposal.id}
+          venueId={currentProposal.venueId}
+          pricingModel={pricingModel}
+          type={currentProposal.type}
+          standardHours={Number(selectedVenue?.standardEventDuration ?? 0)}
+          services={services ?? []}
+          onBack={() => { setShowOptions(false); void fetchProposalById(currentProposal.id); }}
+        />
       ) : (
         <FormLayout
           form={form}
-          title="Editar Orçamento"
-          onSubmit={onSubmit}
-          onCancel={() => navigate(`/proposal/${id}`)}
+          footerActions={currentProposal.type !== ProposalType.BARTER && !currentProposal.approved && (
+            <Button type="button" variant="outline" onClick={() => setShowOptions(true)}>
+              {optionSet ? "Gerenciar opções" : "Montar opções"}
+            </Button>
+          )}
+          onSubmit={generalDetailsOnly ? saveGeneralDetails : onSubmit}
           submitLabel="Atualizar"
-          isSubmitting={isLoading}
+          isSubmitting={isLoading || (!generalDetailsOnly && Boolean(extraQuotePending || exemptionError ||
+            (canExemptGuests && (exemptGuestCount !== undefined || halfGuestCount !== undefined) && (isUpdating || !quote || quoteError))))}
           isEditing={true}
-          onDelete={handleDelete}
-          entityName={currentProposal?.completeClientName}
-          entityType="orçamento"
         >
           <div className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -425,147 +495,155 @@ export default function ProposalEdit() {
               />
             </div>
 
-            <div className={isStay ? "grid grid-cols-1 gap-4 md:grid-cols-2" : "grid grid-cols-1 gap-4 md:grid-cols-3"}>
-              <FormField
-                control={form.control}
-                name="data.date"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{isStay ? "Data de check-in" : "Data do evento"}</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="data.startHour"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{isStay ? "Horário de check-in" : "Horário Início"}</FormLabel>
-                    <FormControl>
-                      {isStay ? <Input type="time" {...field} /> : <Select
-                        value={field.value}
-                        onValueChange={(value) => {
-                          field.onChange(value);
-                          // Calcular horário de fim automaticamente baseado na duração padrão
-                          if (value && selectedVenue?.standardEventDuration) {
-                            const [hours, minutes] = value.split(":").map(Number);
-                            const endHours = hours + selectedVenue.standardEventDuration;
-                            const endTime = `${endHours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
-                            form.setValue('data.endHour', endTime);
-                          }
-                        }}
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Selecione o horário" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {generateTimeOptions().map((time) => (
-                            <SelectItem key={time} value={time}>
-                              {time}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>}
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              {isStay && (
+            {!generalDetailsOnly && <>
+              <div className={isStay ? "grid grid-cols-1 gap-4 md:grid-cols-2" : "grid grid-cols-1 gap-4 md:grid-cols-3"}>
                 <FormField
                   control={form.control}
-                  name="data.checkoutDay"
-                  render={({ field, fieldState }) => (
+                  name="data.date"
+                  render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Data de checkout</FormLabel>
+                      <FormLabel>{isStay ? "Data de check-in" : "Data do evento"}</FormLabel>
                       <FormControl>
                         <Input type="date" {...field} />
                       </FormControl>
                       <FormMessage />
-                      {!fieldState.error && dateValue && eventHours === null && (
-                        <p className="text-sm font-medium text-destructive">
-                          {field.value ? "Informe um checkout válido e posterior ao check-in." : "Informe a data de checkout."}
-                        </p>
-                      )}
                     </FormItem>
                   )}
                 />
-              )}
-              <FormField
-                control={form.control}
-                name="data.endHour"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{isStay ? "Horário de checkout" : "Horário Fim"}</FormLabel>
-                    <FormControl>
-                      {isStay ? <Input type="time" {...field} /> : <Select value={field.value} onValueChange={field.onChange}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Selecione o horário" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {generateTimeOptions().map((time) => (
-                            <SelectItem key={time} value={time}>
-                              {time}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>}
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+                <FormField
+                  control={form.control}
+                  name="data.startHour"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{isStay ? "Horário de check-in" : "Horário Início"}</FormLabel>
+                      <FormControl>
+                        {isStay ? <Input type="time" {...field} /> : <Select
+                          value={field.value}
+                          onValueChange={(value) => {
+                            field.onChange(value);
+                            // Calcular horário de fim automaticamente baseado na duração padrão
+                            if (value && selectedVenue?.standardEventDuration) {
+                              const [hours, minutes] = value.split(":").map(Number);
+                              const endHours = hours + selectedVenue.standardEventDuration;
+                              const endTime = `${endHours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
+                              form.setValue('data.endHour', endTime);
+                            }
+                          }}
+                        >
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecione o horário" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {generateTimeOptions().map((time) => (
+                              <SelectItem key={time} value={time}>
+                                {time}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>}
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                {isStay && (
+                  <FormField
+                    control={form.control}
+                    name="data.checkoutDay"
+                    render={({ field, fieldState }) => (
+                      <FormItem>
+                        <FormLabel>Data de checkout</FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                        {!fieldState.error && dateValue && eventHours === null && (
+                          <p className="text-sm font-medium text-destructive">
+                            {field.value ? "Informe um checkout válido e posterior ao check-in." : "Informe a data de checkout."}
+                          </p>
+                        )}
+                      </FormItem>
+                    )}
+                  />
                 )}
-              />
-            </div>
+                <FormField
+                  control={form.control}
+                  name="data.endHour"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{isStay ? "Horário de checkout" : "Horário Fim"}</FormLabel>
+                      <FormControl>
+                        {isStay ? <Input type="time" {...field} /> : <Select value={field.value} onValueChange={field.onChange}>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Selecione o horário" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {generateTimeOptions().map((time) => (
+                              <SelectItem key={time} value={time}>
+                                {time}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>}
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="data.guestNumber"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Convidados</FormLabel>
-                    <FormControl>
-                      <Input type="number" placeholder="Ex: 100" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <FormField
+                  control={form.control}
+                  name="data.guestNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Convidados</FormLabel>
+                      <FormControl>
+                        <Input type="number" placeholder="Ex: 100" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                {canExemptGuests && (
+                  <>
+                    <GuestExemptionField value={guestExemption} guests={wholeGuestNumber(guestNumberValue)} half={Number(guestHalf) || 0} onChange={setGuestExemption} />
+                    <HalfGuestField value={guestHalf} exempt={guestExemption} guests={wholeGuestNumber(guestNumberValue)} onChange={setGuestHalf} />
+                  </>
                 )}
-              />
-              <FormField
-                control={form.control}
-                name="data.totalAmountInput"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Total</FormLabel>
-                    <FormControl>
-                      <NumericFormat
-                        value={field.value}
-                        valueIsNumericString
-                        onValueChange={(values, sourceInfo) => {
-                          field.onChange(values.value);
-                          if (sourceInfo.source === "event") {
-                            setDiscountInput("");
-                            setDiscountTouched(false);
-                          }
-                        }}
-                        thousandSeparator="."
-                        decimalSeparator=","
-                        prefix="R$ "
-                        decimalScale={2}
-                        fixedDecimalScale
-                        placeholder="R$ 0,00"
-                        customInput={Input}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
+                <FormField
+                  control={form.control}
+                  name="data.totalAmountInput"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Total</FormLabel>
+                      <FormControl>
+                        <NumericFormat
+                          value={field.value}
+                          valueIsNumericString
+                          onValueChange={(values, sourceInfo) => {
+                            field.onChange(values.value);
+                            if (sourceInfo.source === "event") {
+                              setDiscountInput("");
+                              setDiscountTouched(false);
+                            }
+                          }}
+                          thousandSeparator="."
+                          decimalSeparator=","
+                          prefix="R$ "
+                          decimalScale={2}
+                          fixedDecimalScale
+                          placeholder="R$ 0,00"
+                          customInput={Input}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </>}
 
             <FormField
               control={form.control}
@@ -606,34 +684,36 @@ export default function ProposalEdit() {
               )}
             />
 
-            <FormField
-              control={form.control}
-              name="data.type"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Tipo do aluguel:</FormLabel>
-                  <FormControl>
-                    <Select
-                      value={field.value}
-                      onValueChange={(value) => {
-                        field.onChange(value);
-                        if (value !== ProposalType.EVENT) form.setValue("data.eventCategory", undefined);
-                      }}
-                    >
-                      <SelectTrigger>
-                        <SelectValue placeholder="Selecione" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {proposalTypes.map((type) => (
-                          <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {!generalDetailsOnly && <>
+              <FormField
+                control={form.control}
+                name="data.type"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Tipo do aluguel:</FormLabel>
+                    <FormControl>
+                      <Select
+                        value={field.value}
+                        onValueChange={(value) => {
+                          field.onChange(value);
+                          if (value !== ProposalType.EVENT) form.setValue("data.eventCategory", undefined);
+                        }}
+                      >
+                        <SelectTrigger>
+                          <SelectValue placeholder="Selecione" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {proposalTypes.map((type) => (
+                            <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </>}
 
             {typeValue === ProposalType.EVENT && (
               <FormField
@@ -660,61 +740,91 @@ export default function ProposalEdit() {
               />
             )}
 
-            <div>
-              <FormLabel>Serviços</FormLabel>
-              {isLoadingServices ? (
-                <div>Carregando serviços...</div>
-              ) : (
-                <DashboardServiceChoices
-                  services={services || []}
-                  guestNumber={parseInt(guestNumberValue || "0", 10) || 0}
-                  selectedIds={selectedServiceIds}
-                  hoursInput={serviceHoursInput}
-                  hourErrors={serviceHourErrors}
-                  courtesyInput={serviceCourtesyInput}
-                  courtesyErrors={courtesy.errors}
-                  onToggle={(serviceId, checked) => {
-                    const current = form.getValues("data.serviceIds");
-                    if (checked) {
-                      form.setValue("data.serviceIds", [...current, serviceId]);
-                      return;
-                    }
-                    form.setValue("data.serviceIds", current.filter((id) => id !== serviceId));
-                    setServiceHoursInput((currentHours) => {
-                      const next = { ...currentHours };
-                      delete next[serviceId];
-                      return next;
-                    });
-                    setServiceHourErrors((currentErrors) => {
-                      const next = { ...currentErrors };
-                      delete next[serviceId];
-                      return next;
-                    });
-                    setServiceCourtesyInput((currentCourtesy) => withoutKey(currentCourtesy, serviceId));
-                  }}
-                  onHoursChange={(serviceId, value) => {
-                    setServiceHoursInput((currentHours) => ({ ...currentHours, [serviceId]: value }));
-                  }}
-                  onCourtesyChange={(serviceId, value) => {
-                    setServiceCourtesyInput((currentCourtesy) => ({ ...currentCourtesy, [serviceId]: value }));
-                  }}
-                />
-              )}
-            </div>
+            {!generalDetailsOnly && <>
+              <div>
+                <FormLabel>Serviços</FormLabel>
+                {isLoadingServices ? (
+                  <div>Carregando serviços...</div>
+                ) : (
+                  <DashboardServiceChoices
+                    services={services || []}
+                    guestNumber={parseInt(guestNumberValue || "0", 10) || 0}
+                    selectedIds={selectedServiceIds}
+                    hoursInput={serviceHoursInput}
+                    hourErrors={serviceHourErrors}
+                    priceInputs={servicePrices}
+                    onPriceChange={isBarter ? undefined : (id, value) => {
+                    setServicePrices((current) => ({ ...current, [id]: value }));
+                    form.setValue("data.totalAmountInput", "", { shouldDirty: true });
+                    }}
+                    courtesyInput={serviceCourtesyInput}
+                    courtesyErrors={courtesy.errors}
+                    onToggle={(serviceId, checked) => {
+                      const current = form.getValues("data.serviceIds");
+                      if (checked) {
+                        form.setValue("data.serviceIds", [...current, serviceId]);
+                        return;
+                      }
+                      form.setValue("data.serviceIds", current.filter((id) => id !== serviceId));
+                      setServiceHoursInput((currentHours) => {
+                        const next = { ...currentHours };
+                        delete next[serviceId];
+                        return next;
+                      });
+                      setServiceHourErrors((currentErrors) => {
+                        const next = { ...currentErrors };
+                        delete next[serviceId];
+                        return next;
+                      });
+                      setServiceCourtesyInput((currentCourtesy) => withoutKey(currentCourtesy, serviceId));
+                    }}
+                    onHoursChange={(serviceId, value) => {
+                      setServiceHoursInput((currentHours) => ({ ...currentHours, [serviceId]: value }));
+                    }}
+                    onCourtesyChange={(serviceId, value) => {
+                      setServiceCourtesyInput((currentCourtesy) => ({ ...currentCourtesy, [serviceId]: value }));
+                    }}
+                  />
+                )}
+              </div>
 
-            <ProposalQuoteSummary
-              hasInput={!!quoteInput}
-              isBarter={isBarter}
-              quote={quote}
-              isUpdating={isUpdating}
-              error={quoteError}
-              notice={saveNotice}
-              discountInput={discountInput}
-              onDiscountChange={(value) => {
-                setDiscountInput(value);
-                setDiscountTouched(true);
-              }}
-            />
+              <ProposalQuoteSummary
+                hasInput={!!quoteInput}
+                isBarter={isBarter}
+                quote={quote}
+                isUpdating={isUpdating}
+                error={quoteError}
+                extraHourControls={(extraPrice !== undefined || (canOfferExtraCourtesy && (availableExtraHours > 0 || extraCourtesy !== ""))) ? (
+                  <>
+                    {(availableExtraHours > 0 || extraPrice !== undefined) && (
+                      <NegotiatedPriceField item="Hora extra" value={extraPrice}
+                        reference={quote?.automaticExtraHourPrice == null ? undefined : `${quote.automaticExtraHourPrice.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}/h`}
+                        onChange={(value) => {
+                          setExtraPrice(value);
+                          form.setValue("data.totalAmountInput", "", { shouldDirty: true });
+                        }} />
+                    )}
+                    {extraPrice !== undefined && availableExtraHours <= 0 && (
+                      <p className="text-sm text-destructive">O período atual não tem horas extras. Restaure o preço da tabela para continuar.</p>
+                    )}
+                    {canOfferExtraCourtesy && (availableExtraHours > 0 || extraCourtesy !== "") && (
+                  <ExtraHourCourtesyField value={extraCourtesy} available={availableExtraHours} onChange={(value) => {
+                    setExtraCourtesy(value || "0");
+                    form.setValue("data.totalAmountInput", "", { shouldDirty: true });
+                  }} />
+                    )}
+                  </>
+                ) : null}
+                notice={(exemptGuestCount || extraHourCourtesyQuantity) && !discount.percent && totalAmountValue && Number(totalAmountValue) !== savedTotal
+                  ? "O Total informado manualmente será cobrado. Limpe o campo Total para cobrar o valor calculado com a isenção."
+                  : saveNotice}
+                discountInput={discountInput}
+                onDiscountChange={(value) => {
+                  setDiscountInput(value);
+                  setDiscountTouched(true);
+                }}
+              />
+            </>}
 
             <FormField
               control={form.control}

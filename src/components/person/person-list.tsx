@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/EmptyState";
-import { Pencil, Trash2, Check, X } from "lucide-react";
+import { Check, CircleCheck, CircleDashed, Pencil, Search, Trash2, Users, X } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -15,12 +15,27 @@ import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { Person, PersonType } from "@/types/person";
 import { useVenueStore } from "@/store/venueStore";
 import { usePersonStore } from "@/store/personStore";
-import { FilterList } from "@/components/filterList";
+import { Input } from "@/components/ui/input";
+import { useListFilterState } from "@/hooks/useListFilterState";
+import {
+  attendanceCountLabel,
+  attendanceFilterOf,
+  attendanceListId,
+  attendanceSummary,
+  attendanceView,
+} from "@/lib/attendance-list";
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { useProposalStore } from "@/store/proposalStore";
 import { proposalClientUrl } from "@/lib/proposal-public-url";
 import { useVenueShareHost } from "@/lib/use-venue-share-host";
+import { SeriesToggle } from "@/components/reports/SlidingSelection";
+
+const attendanceOptions = [
+  { value: "all", label: "Todas" },
+  { value: "confirmed", label: "Confirmadas" },
+  { value: "pending", label: "Pendentes" },
+] as const;
 
 interface PersonListProps {
   persons: Person[];
@@ -59,9 +74,16 @@ export function PersonList({
   const { currentProposal } = useProposalStore();
   const { selectedVenue } = useVenueStore();
   const shareHost = useVenueShareHost(selectedVenue?.name);
-  // Cálculo de presenças confirmadas
-  const confirmedCount = persons.filter((p) => p.attendance).length;
-  const totalCount = persons.length;
+  const [filter, setFilter] = useListFilterState(attendanceListId(type), { q: "", attendance: "all" });
+  const attendance = attendanceFilterOf(filter.attendance);
+  const query = filter.q ?? "";
+  const summary = attendanceSummary(persons);
+  const shown = attendanceView(persons, query, attendance);
+  const summaryCards = [
+    { key: "total" as const, label: "Total", icon: Users, iconClass: "bg-violet-100 text-violet-600" },
+    { key: "confirmed" as const, label: "Confirmadas", icon: CircleCheck, iconClass: "bg-emerald-100 text-emerald-600" },
+    { key: "pending" as const, label: "Pendentes", icon: CircleDashed, iconClass: "bg-gray-100 text-gray-500" },
+  ];
 
   // Função para alternar o attendance
   const handleToggleAttendance = async (person: Person) => {
@@ -138,62 +160,71 @@ export function PersonList({
     return <PersonListSkeleton />;
   }
 
-  if (!persons || persons.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center w-full">
-        {hasSendLinksPermission() && (
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center px-4 py-2  
-          text-blue-600 hover:text:black hover:underline 
-          transition-colors text-sm"
-          >
-            Eviar link para o cliente
-          </a>
-        )}
+  const emptyList = !persons || persons.length === 0;
+  const clientLink = hasSendLinksPermission() ? (
+    <a
+      href={whatsappUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex h-10 shrink-0 items-center rounded-full border bg-white px-4 text-sm text-foreground"
+    >
+      Enviar link para o cliente
+    </a>
+  ) : null;
+
+  return (
+    <div className={cn("space-y-4", className)}>
+      <div className="rounded-3xl border bg-white p-4 shadow-sm sm:p-5">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(event) => setFilter((current) => ({ ...current, q: event.target.value }))}
+              placeholder="Buscar pessoa..."
+              aria-label="Buscar pessoa"
+              className="h-10 rounded-full bg-white pl-9"
+            />
+          </div>
+          <SeriesToggle
+            label="Presença"
+            value={attendance}
+            options={attendanceOptions}
+            onChange={(value) => setFilter((current) => ({ ...current, attendance: value }))}
+          />
+          {clientLink}
+        </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        {summaryCards.map((card) => (
+          <div key={card.label} className="flex items-center gap-3 rounded-2xl border bg-white px-5 py-4">
+            <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${card.iconClass}`}>
+              <card.icon className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm text-muted-foreground">{card.label}</p>
+              <p className="text-2xl font-semibold tracking-tight tabular-nums">{summary[card.key]}</p>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {emptyList ? (
         <EmptyState
           hasEditPermission={hasEditPermission()}
           title={emptyMessage}
           actionText="Nova Pessoa"
           onAction={onCreateClick}
         />
-      </div>
-    );
-  }
-
-  return (
-    <div className={cn("space-y-4", className)}>
-      {/* Botão de link para o cliente */}
-      <div className="flex items-center mb-2 w-full justify-between md:flex-row flex-col">
-        <div className="text-sm font-medium text-gray-700">
-          Presenças confirmadas:{" "}
-          <span className="font-bold">{confirmedCount}</span> / {totalCount}
-        </div>
-        {hasSendLinksPermission() && (
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center px-4 py-2  
-          text-blue-600 hover:text:black hover:underline 
-          transition-colors text-sm"
-          >
-            Eviar link para o cliente
-          </a>
-        )}
-      </div>
-      {/* Campo de busca e tabela filtrada */}
-      <FilterList
-        listId="pessoas"
-        items={persons}
-        filterBy={(person, query) =>
-          person.name.toLowerCase().includes(query.toLowerCase())
-        }
-        placeholder="Buscar pessoa..."
-      >
-        {(filteredPersons) => (
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">{attendanceCountLabel(shown.length)}</p>
+          {shown.length === 0 ? (
+            <p className="rounded-md border bg-white px-4 py-6 text-sm text-muted-foreground">
+              Nenhuma pessoa encontrada. Ajuste a busca ou a presença.
+            </p>
+          ) : (
           <Table className="bg-white rounded-md shadow-lg">
             <TableHeader>
               <TableRow>
@@ -205,7 +236,7 @@ export function PersonList({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {filteredPersons.map((person) => (
+              {shown.map((person) => (
                 <TableRow
                   key={person.id}
                   className={cn(
@@ -281,8 +312,9 @@ export function PersonList({
               ))}
             </TableBody>
           </Table>
-        )}
-      </FilterList>
+          )}
+        </>
+      )}
       <ConfirmDeleteDialog
         open={!!personToDelete}
         onOpenChange={(open) => !open && setPersonToDelete(null)}

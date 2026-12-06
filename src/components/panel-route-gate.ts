@@ -9,7 +9,7 @@ export type PanelPermission = {
 export type PanelRouteGateInput = {
   isAuthenticated: boolean;
   hasUser: boolean;
-  requiredPermission?: string;
+  requiredPermission?: string | readonly string[];
   venueId: string | null;
   proposalId: string | null;
   organizationId: string | null;
@@ -23,15 +23,15 @@ export type PanelRouteGateInput = {
   error: string | null;
 };
 
-function allows(permissions: string | readonly string[] | null | undefined, required: string) {
+function allows(permissions: string | readonly string[] | null | undefined, required: string | readonly string[]) {
   if (permissions == null) return false;
-  return permissions.includes(required);
+  return (typeof required === "string" ? [required] : required).some((permission) => permissions.includes(permission));
 }
 
 function venuePermissionGate(
   permission: PanelPermission | null,
   venueId: string,
-  required?: string,
+  required?: PanelRouteGateInput["requiredPermission"],
 ): PanelRouteGate {
   if (!required) return "ready";
   if (!permission || permission.venueId !== venueId) return "content";
@@ -41,7 +41,7 @@ function venuePermissionGate(
 function organizationPermissionGate(
   permission: PanelPermission | null,
   organizationId: string,
-  required?: string,
+  required?: PanelRouteGateInput["requiredPermission"],
 ): PanelRouteGate {
   if (!required) return "ready";
   if (!permission || permission.organizationId !== organizationId) return "content";

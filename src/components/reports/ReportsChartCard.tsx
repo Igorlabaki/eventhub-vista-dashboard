@@ -224,6 +224,10 @@ function LeadBars({ model }: { model: ReportModel }) {
   );
 }
 
+function formatCategoryAmount(value: number): string {
+  return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
+
 function CategoryDonut({ model }: { model: ReportModel }) {
   const slices = model.categories;
   const total = model.categoriesTotal;
@@ -265,7 +269,7 @@ function CategoryDonut({ model }: { model: ReportModel }) {
                 </Pie>
                 <Tooltip
                   formatter={(value: number, name: string, item: { payload?: CategorySlice }) => [
-                    `${value} (${item.payload?.percent ?? 0}%)`,
+                    `${value} (${item.payload?.percent ?? 0}%) · ${formatCategoryAmount(item.payload?.amount ?? 0)}`,
                     name,
                   ]}
                 />
@@ -286,6 +290,7 @@ function CategoryDonut({ model }: { model: ReportModel }) {
                 <span className="shrink-0 text-sm">
                   <span className="font-semibold text-slate-800">{slice.value}</span>
                   <span className="text-slate-400"> · {slice.percent}%</span>
+                  <span className="text-slate-400"> · {formatCategoryAmount(slice.amount)}</span>
                 </span>
               </li>
             ))}

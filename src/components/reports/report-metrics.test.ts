@@ -174,6 +174,20 @@ describe("distribuicao por categoria do evento", () => {
 
     expect(slices.map((slice) => slice.name)).toEqual(["Sem categoria", "Aniversário", "Empresarial / confraternização"]);
     expect(slices.map((slice) => slice.value)).toEqual([40, 31, 10]);
+    expect(slices.map((slice) => slice.amount)).toEqual([0, 0, 0]);
+  });
+
+  it("soma o valor real na mesma categoria e mantem a porcentagem pela quantidade", () => {
+    const slices = buildCategorySlices([
+      { key: "BIRTHDAY", count: 2, amount: 1000 },
+      { key: "BIRTHDAY", count: 1, amount: 500 },
+      { key: "WEDDING", count: 1, amount: 0 },
+    ]);
+
+    expect(slices.map((slice) => slice.name)).toEqual(["Aniversário", "Casamento"]);
+    expect(slices.map((slice) => slice.value)).toEqual([3, 1]);
+    expect(slices.map((slice) => slice.amount)).toEqual([1500, 0]);
+    expect(slices.map((slice) => slice.percent)).toEqual([75, 25]);
   });
 
   it("percentuais somam 100 mesmo com arredondamento", () => {
@@ -195,11 +209,11 @@ describe("distribuicao por categoria do evento", () => {
 
   it("valor desconhecido soma em Outro", () => {
     const slices = buildCategorySlices([
-      { key: "OTHER", count: 2 },
-      { key: "FESTA", count: 3 },
+      { key: "OTHER", count: 2, amount: 30 },
+      { key: "FESTA", count: 3, amount: 50 },
     ]);
 
-    expect(slices).toEqual([expect.objectContaining({ name: "Outro", value: 5, percent: 100 })]);
+    expect(slices).toEqual([expect.objectContaining({ name: "Outro", value: 5, amount: 80, percent: 100 })]);
   });
 
   it("sem dado nao gera fatia e o total do modelo fica zero", () => {

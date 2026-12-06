@@ -4,16 +4,14 @@ import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { notificationService } from "@/services/notification.service";
-import { Users, Calendar, Clock, Share2, CheckCircle } from "lucide-react";
+import { ProposalOptionsOverview } from "@/components/proposal/ProposalOptionsOverview";
 import { ProposalServicesSummary } from "@/components/proposal/ProposalServicesSummary";
-import AccessDenied from "@/components/accessDenied";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
-import { Button } from "@/components/ui/button";
+import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { useToast } from "@/hooks/use-toast";
 import { showSuccessToast } from "@/components/ui/success-toast";
-import { quotedServiceAmount, quotedServiceDetail } from "@/lib/service-price-label";
 import { proposalTypeWithCategoryLabel } from "@/lib/event-category";
-import { proposalClientUrl } from "@/lib/proposal-public-url";
+import { proposalClientPath, proposalClientUrl } from "@/lib/proposal-public-url";
 import { useVenueShareHost } from "@/lib/use-venue-share-host";
 import { useVenueStore } from "@/store/venueStore";
 
@@ -116,14 +114,17 @@ export default function ProposalDetails() {
   };
 
   const handleShareProposal = async () => {
-    if (!id) return;
+    if (!id || currentProposal?.id !== id) return;
 
-    const link = proposalClientUrl({
-      proposalId: id ?? "",
-      venueName: selectedVenue?.name,
-      clientName: currentProposal?.completeClientName,
-      publicCode: currentProposal?.publicCode,
-    }, undefined, undefined, shareHost);
+    const proposalLink = {
+      proposalId: id,
+      venueName: selectedVenue?.id === currentProposal.venueId ? selectedVenue.name : undefined,
+      clientName: currentProposal.completeClientName,
+      publicCode: currentProposal.publicCode,
+    };
+    const link = currentProposal.optionSet?.publishedRevision
+      ? new URL(proposalClientPath(proposalLink), window.location.origin).href
+      : proposalClientUrl(proposalLink, undefined, undefined, shareHost);
           try {
         await navigator.clipboard.writeText(link);
         showSuccessToast({
@@ -165,33 +166,17 @@ export default function ProposalDetails() {
     completeClientName,
     email,
     whatsapp,
-    startDate,
-    endDate,
-    guestNumber,
-    basePrice,
-    totalAmount,
-    extraHourPrice,
-    extraHoursQty,
     description,
     trafficSource,
     knowsVenue,
     createdAt,
-    approved,
     type,
     eventCategory,
-    proposalServices = [],
   } = currentProposal;
-
-  // Calcular soma dos serviços adicionais
-  const servicosAdicionais = (proposalServices || []).map((ps) => ({
-    name: ps.service?.name,
-    price: quotedServiceAmount(ps),
-    detail: quotedServiceDetail(ps),
-  }));
-  const somaServicos = servicosAdicionais.reduce(
-    (acc, s) => acc + (s.price || 0),
-    0
-  );
+  const published = Boolean(currentProposal.optionSet?.publishedRevision);
+  const permissions = currentUserVenuePermission?.venueId === currentProposal.venueId
+    ? currentUserVenuePermission.permissions : undefined;
+  const canEditOptions = Boolean(permissions?.includes("EDIT_VENUE_INFO") || permissions?.includes("EDIT_VENUE_PROPOSALS"));
 
   return (
     <DashboardLayout
@@ -199,22 +184,18 @@ export default function ProposalDetails() {
       subtitle="Visão geral do orçamento/proposta"
     >
       <div className="w-full  mb-1">
-        <Button
-          className="w-full"
+        <CopyLinkButton
+          className="w-full [&_svg]:mr-2"
           onClick={handleShareProposal}
-          variant="outline"
         >
-          <Share2 className="w-4 h-4 mr-2" />
-          Copiar link do orçamento
-        </Button>
+          {published ? "Copiar link das opções" : "Copiar link do orçamento"}
+        </CopyLinkButton>
       </div>
       <div className="mx-auto flex flex-col md:flex-row   gap-2">
-        {/* Seção de Conta/Serviços isolada em componente */}
-        {/* Botão para compartilhar link */}
-
-        <ProposalServicesSummary
-          hasViewValuesPermission={hasViewValuesPermission()}
-        />
+        {currentProposal.optionSet && (published || canEditOptions) ? (
+          <ProposalOptionsOverview proposalId={currentProposal.id} published={published}
+            canEdit={canEditOptions} showAmounts={Boolean(permissions?.includes("VIEW_AMOUNTS"))} description={description} />
+        ) : <ProposalServicesSummary hasViewValuesPermission={hasViewValuesPermission()} />}
 
         {/* Informações Pessoais */}
         {hasViewPersonalInfoPermission() && (

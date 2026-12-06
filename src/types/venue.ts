@@ -320,6 +320,7 @@ export interface TrafficSource {
 export interface EventCategoryCount {
   key: string | null;
   count: number;
+  amount?: number;
 }
 
 export interface TrafficData {
@@ -474,6 +475,20 @@ export interface EventOriginData {
   cities: EventOriginPlace[];
   states: EventOriginPlace[];
   neighborhoods: EventOriginPlace[];
+}
+
+export interface VisitStudyRate {
+  total: number;
+  approved: number;
+  rate: number | null;
+}
+
+export interface VisitStudyData {
+  year: number;
+  visits: { held: number; upcoming: number; unlinked: number };
+  conversion: { considered: number; approved: number; rate: number | null; closedBeforeVisit: number };
+  comparison: { withVisit: VisitStudyRate; withoutVisit: VisitStudyRate };
+  medianDays: number | null;
 }
 
 export interface EventProfileData {

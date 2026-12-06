@@ -10,6 +10,11 @@ describe("compartilhar o formulario de orcamento", () => {
     const url = publicVenueBudgetFormShareUrl("AR756", "www.casa.com");
     const html = renderToStaticMarkup(<BudgetFormShareActions url={url} />);
     expect(html).toContain(">Copiar link<");
+    const copyButton = html.match(/<button[^>]*aria-label="Copiar link do formulário de orçamento"[^>]*>.*?<\/button>/)?.[0];
+    expect(copyButton).toContain("border-primary/40");
+    expect(copyButton).toContain("bg-white");
+    expect(copyButton).toContain("text-primary");
+    expect(copyButton).toMatch(/lucide-link-?2/);
     expect(html).toContain(">QR code<");
     expect(html).toContain(`data-form-url="${url}"`);
 

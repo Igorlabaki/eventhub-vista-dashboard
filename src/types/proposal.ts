@@ -64,6 +64,12 @@ export interface Proposal {
   eventCategory?: EventCategory | null;
   trafficSource: TrafficSource;
   guestNumber: number;
+  exemptGuestCount?: number;
+  halfGuestCount?: number;
+  extraHourCourtesyQuantity?: number;
+  extraHourPriceCents?: number | null;
+  optionSet?: { publishedRevision: number; selectedOptionId: string | null; draftOptionCount?: number } | null;
+  optionAmountRange?: { min: number; max: number };
   knowsVenue: boolean;
   adressComplement?: string;
   startDate: Date;
@@ -106,6 +112,7 @@ export interface ServiceCourtesyInput {
 }
 
 export interface ProposalService {
+  negotiatedPrice?: boolean;
   id: string;
   proposalId: string;
   serviceId: string;
@@ -121,6 +128,8 @@ export interface ProposalService {
 }
 
 export interface CreateProposalPerPersonDTO {
+  extraHourPriceCents?: number | null;
+  negotiatedServicePrices?: NegotiatedServicePrice[];
   date: string;
   completeClientName: string;
   venueId: string;
@@ -128,6 +137,9 @@ export interface CreateProposalPerPersonDTO {
   whatsapp: string;
   startHour: string;
   guestNumber: string;
+  exemptGuestCount?: number;
+  halfGuestCount?: number;
+  extraHourCourtesyQuantity?: number;
   description: string;
   knowsVenue: boolean;
   email: string | null;
@@ -147,23 +159,44 @@ export type ProposalDateInput =
   | { date?: never; startDay: string; endDay: string };
 
 export type ProposalQuoteInput = ProposalDateInput & {
+  extraHourPriceCents?: number | null;
+  negotiatedServicePrices?: NegotiatedServicePrice[];
   venueId: string;
   startHour: string;
   endHour: string;
   guestNumber: number;
+  exemptGuestCount?: number;
+  halfGuestCount?: number;
+  extraHourCourtesyQuantity?: number;
   serviceIds: string[];
   serviceHours: { serviceId: string; hours: number }[];
   serviceCourtesy?: ServiceCourtesyInput[];
   type: ProposalType;
 }
 
+export type NegotiatedServicePrice = {
+  serviceId: string;
+  pricingType: "FIXED" | "PER_HOUR" | "PER_PERSON";
+  unitPriceCents: number;
+};
+
+export interface ProposalQuoteServiceLine {
+  serviceId: string;
+  name: string;
+  amount: number;
+}
+
 export interface ProposalQuote {
+  automaticExtraHourPrice?: number;
+  extraHoursAvailable?: number;
+  extraHourCourtesyQuantity?: number;
   basePrice: number;
   extraHoursQty: number;
   extraHourPrice: number;
   totalAmountService: number;
   totalAmount: number;
   minimumApplied: boolean;
+  serviceLines?: ProposalQuoteServiceLine[];
 }
 
 export interface CreateProposalPerDayDTO {
@@ -237,6 +270,8 @@ export interface UpdateProposalPerDayDTO {
 export interface UpdateProposalPerPersonDTO {
   proposalId: string;
   data: ProposalDateInput & {
+    extraHourPriceCents?: number | null;
+    negotiatedServicePrices?: NegotiatedServicePrice[];
     completeClientName: string;
     completeCompanyName?: string;
     venueId: string;
@@ -244,6 +279,9 @@ export interface UpdateProposalPerPersonDTO {
     whatsapp: string;
     startHour: string;
     guestNumber: string;
+    exemptGuestCount?: number;
+  halfGuestCount?: number;
+    extraHourCourtesyQuantity?: number;
     description: string;
     knowsVenue: boolean;
     email: string | null;

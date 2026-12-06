@@ -38,6 +38,7 @@ describe("entrada da cotacao do orcamento", () => {
         expect(buildQuoteInput({ ...stay, checkoutDay: "" })).toBeNull();
     });
     it("monta a entrada com os campos preenchidos", () => {
+        expect(buildQuoteInput({ ...filled, halfGuestCount: 4 })).toMatchObject({ halfGuestCount: 4 });
         expect(buildQuoteInput(filled)).toEqual({
             venueId: "venue-1",
             date: "2026-12-12",

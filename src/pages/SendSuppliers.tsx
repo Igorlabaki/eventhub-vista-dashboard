@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Check, Link2, Loader2, Search } from "lucide-react";
+import { Check, Loader2, Search } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { ErrorPage } from "@/components/ErrorPage";
 import { EmptyState } from "@/components/EmptyState";
@@ -9,6 +9,7 @@ import { IndicatedPartnersSummary } from "@/components/proposal/IndicatedPartner
 import { IndicatedPartnersTable } from "@/components/proposal/IndicatedPartnersTable";
 import { ProposalListPager } from "@/components/proposal/ProposalListPager";
 import { Button } from "@/components/ui/button";
+import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { Input } from "@/components/ui/input";
 import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
@@ -214,10 +215,9 @@ export default function SendSuppliers() {
                 ))}
               </select>
             </label>
-            <Button type="button" variant="outline" className="h-10 shrink-0 rounded-full" onClick={copyLink}>
-              <Link2 className="h-4 w-4" />
+            <CopyLinkButton className="h-10 shrink-0 rounded-full" onClick={copyLink}>
               Copiar link das indicações
-            </Button>
+            </CopyLinkButton>
           </div>
         </div>
 

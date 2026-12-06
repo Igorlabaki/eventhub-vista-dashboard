@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
-import { Link2, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Contact, ContactType } from "@/types/contact";
@@ -152,9 +153,7 @@ export default function VenueContacts() {
                         </select>
                       </label>
                     )}
-                    <Button
-                      type="button"
-                      variant="outline"
+                    <CopyLinkButton
                       className="h-10 shrink-0 rounded-full"
                       onClick={async () => {
                         const houseName = selectedVenue?.id === venueId ? selectedVenue.name : "";
@@ -169,9 +168,8 @@ export default function VenueContacts() {
                         });
                       }}
                     >
-                      <Link2 className="h-4 w-4" />
                       Link para cadastro de {partnerLabel}
-                    </Button>
+                    </CopyLinkButton>
                   </div>
                 </div>
                 <div className="shrink-0">

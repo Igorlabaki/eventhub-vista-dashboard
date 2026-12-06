@@ -124,7 +124,13 @@ export function ProposalTable({
                 <TableCell className="max-w-[220px] font-medium">{proposal.completeClientName}</TableCell>
                 <TableCell>{wallClockDateBr(proposal.startDate)}</TableCell>
                 {showCreated && <TableCell>{createdAtLabel(proposal.createdAt)}</TableCell>}
-                {showAmount && <TableCell className="text-right">{money.format(proposal.totalAmount)}</TableCell>}
+                {showAmount && <TableCell className="text-right">
+                  {proposal.optionAmountRange ? (
+                    proposal.optionAmountRange.min === proposal.optionAmountRange.max
+                      ? money.format(proposal.optionAmountRange.min)
+                      : `${money.format(proposal.optionAmountRange.min)} – ${money.format(proposal.optionAmountRange.max)}`
+                  ) : money.format(proposal.totalAmount)}
+                </TableCell>}
                 {showStatus && <TableCell><StatusBadge status={proposal.status} /></TableCell>}
               </TableRow>
             ))

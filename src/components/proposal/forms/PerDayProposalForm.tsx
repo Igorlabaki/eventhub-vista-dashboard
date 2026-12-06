@@ -6,16 +6,19 @@ import { useForm, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { FormLayout } from "@/components/ui/form-layout";
+import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useProposalStore } from "@/store/proposalStore";
+import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { EventCategory, ProposalType, TrafficSource, CreateProposalPerDayDTO } from "@/types/proposal";
 import { PROPOSAL_TYPE_OPTIONS, TRAFFIC_SOURCE_OPTIONS } from "./constants";
 import { EVENT_CATEGORY_MESSAGE, EVENT_CATEGORY_OPTIONS, eventCategoryForPayload } from "@/lib/event-category";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
 import { formatWhatsapp } from "@/lib/whatsapp-mask";
@@ -80,16 +83,6 @@ function generateTimeOptions() {
     options.push(`${hourStr}:30`);
   }
   return options;
-}
-
-function openCreatedProposal(detailTab: Window | null, proposalId: string) {
-  if (!detailTab || detailTab.closed) return;
-  try {
-    detailTab.opener = null;
-    detailTab.location.href = `${window.location.origin}/proposal/${proposalId}`;
-  } catch {
-    // O orçamento já foi criado. A aba atual ainda deve resetar.
-  }
 }
 
 export function PerDayProposalForm({ venueId, onBack }: PerDayProposalFormProps) {
@@ -170,7 +163,14 @@ export function PerDayProposalForm({ venueId, onBack }: PerDayProposalFormProps)
     });
   }, [serviceHoursInput, eventHours]);
 
-  const onSubmit = async (values: FormValues) => {
+  const navigate = useNavigate();
+  const permission = useUserVenuePermissionStore((state) => state.currentUserVenuePermission);
+  const canOpenOptions = permission?.venueId === venueId &&
+    (permission.permissions.includes("EDIT_VENUE_INFO") || permission.permissions.includes("EDIT_VENUE_PROPOSALS"));
+  const creating = useRef(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const onSubmit = async (values: FormValues, openOptions = false) => {
+    if (creating.current) return;
     const { serviceHours, errors: hourErrors } = chosenServiceHours(
       services ?? [],
       selectedServiceIds,
@@ -188,8 +188,11 @@ export function PerDayProposalForm({ venueId, onBack }: PerDayProposalFormProps)
     }
     if (Object.keys(courtesy.errors).length > 0) return;
 
-    const detailTab = window.open("about:blank", "_blank");
-
+    creating.current = true;
+    setIsCreating(true);
+    const useOptions = openOptions && canOpenOptions && values.type !== ProposalType.BARTER;
+    const detailTab = useOptions ? null : window.open("about:blank", "_blank");
+    if (detailTab) detailTab.opener = null;
     try {
       const proposalData: CreateProposalPerDayDTO = {
         completeClientName: values.completeClientName,
@@ -221,7 +224,10 @@ export function PerDayProposalForm({ venueId, onBack }: PerDayProposalFormProps)
       });
 
       if (response?.data?.id) {
-        openCreatedProposal(detailTab, response.data.id);
+        const detailPath = `/proposal/${response.data.id}`;
+        if (useOptions) navigate(`${detailPath}/edit?opcoes=1`, { replace: true });
+        else if (detailTab && !detailTab.closed) detailTab.location.href = detailPath;
+        else navigate(detailPath);
         form.reset();
         setSelectedServiceIds([]);
         setServiceHoursInput({});
@@ -239,16 +245,24 @@ export function PerDayProposalForm({ venueId, onBack }: PerDayProposalFormProps)
         description: message,
         variant: "destructive",
       });
+    } finally {
+      creating.current = false;
+      setIsCreating(false);
     }
   };
 
   return (
     <FormLayout
       title="Novo Orçamento"
-      onSubmit={onSubmit}
+      onSubmit={(values) => onSubmit(values)}
       onCancel={onBack}
-      submitLabel="Criar Orçamento"
       form={form}
+      customSubmitButton={<div className="flex flex-wrap justify-end gap-2">
+        <Button type="submit" disabled={isCreating}>Criar orçamento</Button>
+        {canOpenOptions && form.watch("type") !== ProposalType.BARTER &&
+          <Button type="button" variant="outline" disabled={isCreating}
+            onClick={form.handleSubmit((values) => onSubmit(values, true))}>Criar opção</Button>}
+      </div>}
     >
       <PrintImport
         modality="per-day"
@@ -628,4 +642,4 @@ function daySnapshot(form: UseFormReturn<FormValues>): FormSnapshot {
       trafficSource: Boolean(dirty.trafficSource),
     },
   };
-} 
+}

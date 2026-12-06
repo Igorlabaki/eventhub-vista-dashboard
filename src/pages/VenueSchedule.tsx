@@ -1,23 +1,22 @@
 import { Component, useState, useEffect, useMemo, type ReactNode } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Plus, Users, CalendarDays, Clock, Trash, Pencil } from "lucide-react";
+import { Plus, CalendarDays } from "lucide-react";
 import { useDateEventStore } from "@/store/dateEventStore";
-import { DateEvent, DateEventType } from "@/types/dateEvent";
-import { Calendar, dateFnsLocalizer } from "react-big-calendar";
+import { DateEvent, DateEventType, type CreateDateEventDTO } from "@/types/dateEvent";
+import { dateFnsLocalizer } from "react-big-calendar";
 import { format } from "date-fns";
 import { parse } from "date-fns";
 import { startOfWeek } from "date-fns";
 import { getDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import "react-big-calendar/lib/css/react-big-calendar.css";
-import "@/styles/fullcalendar-google.css"; // Pode ser usado para customização extra
+import { VenueScheduleView } from "@/components/dateEvent/VenueScheduleView";
+import { toScheduleEvent } from "@/lib/venue-schedule";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
-  wallClockDateBr,
   wallClockDateIso,
   wallClockTime,
-  wallClockToCalendarDate,
 } from "@/lib/wall-clock-datetime";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
 import { useForm } from "react-hook-form";
@@ -38,14 +37,10 @@ import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
 import { showSuccessToast } from "@/components/ui/success-toast";
 import { useVenueStore } from "@/store/venueStore";
 import { useUserStore } from "@/store/userStore";
-import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import AccessDenied from "@/components/accessDenied";
-import { PageHeader } from "@/components/PageHeader";
 import { googleCalendarIntegrationService } from "@/services/google-calendar-integration.service";
-import { Badge } from "@/components/ui/badge";
-import { createPortal } from "react-dom";
 import {
   Select,
   SelectContent,
@@ -64,12 +59,6 @@ const localizer = dateFnsLocalizer({
   getDay,
   locales,
 });
-
-const eventColors = {
-  [DateEventType.EVENT]: "#2563eb",
-  [DateEventType.VISIT]: "#22c55e",
-  [DateEventType.OTHER]: "#ef4444",
-};
 
 const eventFormSchema = z
   .object({
@@ -147,8 +136,8 @@ function VenueScheduleContent() {
   const [isEditing, setIsEditing] = useState(false);
   const { selectedVenue } = useVenueStore();
   const venueId = selectedVenue.id;
+  const [loadedVenueId, setLoadedVenueId] = useState<string>();
   const { user } = useUserStore();
-  const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const { currentUserVenuePermission } = useUserVenuePermissionStore();
   const [googleCalendarStatus, setGoogleCalendarStatus] = useState<{
@@ -159,7 +148,7 @@ function VenueScheduleContent() {
   const [isConnectingGoogle, setIsConnectingGoogle] = useState(false);
 
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
 
   useEffect(() => {
     if (searchParams.get("google_calendar") === "connected" && selectedVenue?.organizationId) {
@@ -198,18 +187,16 @@ function VenueScheduleContent() {
 
   const { events, hasInvalidEvents } = useMemo(() => {
     const venueEvents = dateEvents.filter((event) => event?.venueId === venueId);
-    const events = venueEvents.flatMap((event) => {
-      if (!event.startDate || !event.endDate) return [];
-      const start = wallClockToCalendarDate(event.startDate);
-      const end = wallClockToCalendarDate(event.endDate);
-      if (!Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end < start) return [];
-      return [{ id: event.id, title: event.title, start, end, allDay: false, resource: event }];
-    });
+    const events = venueEvents.flatMap((event) => toScheduleEvent(event) ?? []);
     return { events, hasInvalidEvents: events.length !== venueEvents.length };
   }, [dateEvents, venueId]);
 
   useEffect(() => {
-    void fetchDateEvents(venueId);
+    let active = true;
+    void fetchDateEvents(venueId).then(() => {
+      if (active) setLoadedVenueId(venueId);
+    });
+    return () => { active = false; };
   }, [fetchDateEvents, venueId]);
 
   useEffect(() => {
@@ -259,7 +246,8 @@ function VenueScheduleContent() {
       let response;
 
       if (isEditing && selectedEvent) {
-        response = await updateOvernightEvent({
+        const update: CreateDateEventDTO & { dateEventId: string } = {
+          dateEventId: selectedEvent.id,
           userId: data.userId,
           username: data.username,
           venueId: data.venueId,
@@ -270,9 +258,10 @@ function VenueScheduleContent() {
             endDay: data.endDay,
             startHour: data.startHour,
             endHour: data.endHour,
-            type: DateEventType.OTHER,
+            type: selectedEvent.type === DateEventType.PROPOSAL ? DateEventType.OTHER : selectedEvent.type,
           },
-        });
+        };
+        response = await updateOvernightEvent(update);
       } else {
         response = await createOvernightEvent({
           userId: data.userId,
@@ -320,22 +309,6 @@ function VenueScheduleContent() {
     }
   }
 
-  function eventStyleGetter(event) {
-    const color = eventColors[event.resource.type] || "#6b7280";
-    return {
-      style: {
-        backgroundColor: color,
-        borderRadius: "8px",
-        color: "#fff",
-        border: "none",
-        display: "block",
-        fontWeight: 500,
-        fontSize: "0.95rem",
-        boxShadow: "0 1px 4px 0 rgba(60,64,67,.10)",
-      },
-    };
-  }
-
   // Formulário de criação/edição de evento
   const eventForm = (
     <FormLayout
@@ -357,7 +330,7 @@ function VenueScheduleContent() {
         });
       }}
       onDelete={
-        !selectedEvent?.proposalId
+        isEditing && selectedEvent && !selectedEvent.proposalId
           ? async () => {
               setIsDeleting(true);
               try {
@@ -501,247 +474,90 @@ function VenueScheduleContent() {
     </FormLayout>
   );
 
-  // Calendário + detalhes
-  const calendar = (
-    <div className="relative">
-      {selectedVenue?.organizationId && (
-        <Card className="mb-4 border-0 shadow">
-          <CardContent className="p-4 flex flex-wrap items-center gap-3">
+  const canEdit = hasEditPermission();
+  const organizationId = selectedVenue?.organizationId;
+
+  async function connectGoogle() {
+    if (!organizationId) return;
+    try {
+      setIsConnectingGoogle(true);
+      const url = await googleCalendarIntegrationService.getConnectUrl(organizationId);
+      window.location.href = url;
+    } catch (error) {
+      const forbidden = (error as { response?: { status?: number } })?.response?.status === 403;
+      toast({
+        title: forbidden ? "Sem permissão" : "Erro",
+        description: forbidden
+          ? "Você não tem permissão para acessar o calendário. Solicite ao administrador."
+          : "Não foi possível abrir a conexão com Google Calendar.",
+        variant: "destructive",
+      });
+      setIsConnectingGoogle(false);
+    }
+  }
+
+  const canConnectGoogle = googleCalendarStatus.needsGooglePermission ||
+    (!googleCalendarStatus.connected && canEdit);
+  const googleLabel = googleCalendarStatus.loading
+    ? "Consultando Google Calendar…"
+    : googleCalendarStatus.needsGooglePermission
+      ? "Reconectar Google Calendar"
+      : googleCalendarStatus.connected
+        ? "Google Calendar ativo"
+        : canEdit ? "Conectar Google Calendar" : "Google Calendar";
+
+  const actions = (organizationId || canEdit) && (
+    <div className="flex flex-wrap items-center justify-end gap-2" role="group" aria-label="Ações da agenda">
+      {organizationId && (
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" className="h-auto min-h-10 whitespace-normal">
+              <CalendarDays aria-hidden className="size-4" />
+              {googleLabel}
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="max-w-[calc(100vw-2rem)] space-y-3">
             <p className="text-sm text-muted-foreground">
               O EventHub só cria e atualiza eventos que ele mesmo gerencia.
             </p>
-            {!googleCalendarStatus.loading && (
-              <>
-                {googleCalendarStatus.connected && (
-                  <Badge variant="secondary" className="bg-green-100 text-green-800">
-                    Google Calendar Ativo
-                  </Badge>
-                )}
-                {googleCalendarStatus.needsGooglePermission && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={isConnectingGoogle}
-                    onClick={async () => {
-                      try {
-                        setIsConnectingGoogle(true);
-                        const url =
-                          await googleCalendarIntegrationService.getConnectUrl(
-                            selectedVenue.organizationId
-                          );
-                        window.location.href = url;
-                      } catch (e) {
-                        if ((e as { response?: { status: number } })?.response?.status === 403) {
-                          toast({
-                            title: "Sem permissão",
-                            description:
-                              "Você não tem permissão para acessar o calendário. Solicite ao administrador.",
-                            variant: "destructive",
-                          });
-                        } else {
-                          toast({
-                            title: "Erro",
-                            description: "Não foi possível abrir a conexão com Google Calendar.",
-                            variant: "destructive",
-                          });
-                        }
-                        setIsConnectingGoogle(false);
-                      }
-                    }}
-                  >
-                    Reconectar Google Calendar
-                  </Button>
-                )}
-                {!googleCalendarStatus.connected &&
-                  !googleCalendarStatus.needsGooglePermission &&
-                  currentUserVenuePermission?.permissions.includes(
-                    "EDIT_VENUE_CALENDAR"
-                  ) && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={isConnectingGoogle}
-                      onClick={async () => {
-                        try {
-                          setIsConnectingGoogle(true);
-                          const url =
-                            await googleCalendarIntegrationService.getConnectUrl(
-                              selectedVenue.organizationId
-                            );
-                          window.location.href = url;
-                        } catch (e) {
-                          if ((e as { response?: { status: number } })?.response?.status === 403) {
-                            toast({
-                              title: "Sem permissão",
-                              description:
-                                "Você não tem permissão para acessar o calendário. Solicite ao administrador.",
-                              variant: "destructive",
-                            });
-                          } else {
-                            toast({
-                              title: "Erro",
-                              description:
-                                "Não foi possível abrir a conexão com Google Calendar.",
-                              variant: "destructive",
-                            });
-                          }
-                          setIsConnectingGoogle(false);
-                        }
-                      }}
-                    >
-                      Conectar Google Calendar
-                    </Button>
-                  )}
-              </>
-            )}
-          </CardContent>
-        </Card>
+            {googleCalendarStatus.loading ? <p role="status" className="text-sm">{googleLabel}</p> :
+              canConnectGoogle && (
+                <Button variant="outline" size="sm" disabled={isConnectingGoogle} onClick={connectGoogle}>
+                  {isConnectingGoogle ? "Abrindo conexão…" : googleCalendarStatus.needsGooglePermission ? "Reconectar" : "Conectar"}
+                </Button>
+              )}
+          </PopoverContent>
+        </Popover>
       )}
-      {hasEditPermission() && (
-        <PageHeader
-          onCreateClick={() => setShowForm(true)}
-          createButtonText="Nova Data"
-          isFormOpen={showForm}
-        />
-      )}
-      <Card className="shadow-lg border-0">
-        <CardContent className="p-4">
-          {hasInvalidEvents && !isLoading && !eventsError && (
-            <p role="alert" className="mb-3 text-sm text-destructive">
-              Alguns eventos têm datas inválidas e não puderam ser exibidos.
-            </p>
-          )}
-          {isLoading ? (
-            <p role="status">Carregando agenda…</p>
-          ) : eventsError ? (
-            <div role="alert" className="space-y-3">
-              <p>Não foi possível carregar os eventos da agenda.</p>
-              <Button variant="outline" onClick={() => void fetchDateEvents(venueId)}>
-                Tentar novamente
-              </Button>
-            </div>
-          ) : (
-            <Calendar
-              localizer={localizer}
-              culture="pt-BR"
-              events={events}
-              startAccessor="start"
-              endAccessor="end"
-              style={{ height: 600 }}
-              messages={{
-                next: "Próximo",
-                previous: "Anterior",
-                today: "Hoje",
-                month: "Mês",
-                week: "Semana",
-                day: "Dia",
-                agenda: "Agenda",
-                date: "Data",
-                time: "Hora",
-                event: "Evento",
-                noEventsInRange: "Nenhum evento neste período.",
-              }}
-              views={["month"]}
-              onSelectEvent={(event) => setSelectedEvent(event.resource)}
-              onSelectSlot={() => setSelectedEvent(null)}
-              eventPropGetter={eventStyleGetter}
-              popup
-              toolbar={true}
-              selectable={false}
-              components={{
-                toolbar: (props) => (
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex shrink-0">
-                      <button
-                        type="button"
-                        aria-label="Mês anterior"
-                        onClick={() => props.onNavigate("PREV")}
-                        className="min-h-11 min-w-11 rounded hover:bg-gray-100"
-                      >
-                        &#8592;
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Próximo mês"
-                        onClick={() => props.onNavigate("NEXT")}
-                        className="min-h-11 min-w-11 rounded hover:bg-gray-100"
-                      >
-                        &#8594;
-                      </button>
-                    </div>
-                    <div className="text-base font-bold uppercase tracking-wide sm:text-lg">
-                      {props.label}
-                    </div>
-                    <div></div>
-                  </div>
-                ),
-              }}
-            />
-          )}
-        </CardContent>
-      </Card>
-      {/* Detalhes do evento selecionado */}
-      {selectedEvent && (
-        <div
-          className="mt-6 flex flex-col items-center"
-          onClick={() => {
-            if (selectedEvent.proposalId) {
-              navigate(`/proposal/${selectedEvent.proposalId}`);
-            }
-          }}
-        >
-          <Card className="w-full bg-white border-0 shadow-lg">
-            <CardContent className="p-6 flex flex-col items-center gap-4 relative">
-              <div className="flex items-center gap-2 mb-2 ">
-                <div className="text-lg font-bold">{selectedEvent.title}</div>
-                {!selectedEvent.proposalId && (
-                  <button
-                    type="button"
-                    className="absolute top-3 right-3 ml-2 text-gray-400 hover:bg-gray-100 hover:text-blue-700 z-50 h-8 w-8 rounded-full flex items-center justify-center"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsEditing(true);
-                      fillFormWithEventData(selectedEvent);
-                      setShowForm(true);
-                    }}
-                    title="Editar data"
-                  >
-                    <Pencil className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-              <div className="flex gap-8 text-sm mb-2">
-                <div className="flex items-center gap-2  font-medium">
-                  <Users className="w-5 h-5" />
-                  {selectedEvent.proposal?.guestNumber || "--"}
-                </div>
-                <div className="flex items-center gap-2  font-medium">
-                  <CalendarDays className="w-5 h-5" />
-                  {selectedEvent.startDate
-                    ? wallClockDateBr(selectedEvent.startDate)
-                    : "--"}
-                </div>
-                <div className="flex items-center gap-2  font-medium">
-                  <Clock className="w-5 h-5" />
-                  {selectedEvent.startDate && selectedEvent.endDate ? (
-                    <>
-                      {wallClockTime(selectedEvent.startDate)}/
-                      {wallClockTime(selectedEvent.endDate)}
-                    </>
-                  ) : (
-                    "--"
-                  )}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+      {canEdit && (
+        <Button onClick={() => setShowForm(true)}>
+          <Plus aria-hidden className="size-4" /> Nova data
+        </Button>
       )}
     </div>
   );
 
+  const calendar = (
+    <VenueScheduleView
+      key={venueId}
+      localizer={localizer}
+      events={events}
+      loading={isLoading || loadedVenueId !== venueId}
+      error={eventsError}
+      hasInvalidEvents={hasInvalidEvents}
+      onRetry={() => void fetchDateEvents(venueId)}
+      onOpenEvent={(proposalId) => navigate(`/proposal/${proposalId}`)}
+      onEdit={canEdit ? (event) => {
+        setSelectedEvent(event);
+        fillFormWithEventData(event);
+        setIsEditing(true);
+        setShowForm(true);
+      } : undefined}
+    />
+  );
+
   return (
-    <DashboardLayout title="Agenda" subtitle="Visualize e gerencie sua agenda">
+    <DashboardLayout title="Agenda" subtitle="Visualize e gerencie sua agenda" headerActions={!showForm && actions}>
       <AnimatedFormSwitcher
         showForm={showForm}
         list={calendar}

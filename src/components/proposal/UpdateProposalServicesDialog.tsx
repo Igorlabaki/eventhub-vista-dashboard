@@ -21,6 +21,7 @@ type UpdateProposalServicesDialogProps = {
   eventHours: number;
   loadFailed: boolean;
   discountPercent?: number;
+  onAdjust?: (serviceIds: string[], serviceHours: { serviceId: string; hours: number }[]) => Promise<void>;
   onSaved: (
     data: Awaited<ReturnType<typeof proposalService.updatePublicProposalServices>>["data"],
     serviceHours: { serviceId: string; hours: number }[],
@@ -72,6 +73,7 @@ export function UpdateProposalServicesDialog({
   loadFailed,
   discountPercent,
   onSaved,
+  onAdjust,
 }: UpdateProposalServicesDialogProps) {
   const discountNotice = discountRemovedNotice(discountPercent);
   const [selected, setSelected] = useState<string[]>([]);
@@ -131,8 +133,11 @@ export function UpdateProposalServicesDialog({
     setSubmitting(true);
     setError(null);
     try {
-      const response = await proposalService.updatePublicProposalServices(proposalId, serviceIds, serviceHours);
-      onSaved(response.data, serviceHours);
+      if (onAdjust) await onAdjust(serviceIds, serviceHours);
+      else {
+        const response = await proposalService.updatePublicProposalServices(proposalId, serviceIds, serviceHours);
+        onSaved(response.data, serviceHours);
+      }
       onOpenChange(false);
     } catch (caught) {
       setError(messageFrom(caught));

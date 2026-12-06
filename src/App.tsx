@@ -3,7 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
+import { createBrowserRouter, createRoutesFromElements, RouterProvider, Outlet, Route, Navigate, useParams } from "react-router-dom";
 import Index from "./pages/Index";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -61,6 +61,7 @@ import OrganizationWebsiteVenues from "./pages/website/OrganizationWebsiteVenues
 import GuestListPage from "./pages/GuestList";
 import WorkerListPage from "./pages/WorkerList";
 import ProposalView from "./pages/ProposalView";
+import ProposalOptionPoll from "./pages/ProposalOptionPoll";
 import { ProposalForm } from "./pages/ProposalForm";
 import { ScheduleSection } from "./components/schedule/schedule-section";
 import ProposalSchedulePage from "./pages/ProposalSchedule";
@@ -93,17 +94,8 @@ function ProposalOverviewRedirect() {
 const ProposalContact = () => <div>Entrar em contato</div>;
 const ProposalSend = () => <div>Enviar Orçamento</div>;
 
-const App = () => {
-  return (
-    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-      <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <Toaster />
-          <Sonner />
-          <BrowserRouter>
-            <AppInitializer />
-            <GoogleCalendarRedirectHandler />
-            <Routes>
+const router = createBrowserRouter(createRoutesFromElements(
+  <Route element={<><AppInitializer /><GoogleCalendarRedirectHandler /><Outlet /></>}>
               {/* Public */}
                 <Route path="/index" element={<Index />} />
                 <Route path="/login" element={<Login />} />
@@ -155,13 +147,14 @@ const App = () => {
                 <Route path="/espaco/:venueName/orcamento/:ref/programacao" element={<ScheduleListPage />} />
                 <Route path="/espaco/:venueName/orcamento/:ref/contrato" element={<PublicContractPage />} />
                 <Route path="/proposal/:id/view" element={<ProposalView  />} />
+                <Route path="/enquete/:id" element={<ProposalOptionPoll />} />
                 <Route path="/proposal/:id/links" element={<ProposalEventLinkPage />} />
                 <Route path="/proposal/:id/guest-list" element={<GuestListPage />} />
                 <Route path="/proposal/:id/indications" element={<ProposalIndicationsPage />} />
                 <Route path="/proposal/:id/staff-list" element={<WorkerListPage />} />
                 <Route path="/proposal/:id/schedule-list" element={<ScheduleListPage />} />
                 <Route path="/proposal/:id/send" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_SEND"><ProposalSend /></ProtectedRoute>} />
-                <Route path="/proposal/:id/edit" element={<ProtectedRoute requiredPermission="EDIT_VENUE_INFO"><ProposalEdit /></ProtectedRoute>} />
+                <Route path="/proposal/:id/edit" element={<ProtectedRoute requiredPermission={["EDIT_VENUE_INFO", "EDIT_VENUE_PROPOSALS"]}><ProposalEdit /></ProtectedRoute>} />
                 <Route path="/proposal/:id" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_INFO"><ProposalDetails /></ProtectedRoute>} />
                 <Route path="/proposal/:id/dates" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_DATES"><DateEventListPage /></ProtectedRoute>} />
                 <Route path="/proposal/:id/history" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_HISTORY"><ProposalHistory /></ProtectedRoute>} />
@@ -191,8 +184,17 @@ const App = () => {
                 <Route path="/venue/:id/crew-form" element={<CrewForm />} />
                 <Route path="/proposal/:id/b2b-contract" element={<ContarctPjFormPage />} />
                 <Route path="/proposal/:id/person-contract" element={<ContarctPFFormPage />} />
-            </Routes>
-          </BrowserRouter>
+  </Route>,
+));
+
+const App = () => {
+  return (
+    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
+      <QueryClientProvider client={queryClient}>
+        <TooltipProvider>
+          <Toaster />
+          <Sonner />
+          <RouterProvider router={router} />
         </TooltipProvider>
       </QueryClientProvider>
     </GoogleOAuthProvider>

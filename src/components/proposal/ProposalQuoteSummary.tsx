@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { handleBackendError } from "@/lib/error-handler";
@@ -14,6 +14,7 @@ interface ProposalQuoteSummaryProps {
   discountInput: string;
   onDiscountChange: (value: string) => void;
   notice?: string | null;
+  extraHourControls?: ReactNode;
 }
 
 function brl(value: number) {
@@ -38,6 +39,7 @@ export function ProposalQuoteSummary({
   discountInput,
   onDiscountChange,
   notice,
+  extraHourControls,
 }: ProposalQuoteSummaryProps) {
   const discountId = useId();
   const { percent, error: discountError } = parseDiscountInput(discountInput);
@@ -76,7 +78,15 @@ export function ProposalQuoteSummary({
             value={brl(quote.extraHoursQty * quote.extraHourPrice)}
           />
         )}
-        <Row label="Serviços" value={brl(quote.totalAmountService)} />
+        {Array.isArray(quote.serviceLines)
+          ? quote.serviceLines.map((line, index) => (
+              <Row
+                key={`${line.serviceId}-${index}`}
+                label={line.name.trim() || "Serviço"}
+                value={brl(line.amount)}
+              />
+            ))
+          : <Row label="Serviços" value={brl(quote.totalAmountService)} />}
         <div className="space-y-2 border-t pt-2">
           <Row label="Total" value={brl(quote.totalAmount)} strong={!hasDiscount} />
           {hasDiscount && (
@@ -119,6 +129,7 @@ export function ProposalQuoteSummary({
         )}
       </div>
       {renderBody()}
+      {extraHourControls}
     </div>
   );
 }

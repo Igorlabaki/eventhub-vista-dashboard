@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Menu, Bell, User, LogOut } from "lucide-react";
@@ -25,9 +25,10 @@ import { useVenueStore } from "@/store/venueStore";
 interface HeaderProps {
   title?: string;
   subtitle?: string;
+  actions?: ReactNode;
 }
 
-export function Header({ title, subtitle }: HeaderProps) {
+export function Header({ title, subtitle, actions }: HeaderProps) {
   const user = useUserStore((state) => state.user);
   const navigate = useNavigate();
   const location = useLocation();
@@ -83,7 +84,10 @@ export function Header({ title, subtitle }: HeaderProps) {
 
   return (
     <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
-      <header className="sticky top-0 z-30 flex items-center justify-between h-16 px-4 sm:px-6 border-b bg-white">
+      <header className={actions
+        ? "sticky top-0 z-30 flex min-h-16 flex-wrap items-center justify-between gap-x-3 gap-y-2 border-b bg-white px-4 py-2 sm:px-6 xl:flex-nowrap"
+        : "sticky top-0 z-30 flex items-center justify-between h-16 px-4 sm:px-6 border-b bg-white"}
+      >
         <div className="flex items-center">
           <SheetTrigger asChild>
             <Button
@@ -102,7 +106,8 @@ export function Header({ title, subtitle }: HeaderProps) {
           </div>
         </div>
 
-        <div className="flex items-center gap-2  md:gap-4">
+        {actions && <div className="order-last w-full xl:order-none xl:ml-auto xl:w-auto">{actions}</div>}
+        <div className="flex shrink-0 items-center gap-2 md:gap-4">
           {user && <p className="text-sm text-gray-500 hidden md:block">Bem vindo, {user.username}</p>}
        {/*    <Button variant="ghost" size="icon" className="relative">
             <Bell className="h-5 w-5" />

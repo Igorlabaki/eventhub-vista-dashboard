@@ -72,9 +72,9 @@ describe("tela do relatorio anual", () => {
         input={{
           ...input,
           categories: [
-            { key: "BIRTHDAY", count: 31 },
-            { key: "CORPORATE", count: 9 },
-            { key: null, count: 60 },
+            { key: "BIRTHDAY", count: 31, amount: 1500 },
+            { key: "CORPORATE", count: 9, amount: 0 },
+            { key: null, count: 60, amount: 8200 },
           ],
         }}
       />,
@@ -87,6 +87,9 @@ describe("tela do relatorio anual", () => {
     expect(html).toContain("Aniversário");
     expect(html).toContain("Empresarial / confraternização");
     expect(html).toContain(" · 31%");
+    expect(html).toContain(" · R$\u00a01.500,00");
+    expect(html).toContain(" · R$\u00a00,00");
+    expect(html).toContain(" · R$\u00a08.200,00");
     expect(html).not.toContain("Casamento");
   });
 

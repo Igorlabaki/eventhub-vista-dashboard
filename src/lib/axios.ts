@@ -20,6 +20,7 @@ api.interceptors.request.use((config) => {
 
 // Rotas públicas que não precisam de autenticação
 export const PUBLIC_ROUTES = [
+  '/enquete/:id',
   '/venue/:id/form',
   '/venue/:id/rules/view',
   '/venue/:id/apresentacao',
@@ -97,4 +98,4 @@ api.interceptors.response.use(
 
     return Promise.reject(error);
   }
-); 
+);

@@ -1,6 +1,6 @@
 import { chosenServiceHours, explicitStayHours, sameDayEventHours } from "@/lib/event-duration";
 import { chosenServiceCourtesy } from "@/lib/service-courtesy";
-import { ProposalQuoteInput, ProposalType } from "@/types/proposal";
+import { NegotiatedServicePrice, ProposalQuoteInput, ProposalType } from "@/types/proposal";
 
 type QuoteFormValues = {
     venueId: string;
@@ -10,6 +10,11 @@ type QuoteFormValues = {
     endHour?: string | null;
     guestNumber?: string | null;
     type: ProposalType;
+    exemptGuestCount?: number;
+    halfGuestCount?: number;
+    extraHourCourtesyQuantity?: number;
+    extraHourPriceCents?: number | null;
+    negotiatedServicePrices?: NegotiatedServicePrice[];
     services: { id: string; pricingType?: string | null }[];
     selectedServiceIds: string[];
     serviceHoursInput: Record<string, string>;
@@ -51,6 +56,11 @@ export function buildQuoteInput(values: QuoteFormValues): ProposalQuoteInput | n
         startHour,
         endHour,
         guestNumber,
+        ...(values.extraHourPriceCents !== undefined ? { extraHourPriceCents: values.extraHourPriceCents } : {}),
+        ...(values.negotiatedServicePrices !== undefined ? { negotiatedServicePrices: values.negotiatedServicePrices } : {}),
+        ...(values.extraHourCourtesyQuantity !== undefined ? { extraHourCourtesyQuantity: values.extraHourCourtesyQuantity } : {}),
+        ...(values.exemptGuestCount !== undefined ? { exemptGuestCount: values.exemptGuestCount } : {}),
+        ...(values.halfGuestCount !== undefined ? { halfGuestCount: values.halfGuestCount } : {}),
         serviceIds: values.selectedServiceIds,
         serviceHours,
         ...(courtesy.serviceCourtesy.length > 0 ? { serviceCourtesy: courtesy.serviceCourtesy } : {}),

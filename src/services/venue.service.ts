@@ -29,6 +29,7 @@ import {
   ServiceAdherenceData,
   EventProfileData,
   EventOriginData,
+  VisitStudyData,
   AdsReportData,
 } from '@/types/venue';
 
@@ -232,6 +233,13 @@ export const venueService = {
 
   getReportEventOrigin: async ({ venueId, year }: ReportBlockParams) => {
     const response = await api.get<ReportBlockResponse<EventOriginData>>('/venue/reports/event-origin', {
+      params: { venueId, year },
+    });
+    return response.data;
+  },
+
+  getReportVisitStudy: async ({ venueId, year }: ReportBlockParams) => {
+    const response = await api.get<ReportBlockResponse<VisitStudyData>>('/venue/reports/visits', {
       params: { venueId, year },
     });
     return response.data;

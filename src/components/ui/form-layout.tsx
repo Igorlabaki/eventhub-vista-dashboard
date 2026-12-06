@@ -8,6 +8,7 @@ import { UseFormReturn, FieldValues } from "react-hook-form";
 
 interface FormLayoutProps<T extends FieldValues = FieldValues> {
   title?: string;
+  footerActions?: React.ReactNode;
   children: React.ReactNode;
   onSubmit: (values: T) => void | Promise<void>;
   onCancel?: () => void;
@@ -27,6 +28,7 @@ interface FormLayoutProps<T extends FieldValues = FieldValues> {
 
 export function FormLayout<T extends FieldValues = FieldValues>({
   title,
+  footerActions,
   children,
   onSubmit,
   onCancel,
@@ -62,13 +64,11 @@ export function FormLayout<T extends FieldValues = FieldValues>({
           ) : (
             <span />
           )}
-          {
-            onCancel && (
-              <Button variant="outline" size="sm" onClick={onCancel}>
-                Voltar
-              </Button>
-            )
-          }
+          {onCancel && (
+            <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+              Voltar
+            </Button>
+          )}
         </div>
       )}
       <Form {...form}>
@@ -86,6 +86,7 @@ export function FormLayout<T extends FieldValues = FieldValues>({
                   Deletar
                 </Button>
               )}
+              {footerActions}
               {customSubmitButton || (
                 <AsyncActionButton
                   onClick={form.handleSubmit(onSubmit)}

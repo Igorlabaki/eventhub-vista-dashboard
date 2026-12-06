@@ -1,6 +1,6 @@
 import { useParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
-import { Button } from "@/components/ui/button";
+import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { Input } from "@/components/ui/input";
 import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
@@ -48,9 +48,9 @@ export default function ProposalEventLinkSharePage() {
         <p className="text-sm font-medium">Link da página</p>
         <div className="flex gap-2">
           <Input readOnly value={link} aria-label="Link do evento" />
-          <Button type="button" variant="outline" onClick={copyLink}>
+          <CopyLinkButton onClick={copyLink}>
             Copiar
-          </Button>
+          </CopyLinkButton>
         </div>
       </div>
     </DashboardLayout>

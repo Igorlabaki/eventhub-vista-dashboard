@@ -6,6 +6,7 @@ import { OccupancyCard } from "./OccupancyCard";
 import { ServiceAdherenceCard } from "./ServiceAdherenceCard";
 import { EventProfileCard } from "./EventProfileCard";
 import { EventOriginCard } from "./EventOriginCard";
+import { VisitStudyCard } from "./VisitStudyCard";
 import { alignMonths, averageMonths, ReportInput } from "./report-metrics";
 import { useAnalysisYear } from "./useAnalysisYear";
 
@@ -74,6 +75,7 @@ export function EventsReport({ selectedYear }: EventsReportProps) {
         <ServiceAdherenceCard venueId={venueId} year={year} />
         <EventProfileCard venueId={venueId} year={year} />
       </div>
+      <VisitStudyCard venueId={venueId} year={year} />
       <EventOriginCard venueId={venueId} year={year} />
     </div>
   );

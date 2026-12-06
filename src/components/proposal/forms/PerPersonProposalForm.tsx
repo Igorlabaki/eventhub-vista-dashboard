@@ -5,12 +5,17 @@ import { perPersonLabel } from "@/lib/per-person-amount";
 import { buildQuoteInput } from "@/lib/proposal-quote-input";
 import { chosenServiceCourtesy, wholeGuestNumber, withoutKey } from "@/lib/service-courtesy";
 import { useProposalQuote } from "@/hooks/proposal/queries/quote";
+import { NegotiatedPriceField, negotiatedPriceCents } from "@/components/proposal/NegotiatedPriceField";
+import { ExtraHourCourtesyField, extraHourCourtesyError } from "@/components/proposal/ExtraHourCourtesyField";
+import { GuestExemptionField, HalfGuestField, guestSplitError, showsGuestSplit } from "@/components/proposal/GuestExemptionField";
 import { ProposalQuoteSummary } from "@/components/proposal/ProposalQuoteSummary";
 import { applyDiscount, parseDiscountInput } from "@/lib/proposal-discount";
 import { useForm, type UseFormReturn } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { FormLayout } from "@/components/ui/form-layout";
+import { useNavigate } from "react-router-dom";
+import { Button } from "@/components/ui/button";
 import {
   FormField,
   FormItem,
@@ -29,12 +34,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useProposalStore } from "@/store/proposalStore";
+import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { EventCategory, ProposalType, TrafficSource } from "@/types/proposal";
 import { PROPOSAL_TYPE_OPTIONS, TRAFFIC_SOURCE_OPTIONS } from "./constants";
 import { EVENT_CATEGORY_MESSAGE, EVENT_CATEGORY_OPTIONS, eventCategoryForPayload } from "@/lib/event-category";
 import { useServiceStore } from "@/store/serviceStore";
 import { useVenueStore } from "@/store/venueStore";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NumericFormat } from 'react-number-format';
 import PhoneInput from "react-phone-input-2";
 import "react-phone-input-2/lib/style.css";
@@ -97,16 +103,6 @@ interface PerPersonProposalFormProps {
 }
 
 
-function openCreatedProposal(detailTab: Window | null, proposalId: string) {
-  if (!detailTab || detailTab.closed) return;
-  try {
-    detailTab.opener = null;
-    detailTab.location.href = `${window.location.origin}/proposal/${proposalId}`;
-  } catch {
-    // O orçamento já foi criado. A aba atual ainda deve resetar.
-  }
-}
-
 export function PerPersonProposalForm({
   venueId,
   onBack,
@@ -118,6 +114,11 @@ export function PerPersonProposalForm({
   const [serviceHoursInput, setServiceHoursInput] = useState<Record<string, string>>({});
   const [serviceHourErrors, setServiceHourErrors] = useState<Record<string, string>>({});
   const [serviceCourtesyInput, setServiceCourtesyInput] = useState<Record<string, string>>({});
+  const [extraPrice, setExtraPrice] = useState<string | undefined>();
+  const [servicePrices, setServicePrices] = useState<Record<string, string | undefined>>({});
+  const [extraCourtesy, setExtraCourtesy] = useState("");
+  const [guestExemption, setGuestExemption] = useState("");
+  const [guestHalf, setGuestHalf] = useState("");
   const [discountInput, setDiscountInput] = useState("");
   const [discountTouched, setDiscountTouched] = useState(false);
   const { toast } = useToast();
@@ -184,8 +185,33 @@ export function PerPersonProposalForm({
   const endHourValue = form.watch("endHour");
   const typeValue = form.watch("type");
   const isBarter = typeValue === ProposalType.BARTER;
+  const canExemptGuests = showsGuestSplit(selectedVenue?.pricingModel, isBarter);
+  const exemptGuestCount = canExemptGuests && guestExemption !== "" ? Number(guestExemption) : undefined;
+  const halfGuestCount = canExemptGuests && guestHalf !== "" ? Number(guestHalf) : undefined;
+  const exemptionError = canExemptGuests && guestSplitError(guestExemption, guestHalf, wholeGuestNumber(guestNumberValue));
   const eventHours = sameDayEventHours(dateValue || "", startHourValue || "", endHourValue || "");
-  const quoteInput = buildQuoteInput({
+  const standardHours = Number(selectedVenue?.standardEventDuration ?? 0);
+  const canOfferExtraCourtesy = canExemptGuests && standardHours > 0;
+  const availableExtraHours = canOfferExtraCourtesy ? Math.max(0, (eventHours ?? 0) - standardHours) : 0;
+  const extraHourCourtesyQuantity = canOfferExtraCourtesy && extraCourtesy !== "" ? Number(extraCourtesy) : undefined;
+  const extraError = canOfferExtraCourtesy && extraHourCourtesyError(extraCourtesy, availableExtraHours);
+  const extraHourPriceCents = extraPrice === undefined ? undefined : negotiatedPriceCents(extraPrice);
+  const pricedServices = (services ?? []).filter((service) => !isBarter && selectedServiceIds.includes(service.id) && servicePrices[service.id] !== undefined);
+  const serviceOverrides = pricedServices.flatMap((service) => {
+    const unitPriceCents = negotiatedPriceCents(servicePrices[service.id] ?? "");
+    const pricingType = service.pricingType ?? "FIXED";
+    if (!unitPriceCents || (pricingType !== "FIXED" && pricingType !== "PER_HOUR" && pricingType !== "PER_PERSON")) return [];
+    return [{ serviceId: service.id, pricingType, unitPriceCents } as const];
+  });
+  const negotiatedServicePrices = Object.keys(servicePrices).length > 0 ? serviceOverrides : undefined;
+  const priceError = (extraPrice !== undefined && (extraHourPriceCents == null || availableExtraHours <= 0)) ||
+    pricedServices.length !== serviceOverrides.length;
+  const quoteInput = exemptionError || extraError || priceError ? null : buildQuoteInput({
+    extraHourPriceCents,
+    negotiatedServicePrices,
+    extraHourCourtesyQuantity: extraHourCourtesyQuantity ?? (availableExtraHours > 0 ? 0 : undefined),
+    exemptGuestCount,
+    halfGuestCount,
     venueId,
     date: dateValue,
     startHour: startHourValue,
@@ -198,6 +224,8 @@ export function PerPersonProposalForm({
     serviceCourtesyInput,
   });
   const { quote, isUpdating, error: quoteError } = useProposalQuote(isBarter ? null : quoteInput);
+  const extraQuotePending = Boolean(extraError || priceError || ((extraHourCourtesyQuantity !== undefined ||
+    extraHourPriceCents !== undefined || negotiatedServicePrices?.length) && (isUpdating || !quote || quoteError)));
   const courtesy = chosenServiceCourtesy({
     services: services ?? [],
     selectedIds: selectedServiceIds,
@@ -238,7 +266,17 @@ export function PerPersonProposalForm({
     });
   }, [serviceHoursInput, eventHours]);
 
-  const onSubmit = async (values: FormValues) => {
+  const navigate = useNavigate();
+  const permission = useUserVenuePermissionStore((state) => state.currentUserVenuePermission);
+  const canOpenOptions = permission?.venueId === venueId &&
+    (permission.permissions.includes("EDIT_VENUE_INFO") || permission.permissions.includes("EDIT_VENUE_PROPOSALS"));
+  const creating = useRef(false);
+  const [isCreating, setIsCreating] = useState(false);
+  const waitingForGuestQuote = (exemptGuestCount !== undefined || halfGuestCount !== undefined)
+    && (isUpdating || !quote || !!quoteError);
+  const creationDisabled = isCreating || extraQuotePending || !!exemptionError || waitingForGuestQuote;
+  const onSubmit = async (values: FormValues, openOptions = false) => {
+    if (creating.current) return;
     const { serviceHours, errors: hourErrors } = chosenServiceHours(
       services ?? [],
       selectedServiceIds,
@@ -250,10 +288,13 @@ export function PerPersonProposalForm({
       return;
     }
     if (Object.keys(courtesy.errors).length > 0) return;
-    if (!isBarter && discount.error) return;
+    if ((!isBarter && discount.error) || creationDisabled) return;
 
-    const detailTab = window.open("about:blank", "_blank");
-
+    creating.current = true;
+    setIsCreating(true);
+    const useOptions = openOptions && canOpenOptions && values.type !== ProposalType.BARTER;
+    const detailTab = useOptions ? null : window.open("about:blank", "_blank");
+    if (detailTab) detailTab.opener = null;
     try {
       const proposalData: CreateProposalPerPersonDTO = {
         date: values.date,
@@ -263,6 +304,11 @@ export function PerPersonProposalForm({
         whatsapp: values.whatsapp,
         startHour: values.startHour,
         guestNumber: values.guestNumber,
+        ...(exemptGuestCount !== undefined ? { exemptGuestCount } : {}),
+        ...(halfGuestCount !== undefined ? { halfGuestCount } : {}),
+        ...(extraHourPriceCents !== undefined ? { extraHourPriceCents } : {}),
+        ...(negotiatedServicePrices !== undefined ? { negotiatedServicePrices } : {}),
+        ...(extraHourCourtesyQuantity !== undefined ? { extraHourCourtesyQuantity: extraHourCourtesyQuantity ?? 0 } : {}),
         description: values.description,
         knowsVenue: values.knowsVenue,
         email: values.email.trim() === "" ? null : values.email.trim(),
@@ -285,12 +331,19 @@ export function PerPersonProposalForm({
       });
 
       if (response?.data?.id) {
-        openCreatedProposal(detailTab, response.data.id);
+        const detailPath = `/proposal/${response.data.id}`;
+        if (useOptions) navigate(`${detailPath}/edit?opcoes=1`, { replace: true });
+        else if (detailTab && !detailTab.closed) detailTab.location.href = detailPath;
+        else navigate(detailPath);
         form.reset();
         setSelectedServiceIds([]);
         setServiceHoursInput({});
         setServiceHourErrors({});
         setServiceCourtesyInput({});
+        setExtraPrice(undefined);
+        setServicePrices({});
+        setExtraCourtesy("");
+        setGuestExemption("");
         setDiscountInput("");
         setDiscountTouched(false);
       } else {
@@ -305,16 +358,24 @@ export function PerPersonProposalForm({
         description: message,
         variant: "destructive",
       });
+    } finally {
+      creating.current = false;
+      setIsCreating(false);
     }
   };
 
   return (
     <FormLayout
       title="Novo Orçamento"
-      onSubmit={onSubmit}
+      onSubmit={(values) => onSubmit(values)}
       onCancel={onBack}
-      submitLabel="Criar Orçamento"
       form={form}
+      customSubmitButton={<div className="flex flex-wrap justify-end gap-2">
+        <Button type="submit" disabled={creationDisabled}>Criar orçamento</Button>
+        {canOpenOptions && form.watch("type") !== ProposalType.BARTER &&
+          <Button type="button" variant="outline" disabled={creationDisabled}
+            onClick={form.handleSubmit((values) => onSubmit(values, true))}>Criar opção</Button>}
+      </div>}
     >
       <PrintImport
         modality="per-person"
@@ -497,6 +558,12 @@ export function PerPersonProposalForm({
           )}
         />
 
+        {canExemptGuests && (
+          <>
+            <GuestExemptionField value={guestExemption} guests={wholeGuestNumber(guestNumberValue)} half={Number(guestHalf) || 0} onChange={setGuestExemption} />
+            <HalfGuestField value={guestHalf} exempt={guestExemption} guests={wholeGuestNumber(guestNumberValue)} onChange={setGuestHalf} />
+          </>
+        )}
         <FormField
           control={form.control}
           name="totalAmountInput"
@@ -640,6 +707,11 @@ export function PerPersonProposalForm({
             selectedIds={selectedServiceIds}
             hoursInput={serviceHoursInput}
             hourErrors={serviceHourErrors}
+            priceInputs={servicePrices}
+            onPriceChange={isBarter ? undefined : (id, value) => {
+            setServicePrices((current) => ({ ...current, [id]: value }));
+            form.setValue("totalAmountInput", "", { shouldDirty: true });
+            }}
             courtesyInput={serviceCourtesyInput}
             courtesyErrors={courtesy.errors}
             onToggle={(serviceId, checked) => {
@@ -681,6 +753,30 @@ export function PerPersonProposalForm({
           setDiscountInput(value);
           setDiscountTouched(true);
         }}
+        extraHourControls={(extraPrice !== undefined || (canOfferExtraCourtesy && (availableExtraHours > 0 || extraCourtesy !== ""))) ? (
+          <>
+            {(availableExtraHours > 0 || extraPrice !== undefined) && (
+              <NegotiatedPriceField item="Hora extra" value={extraPrice}
+                reference={quote?.automaticExtraHourPrice == null ? undefined : `${quote.automaticExtraHourPrice.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}/h`}
+                onChange={(value) => {
+                  setExtraPrice(value);
+                  form.setValue("totalAmountInput", "", { shouldDirty: true });
+                }} />
+            )}
+            {extraPrice !== undefined && availableExtraHours <= 0 && (
+              <p className="text-sm text-destructive">O período atual não tem horas extras. Restaure o preço da tabela para continuar.</p>
+            )}
+            {canOfferExtraCourtesy && (availableExtraHours > 0 || extraCourtesy !== "") && (
+          <ExtraHourCourtesyField value={extraCourtesy} available={availableExtraHours} onChange={(value) => {
+            setExtraCourtesy(value || "0");
+            form.setValue("totalAmountInput", "", { shouldDirty: true });
+          }} />
+            )}
+          </>
+        ) : null}
+        notice={(exemptGuestCount || extraHourCourtesyQuantity) && !discount.percent && Number(totalAmountValue) > 0
+          ? "O Total informado manualmente será cobrado. Limpe o campo Total para cobrar o valor calculado com a isenção."
+          : null}
       />
 
       <FormField

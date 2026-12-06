@@ -63,3 +63,12 @@ export const useReportEventOrigin = (venueId: string | undefined, year: number) 
     enabled: !!venueId,
     ...blockQuery,
   });
+
+export const useReportVisitStudy = (venueId: string | undefined, year: number) =>
+  useQuery({
+    queryKey: ['venueReportBlock', 'visit-study', venueId, year],
+    queryFn: () => venueService.getReportVisitStudy({ venueId: venueId!, year }),
+    select: (response) => response.data,
+    enabled: !!venueId,
+    ...blockQuery,
+  });

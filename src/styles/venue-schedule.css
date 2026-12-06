@@ -1,0 +1,63 @@
+.venue-schedule-calendar {
+  height: clamp(29rem, 65vh, 46rem);
+  min-width: 0;
+}
+.venue-schedule-calendar .rbc-month-view,
+.venue-schedule-calendar .rbc-month-row,
+.venue-schedule-calendar .rbc-day-bg,
+.venue-schedule-calendar .rbc-header {
+  border-color: hsl(var(--border));
+}
+.venue-schedule-calendar .rbc-header {
+  padding: 0.5rem 0;
+  font-size: 0.75rem;
+}
+.venue-schedule-calendar .rbc-off-range-bg {
+  background: hsl(var(--muted) / 0.65);
+}
+.venue-schedule-calendar .rbc-today {
+  background: hsl(var(--primary) / 0.05);
+}
+.venue-schedule-date {
+  display: inline-grid;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  margin-block: 0.125rem;
+  place-items: center;
+  font-size: 0.75rem;
+}
+.venue-schedule-date[aria-current="date"] {
+  border-radius: 50%;
+  background: hsl(var(--primary));
+  color: hsl(var(--primary-foreground));
+}
+.venue-schedule-calendar .rbc-event {
+  padding: 0;
+  background: transparent;
+}
+.venue-schedule-event {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  border-radius: 0.375rem;
+  padding: 0.125rem 0.25rem;
+  text-align: left;
+  font-size: 0.75rem;
+  line-height: 0.875rem;
+}
+.venue-schedule-event[aria-pressed="true"],
+.venue-schedule-event:focus-visible,
+.venue-schedule-calendar .rbc-show-more:focus-visible {
+  outline: 2px solid hsl(var(--ring));
+  outline-offset: -2px;
+}
+.venue-schedule-calendar .rbc-show-more {
+  width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: transparent;
+  color: hsl(var(--foreground));
+  text-align: left;
+  font-size: 0.75rem;
+}
