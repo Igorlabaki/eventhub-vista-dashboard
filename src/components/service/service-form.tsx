@@ -23,7 +23,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Service, ServicePricingType } from "@/types/service";
+import { Service, ServiceArtwork, ServiceMenu, ServicePricingType } from "@/types/service";
+import { ServiceMenuEditor } from "./ServiceMenuEditor";
+import { ServiceArtworkEditor } from "./ServiceArtworkEditor";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { PhotoPicker, PickedVenuePhoto } from "@/components/venue-photo/PhotoPicker";
@@ -61,11 +63,15 @@ function parseCurrency(value: string) {
 
 interface ServiceFormProps {
   service?: Service | null;
+  copy?: boolean;
+  onDuplicate?: () => void;
   onSubmit: (data: {
     name: string;
     price: number;
     pricingType: ServicePricingType;
     description?: string | null;
+    menu: ServiceMenu;
+    gallery: ServiceArtwork[];
     file?: File;
     photoId?: string;
     removeImage?: boolean;
@@ -75,21 +81,25 @@ interface ServiceFormProps {
   onCancel: () => void;
 }
 
-export function ServiceForm({ service, onSubmit, onCancel }: ServiceFormProps) {
+export function ServiceForm({ service, copy = false, onDuplicate, onSubmit, onCancel }: ServiceFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [picked, setPicked] = useState<PickedVenuePhoto[]>([]);
   const [removeImage, setRemoveImage] = useState(false);
+  const [menu, setMenu] = useState<ServiceMenu>(service?.menu ?? []);
+  const [gallery, setGallery] = useState<ServiceArtwork[]>(service?.gallery ?? []);
+  const [uploadingArtwork, setUploadingArtwork] = useState(false);
   const { selectedVenue } = useVenueStore();
   const { currentUserVenuePermission } = useUserVenuePermissionStore();
   const canUploadPhotos = currentUserVenuePermission?.permissions?.includes(Permissions.EDIT_VENUE_PHOTOS) ?? false;
   const { deleteService } = useServiceStore();
   const { toast } = useToast();
 
+  const serviceName = copy && service ? `${service.name} (cópia)` : service?.name ?? "";
   const form = useForm<ServiceFormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      name: service?.name ?? "",
+      name: serviceName,
       price: service ? formatCurrency(service.price) : "",
       pricingType: service?.pricingType ?? "FIXED",
       description: service?.description ?? "",
@@ -100,7 +110,7 @@ export function ServiceForm({ service, onSubmit, onCancel }: ServiceFormProps) {
 
   React.useEffect(() => {
     form.reset({
-      name: service?.name ?? "",
+      name: serviceName,
       price: service ? formatCurrency(service.price) : "",
       pricingType: service?.pricingType ?? "FIXED",
       description: service?.description ?? "",
@@ -109,7 +119,9 @@ export function ServiceForm({ service, onSubmit, onCancel }: ServiceFormProps) {
     });
     setPicked([]);
     setRemoveImage(false);
-  }, [service, form]);
+    setMenu(service?.menu ?? []);
+    setGallery(service?.gallery ?? []);
+  }, [service, serviceName, form]);
  
   const handleDelete = async () => {
     if (!service) return;
@@ -141,6 +153,7 @@ export function ServiceForm({ service, onSubmit, onCancel }: ServiceFormProps) {
   };
 
   const handleSubmit = async (values: ServiceFormValues) => {
+    if (uploadingArtwork) return;
     setIsSubmitting(true);
 
     try {
@@ -149,6 +162,8 @@ export function ServiceForm({ service, onSubmit, onCancel }: ServiceFormProps) {
         price: parseCurrency(values.price),
         pricingType: values.pricingType,
         description: values.description?.trim() ? values.description.trim() : null,
+        menu,
+        gallery,
         photoId: picked[0]?.id,
         removeImage,
         rpaRequired: values.rpaRequired,
@@ -162,12 +177,15 @@ export function ServiceForm({ service, onSubmit, onCancel }: ServiceFormProps) {
   return (
     <FormLayout
       form={form}
-      title={service ? 'Editar Serviço' : 'Novo Serviço'}
+      title={copy ? "Duplicar serviço" : service ? "Editar serviço" : "Novo serviço"}
       onSubmit={handleSubmit}
       onCancel={onCancel}
-      isSubmitting={isSubmitting}
-      isEditing={!!service}
+      isSubmitting={isSubmitting || uploadingArtwork}
+      isEditing={!!service && !copy}
       onDelete={handleDelete}
+      archive
+      footerActions={service && !copy && onDuplicate ? <button type="button" onClick={onDuplicate}
+        className="rounded-md border px-3 text-sm">Duplicar serviço</button> : undefined}
       entityName={service?.name}
       entityType="serviço"
       isDeleting={isDeleting}
@@ -304,6 +322,19 @@ export function ServiceForm({ service, onSubmit, onCancel }: ServiceFormProps) {
           </FormItem>
         )}
       />
+      {menu.length === 0 && <div className="flex flex-wrap gap-2">
+        <button type="button" className="rounded-md border px-3 py-1 text-sm"
+          onClick={() => setMenu(["Entradas", "Pratos principais", "Sobremesas"].map((name) => ({ name, items: [] })))}>
+          Usar seções de buffet
+        </button>
+        <button type="button" className="rounded-md border px-3 py-1 text-sm"
+          onClick={() => setMenu(["Drinks", "Destilados", "Sem álcool"].map((name) => ({ name, items: [] })))}>
+          Usar seções de open bar
+        </button>
+      </div>}
+      <ServiceMenuEditor value={menu} onChange={setMenu} />
+      {selectedVenue?.id && <ServiceArtworkEditor venueId={selectedVenue.id} value={gallery}
+        onChange={setGallery} onBusy={setUploadingArtwork} />}
       {form.watch("rpaRequired") && (
         <FormField
           control={form.control}
@@ -337,4 +368,4 @@ export function ServiceForm({ service, onSubmit, onCancel }: ServiceFormProps) {
       )}
     </FormLayout>
   );
-} 
+}

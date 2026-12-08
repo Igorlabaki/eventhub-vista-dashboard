@@ -19,8 +19,10 @@ export const dateEventService = {
     return response.data;
   },
 
-  getAllDateEvents: async (venueId?: string, proposalId?: string) => {
-    const response = await api.get<DateEventListResponse>(`/dateEvent/list?venueId=${venueId || ''}&proposalId=${proposalId || ''}`);
+  getAllDateEvents: async (venueId?: string, proposalId?: string, includeDetails?: boolean) => {
+    const response = await api.get<DateEventListResponse>('/dateEvent/list', {
+      params: { venueId, proposalId, includeDetails: includeDetails ? 'true' : undefined },
+    });
     return response.data;
   },
 
@@ -38,4 +40,4 @@ export const dateEventService = {
     const response = await api.delete<DateEventDeleteResponse>(`/dateEvent/delete/${id}`);
     return response.data;
   }
-}; 
+};

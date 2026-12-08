@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { invalidateScheduleOpportunities } from '@/lib/query-client';
 
 const baseURL = import.meta.env.VITE_API_URL;
 
@@ -59,7 +60,14 @@ function isPublicRoute() {
 
 // Interceptor para tratamento de erros e refresh token
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const { method, url } = response.config;
+    const rankingMutation = /^\/(?:dateEvent|payment|document)\/|^\/proposal\/(?:create|update|delete|options\/|presentation\/[^/]+\/(?:recalculate|options\/choose))/.test(url ?? '');
+    if (method && ['post', 'put', 'patch', 'delete'].includes(method) && rankingMutation && response.data?.success !== false) {
+      invalidateScheduleOpportunities();
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
 
@@ -86,6 +94,7 @@ api.interceptors.response.use(
         // Se falhar o refresh, limpa os dados e redireciona para o login
         localStorage.removeItem('@EventHub:token');
         localStorage.removeItem('@EventHub:session');
+        invalidateScheduleOpportunities(true);
         
         // Só redireciona para login se não for uma rota pública
         if (!isPublicRoute()) {

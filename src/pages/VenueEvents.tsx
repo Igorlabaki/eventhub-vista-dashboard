@@ -223,7 +223,7 @@ export default function VenueEvents() {
       </div>
 
       <div className="mb-2 mt-4 text-sm text-muted-foreground">
-        {eventListPagination?.total ?? eventListSummary?.total ?? 0} eventos
+        {eventListPagination?.total ?? eventListSummary?.total ?? 0} eventos. Datas do mesmo evento não criam outro contratado. O saldo fica na proposta.
       </div>
 
       {eventListError && (

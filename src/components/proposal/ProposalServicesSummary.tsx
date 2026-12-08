@@ -3,6 +3,7 @@ import { Calendar } from "lucide-react";
 import { useProposalStore } from "@/store/proposalStore";
 import { Users } from "lucide-react";
 import React from "react";
+import { ProposalDateConflict } from "./ProposalDateConflict";
 import { useVenueStore } from "@/store/venueStore";
 import { wallClockDateBr, wallClockTime } from "@/lib/wall-clock-datetime";
 import { quotedServiceAmount, quotedServiceDetail } from "@/lib/service-price-label";
@@ -22,10 +23,12 @@ interface ProposalService {
 
 interface ProposalServicesSummaryProps {
   hasViewValuesPermission: boolean;
+  canEditOptions: boolean;
 }
 
 export function ProposalServicesSummary({
   hasViewValuesPermission,
+  canEditOptions,
 }: ProposalServicesSummaryProps) {
   const { currentProposal } = useProposalStore();
   const { selectedVenue } = useVenueStore();
@@ -89,6 +92,7 @@ export function ProposalServicesSummary({
           </span>
         </div>
       </div>
+      <ProposalDateConflict proposal={currentProposal} canEditOptions={canEditOptions} className="mb-6 justify-center" />
       {hasViewValuesPermission && (
         <>
           <div className="flex flex-col gap-2">

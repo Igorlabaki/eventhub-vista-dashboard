@@ -4,6 +4,7 @@ import { NegotiatedServicePrice, ProposalQuoteInput, ProposalType } from "@/type
 
 type QuoteFormValues = {
     venueId: string;
+    rentalCategoryId?: string;
     date?: string | null;
     checkoutDay?: string;
     startHour?: string | null;
@@ -52,6 +53,7 @@ export function buildQuoteInput(values: QuoteFormValues): ProposalQuoteInput | n
 
     return {
         venueId,
+        ...(values.rentalCategoryId ? { rentalCategoryId: values.rentalCategoryId } : {}),
         ...(checkoutDay === undefined ? { date } : { startDay: date, endDay: checkoutDay }),
         startHour,
         endHour,

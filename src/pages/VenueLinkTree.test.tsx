@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
     applyPanelOrder,
     applyVenueLinkVisible,
@@ -14,6 +14,8 @@ import {
     VenueLinkTreeView,
     type PanelLink,
 } from "./VenueLinkTree";
+
+vi.mock("@/components/DashboardLayout", () => ({ DashboardLayout: () => null }));
 
 const house = {
     links: [
@@ -30,26 +32,26 @@ function rows(): PanelLink[] {
 describe("tela interna do link tree", () => {
     it("lista o link ja criado e deixa apresentacao, orcamento e regras sempre a disposicao", () => {
         expect(rows()).toEqual([
-            { kind: "INSTAGRAM", label: "Instagram", visible: true, created: true },
-            { kind: "FACEBOOK", label: "Facebook", visible: false, created: true },
-            { kind: "SITE", label: "Site", visible: true, created: true },
-            { kind: "PRESENTATION", label: "Apresentação", visible: false, created: false },
-            { kind: "BUDGET_FORM", label: "Fazer orçamento", visible: false, created: false },
-            { kind: "RULES", label: "Regras", visible: false, created: false },
+            { kind: "INSTAGRAM", label: "Instagram", visible: true, created: true, href: "https://instagram.com/ar756_" },
+            { kind: "FACEBOOK", label: "Facebook", visible: false, created: true, href: null },
+            { kind: "SITE", label: "Site", visible: true, created: true, href: "https://ar756.com" },
+            { kind: "PRESENTATION", label: "Apresentação", visible: false, created: false, href: null },
+            { kind: "BUDGET_FORM", label: "Fazer orçamento", visible: false, created: false, href: null },
+            { kind: "RULES", label: "Regras", visible: false, created: false, href: null },
         ]);
         expect(panelLinksFromHouse({ links: house.links })).toEqual([
-            { kind: "INSTAGRAM", label: "Instagram", visible: true, created: true },
-            { kind: "SITE", label: "Site", visible: true, created: true },
-            { kind: "PRESENTATION", label: "Apresentação", visible: false, created: false },
-            { kind: "BUDGET_FORM", label: "Fazer orçamento", visible: false, created: false },
-            { kind: "RULES", label: "Regras", visible: false, created: false },
+            { kind: "INSTAGRAM", label: "Instagram", visible: true, created: true, href: "https://instagram.com/ar756_" },
+            { kind: "SITE", label: "Site", visible: true, created: true, href: "https://ar756.com" },
+            { kind: "PRESENTATION", label: "Apresentação", visible: false, created: false, href: null },
+            { kind: "BUDGET_FORM", label: "Fazer orçamento", visible: false, created: false, href: null },
+            { kind: "RULES", label: "Regras", visible: false, created: false, href: null },
         ]);
         const already = panelLinksFromHouse({
-            links: [...house.links, { kind: "PRESENTATION", label: "Apresentação", href: "/espaco/AR756/apresentacao" }],
+            links: [...house.links, { kind: "PRESENTATION", label: "Apresentação", href: "https://ar756.com/apresentacao" }],
             usedKinds: ["PRESENTATION", "INSTAGRAM", "SITE"],
         });
         expect(already.filter((row) => row.kind === "PRESENTATION")).toEqual([
-            { kind: "PRESENTATION", label: "Apresentação", visible: true, created: true },
+            { kind: "PRESENTATION", label: "Apresentação", visible: true, created: true, href: "https://ar756.com/apresentacao" },
         ]);
     });
 
@@ -191,15 +193,19 @@ describe("tela interna do link tree", () => {
         expect(instagram).toContain('data-state="checked"');
         expect(facebook).not.toContain("bg-emerald-50");
         expect(facebook).toContain('data-state="unchecked"');
+        expect(instagram).toContain('aria-label="Copiar link de Instagram"');
+        expect(instagram).toContain('aria-label="QR code de Instagram"');
+        expect(facebook).not.toContain("Copiar link");
+        expect(facebook).not.toContain("QR code");
         expect(html).toContain('draggable="true"');
         expect(html).toContain('aria-label="Arrastar Instagram"');
         expect(html).not.toContain("Cadastrar");
         expect(html).not.toContain("Remover");
         expect(html).not.toContain("Abrir link tree");
-        expect(html).not.toContain("QR code");
+        expect(html).not.toContain('aria-label="QR code do link tree"');
         const withLink = renderToStaticMarkup(
             <VenueLinkTreeView
-                rows={rows()}
+                rows={panelLinksFromHouse({ ...house, linkHrefs: { FACEBOOK: "https://facebook.com/ar756" } })}
                 query=""
                 onQuery={() => undefined}
                 canEdit
@@ -211,7 +217,9 @@ describe("tela interna do link tree", () => {
         expect(withLink).toContain("Abrir link tree");
         expect(withLink).toContain('href="https://event-hub-dashboard.vercel.app/espaco/AR756/links"');
         expect(withLink).toContain('target="_blank"');
-        expect(withLink).toContain("QR code");
+        expect(withLink).toContain('aria-label="QR code do link tree"');
+        expect(withLink).toContain('aria-label="Copiar link de Facebook"');
+        expect(withLink).toContain('aria-label="QR code de Facebook"');
         const qr = renderToStaticMarkup(
             <LinkTreeQr url="https://event-hub-dashboard.vercel.app/espaco/AR756/links" />,
         );

@@ -3,6 +3,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import { Calendar } from "lucide-react";
 import { FaFacebook, FaGlobe, FaInstagram, FaTiktok, FaWhatsapp } from "react-icons/fa";
 import { useVenueStore } from "@/store/venueStore";
+import { RentalCategoryPicker } from "@/components/proposal/RentalCategoryPicker";
 import { ClientPerDayProposalForm } from "@/components/proposal/forms/ClientPerDayProposalForm";
 import { ClientPerPersonProposalForm } from "@/components/proposal/forms/ClientPerPersonProposalForm";
 import { browserPublicSurfaceTransport, dispatchPublicSurfaceBeacon } from "@/lib/public-surface";
@@ -303,11 +304,13 @@ export function ProposalForm() {
           ) : null}
         </div>
 
-        {venue.hasOvernightStay ? (
-          <ClientPerDayProposalForm venueId={venue.id} onBack={handleBack} cardStyle={cardStyle} buttonStyle={buttonStyle} />
-        ) : (
-          <ClientPerPersonProposalForm venueId={venue.id} onBack={handleBack} cardStyle={cardStyle} buttonStyle={buttonStyle} />
-        )}
+        <RentalCategoryPicker key={venue.id} venueId={venue.id} isPublic>
+          {(category) => (category?.stay ?? venue.hasOvernightStay) ? (
+            <ClientPerDayProposalForm category={category} venueId={venue.id} onBack={handleBack} cardStyle={cardStyle} buttonStyle={buttonStyle} />
+          ) : (
+            <ClientPerPersonProposalForm category={category} venueId={venue.id} onBack={handleBack} cardStyle={cardStyle} buttonStyle={buttonStyle} />
+          )}
+        </RentalCategoryPicker>
       </main>
       {showFooter && venue && (
         <footer

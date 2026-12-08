@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import { handleBackendError } from "@/lib/error-handler";
 import { applyDiscount, discountLabel, parseDiscountInput } from "@/lib/proposal-discount";
 import { ProposalQuote } from "@/types/proposal";
+import { rentalPriceLabel } from "@/lib/rental-pricing";
 
 interface ProposalQuoteSummaryProps {
   hasInput: boolean;
@@ -13,6 +14,7 @@ interface ProposalQuoteSummaryProps {
   error: unknown;
   discountInput: string;
   onDiscountChange: (value: string) => void;
+  priceConfirmation?: ReactNode;
   notice?: string | null;
   extraHourControls?: ReactNode;
 }
@@ -38,6 +40,7 @@ export function ProposalQuoteSummary({
   error,
   discountInput,
   onDiscountChange,
+  priceConfirmation,
   notice,
   extraHourControls,
 }: ProposalQuoteSummaryProps) {
@@ -71,7 +74,13 @@ export function ProposalQuoteSummary({
 
     return (
       <>
-        <Row label="Espaço" value={brl(quote.basePrice)} />
+        <Row label={quote.rentalPricing?.name ?? "Espaço"} value={brl(quote.basePrice)} />
+        {quote.rentalPricing && <>
+          <p className="text-xs text-muted-foreground">{rentalPriceLabel(quote.rentalPricing)}</p>
+          {!quote.rentalPricing.negotiated && quote.rentalPricing.adjustments.map((adjustment, index) => (
+            <Row key={index} label={adjustment.name} value={`${adjustment.percent > 0 ? "+" : ""}${adjustment.percent}%`} />
+          ))}
+        </>}
         {quote.extraHoursQty > 0 && (
           <Row
             label={`Horas extras (${quote.extraHoursQty}h × ${brl(quote.extraHourPrice)})`}
@@ -99,6 +108,7 @@ export function ProposalQuoteSummary({
         {quote.minimumApplied && (
           <p className="text-xs text-amber-700">Preço mínimo do espaço aplicado</p>
         )}
+        {priceConfirmation}
         {notice && <p className="text-xs text-blue-700">{notice}</p>}
         <div className="space-y-1">
           <Label htmlFor={discountId}>Desconto (%)</Label>
@@ -129,6 +139,7 @@ export function ProposalQuoteSummary({
         )}
       </div>
       {renderBody()}
+      {error != null && priceConfirmation}
       {extraHourControls}
     </div>
   );

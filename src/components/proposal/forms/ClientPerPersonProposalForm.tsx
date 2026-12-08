@@ -41,8 +41,11 @@ import { proposalClientPath } from "@/lib/proposal-public-url";
 import { AsyncActionButton } from "@/components/AsyncActionButton";
 import { useVenueStore } from "@/store/venueStore";
 
+import type { RentalChoice } from "@/services/rental-categories.service";
+
 interface PerPersonProposalFormProps {
   venueId: string;
+  category?: RentalChoice;
   onBack: () => void;
   cardStyle?: CSSProperties;
   buttonStyle?: CSSProperties;
@@ -117,6 +120,7 @@ function generateTimeOptions(openingHour?: string, closingHour?: string) {
 
 export function ClientPerPersonProposalForm({
   venueId,
+  category,
   onBack,
   cardStyle,
   buttonStyle,
@@ -182,12 +186,15 @@ export function ClientPerPersonProposalForm({
       eventCategory: z.nativeEnum(EventCategory, {
         required_error: EVENT_CATEGORY_MESSAGE,
         invalid_type_error: EVENT_CATEGORY_MESSAGE,
-      }),
+      }).optional(),
       trafficSource: z.nativeEnum(TrafficSource),
       totalAmountInput: z.string().optional(),
     });
 
     return baseSchema
+      .refine((data) => data.type !== ProposalType.EVENT || !!data.eventCategory, {
+        message: EVENT_CATEGORY_MESSAGE, path: ["eventCategory"],
+      })
       .refine((data) => {
         if (!selectedVenue?.maxGuest) return true;
         const guestNumber = parseInt(data.guestNumber);
@@ -202,7 +209,7 @@ export function ClientPerPersonProposalForm({
         const startMinutes = parseInt(data.startHour.split(':')[0]) * 60 + parseInt(data.startHour.split(':')[1]);
         const endMinutes = parseInt(data.endHour.split(':')[0]) * 60 + parseInt(data.endHour.split(':')[1]);
         
-        return endMinutes > startMinutes;
+        return endMinutes > startMinutes || (category?.unit === "PER_HOUR" && endMinutes === 0 && startMinutes > 0);
       }, {
         message: "O horário de fim deve ser posterior ao horário de início",
         path: ["endHour"],
@@ -231,7 +238,7 @@ export function ClientPerPersonProposalForm({
       whatsapp: "",
       description: "",
       knowsVenue: false,
-      type: ProposalType.EVENT,
+      type: category?.proposalType ?? ProposalType.EVENT,
       trafficSource: TrafficSource.OTHER,
       totalAmountInput: "",
     },
@@ -308,7 +315,8 @@ export function ClientPerPersonProposalForm({
         serviceIds: selectedServiceIds,
         serviceHours,
         totalAmountInput: "0",
-        type: ProposalType.EVENT,
+        type: values.type,
+        rentalCategoryId: category?.id,
         eventCategory: values.eventCategory,
         trafficSource: values.trafficSource,
       };
@@ -462,13 +470,13 @@ export function ClientPerPersonProposalForm({
               <FormItem>
                 <FormLabel>Horário Início</FormLabel>
                 <FormControl>
-                  <Select 
+                  {category?.unit === "PER_HOUR" ? <Input type="time" {...field} /> : <Select
                     value={field.value} 
                     onValueChange={(value) => {
                       field.onChange(value);
                       
                       // Calcular horário de fim automaticamente baseado na duração padrão
-                      if (value && selectedVenue?.standardEventDuration) {
+                      if (value && !category && selectedVenue?.standardEventDuration) {
                         const [hours, minutes] = value.split(':').map(Number);
                         const endHours = hours + selectedVenue.standardEventDuration;
                         const endTime = `${endHours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
@@ -494,7 +502,7 @@ export function ClientPerPersonProposalForm({
                         </SelectItem>
                       ))}
                     </SelectContent>
-                  </Select>
+                  </Select>}
                 </FormControl>
                 <FormMessage />
                 {selectedVenue?.openingHour && selectedVenue?.closingHour && (
@@ -514,7 +522,7 @@ export function ClientPerPersonProposalForm({
               <FormItem>
                 <FormLabel>Horário Fim</FormLabel>
                 <FormControl>
-                  <Select value={field.value} onValueChange={field.onChange}>
+                  {category?.unit === "PER_HOUR" ? <Input type="time" {...field} /> : <Select value={field.value} onValueChange={field.onChange}>
                     <SelectTrigger>
                       <SelectValue placeholder="Selecione o horário" />
                     </SelectTrigger>
@@ -525,7 +533,7 @@ export function ClientPerPersonProposalForm({
                         </SelectItem>
                       ))}
                     </SelectContent>
-                  </Select>
+                  </Select>}
                 </FormControl>
                 <FormMessage />
                 {selectedVenue?.openingHour && selectedVenue?.closingHour && (
@@ -544,7 +552,7 @@ export function ClientPerPersonProposalForm({
             name="guestNumber"
             render={({ field }) => (
               <FormItem>
-                <FormLabel>Convidados</FormLabel>
+                <FormLabel>{category?.proposalType === ProposalType.PRODUCTION ? "Pessoas da equipe" : "Convidados"}</FormLabel>
                 <FormControl>
                   <Input 
                     type="number" 
@@ -566,7 +574,7 @@ export function ClientPerPersonProposalForm({
    
         </div>
 
-        <FormField
+        {(!category || category.proposalType === ProposalType.EVENT) && <FormField
           control={form.control}
           name="eventCategory"
           render={({ field }) => (
@@ -589,7 +597,7 @@ export function ClientPerPersonProposalForm({
               <FormMessage />
             </FormItem>
           )}
-        />
+        />}
 
         <FormField
           control={form.control}

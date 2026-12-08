@@ -1,16 +1,26 @@
-import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { optionMoney, optionPeriod } from "@/lib/published-proposal-option";
-import { proposalOptionsService } from "@/services/proposal-options.service";
+import { proposalOptionsService, type ProposalOptionDraft } from "@/services/proposal-options.service";
+import { ProposalDateConflict, type ProposalDateDetails } from "./ProposalDateConflict";
 
-export function ProposalOptionsOverview({ proposalId, published, canEdit, showAmounts, description }: {
-  proposalId: string;
+function draftPeriod({ date, startDay, endDay, startHour, endHour }: ProposalOptionDraft) {
+  const day = date?.replace(/^(\d{2})\/(\d{2})\/(\d{4})$/, "$3-$2-$1");
+  const startDate = new Date(`${day ?? startDay}T${startHour}:00Z`);
+  const endDate = new Date(`${day ?? endDay}T${endHour}:00Z`);
+  if (day && endDate < startDate) endDate.setUTCDate(endDate.getUTCDate() + 1);
+  return { startDate, endDate };
+}
+
+export function ProposalOptionsOverview({ proposal, published, canEdit, showAmounts, description }: {
+  proposal: ProposalDateDetails;
   published: boolean;
   canEdit: boolean;
   showAmounts: boolean;
   description?: string;
 }) {
+  const proposalId = proposal.id;
   const publication = useQuery({
     queryKey: ["published-proposal-options", proposalId],
     queryFn: () => proposalOptionsService.published(proposalId),
@@ -34,16 +44,23 @@ export function ProposalOptionsOverview({ proposalId, published, canEdit, showAm
             {published ? selectedId ? "Escolha registrada pelo cliente" : "Opções publicadas" : "Rascunho · opções ainda não publicadas"}
           </p>
         </div>
-        {canEdit && <Button asChild variant="outline">
-          <Link to={`/proposal/${proposalId}/edit?opcoes=1`}>{published ? "Gerenciar opções" : "Continuar edição"}</Link>
-        </Button>}
+        {canEdit && (
+          <Button asChild variant="outline">
+            <Link to={`/proposal/${proposalId}/edit?opcoes=1`}>
+              {published ? "Gerenciar opções" : "Continuar edição"}
+            </Link>
+          </Button>
+        )}
       </div>
 
       {!published && canEdit && (draft.isPending ? <p role="status">Carregando rascunho…</p>
         : draft.isError ? <Button type="button" variant="outline" onClick={() => void draft.refetch()}>Recarregar rascunho</Button>
         : <ul className="space-y-2">
           {draft.data?.options.map((option, index) => <li key={option.id} className="rounded-lg border p-4">
-            <h3 className="break-words font-semibold">{option.name || `Opção ${index + 1}`}</h3>
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <h3 className="min-w-0 break-words font-semibold">{option.name || `Opção ${index + 1}`}</h3>
+              <ProposalDateConflict proposal={{ ...proposal, ...draftPeriod(option) }} />
+            </div>
             <p className="text-sm text-muted-foreground">{option.guestNumber > 0 ? `${option.guestNumber} convidados` : "Convidados a definir"}</p>
           </li>)}
         </ul>)}
@@ -59,7 +76,10 @@ export function ProposalOptionsOverview({ proposalId, published, canEdit, showAm
             {publication.data.options.map((option) => (
               <li key={option.id} className={`space-y-2 rounded-lg border p-4 ${selectedId === option.id ? "border-primary bg-primary/5" : ""}`}>
                 <div className="flex flex-wrap items-start justify-between gap-2">
-                  <h3 className="min-w-0 break-words font-semibold">{option.name}</h3>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="min-w-0 break-words font-semibold">{option.name}</h3>
+                    <ProposalDateConflict proposal={{ ...proposal, startDate: option.startDate, endDate: option.endDate }} />
+                  </div>
                   {showAmounts && <strong className="tabular-nums">{optionMoney(option.totalAmount)}</strong>}
                 </div>
                 {selectedId === option.id && <p className="text-sm font-medium text-primary">Escolhida pelo cliente</p>}

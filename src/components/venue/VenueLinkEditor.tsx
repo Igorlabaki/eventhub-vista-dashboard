@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useListFilterState } from "@/hooks/useListFilterState";
 import { Eye, Link2, Pencil, Search, Trash2, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { LinkTreeShareActions } from "@/components/venue/LinkTreeShareActions";
+import { LinkTreeShareActions, VenueLinkShareActions } from "@/components/venue/LinkTreeShareActions";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -286,6 +286,7 @@ export function VenueLinkEditor({ rows, onChange, name = "", source = {} }: Venu
                     <TableBody>
                         {view.shown.map((row) => {
                             const index = rows.indexOf(row);
+                            const href = venueLinkHref(name, row, source);
                             return (
                                 <TableRow
                                     key={`${row.kind}-${index}`}
@@ -293,12 +294,13 @@ export function VenueLinkEditor({ rows, onChange, name = "", source = {} }: Venu
                                 >
                                     <TableCell className="font-medium">{row.label}</TableCell>
                                     <TableCell>
-                                        <span className="text-sm text-gray-700">
+                                        <span className="break-all text-sm text-gray-700">
                                             {isPastedVenueLink(row.kind) && row.url && row.url !== "created" ? row.url : "—"}
                                         </span>
                                     </TableCell>
                                     <TableCell className="text-center">
-                                        <div className="flex items-center justify-center gap-2">
+                                        <div className="flex flex-wrap items-center justify-center gap-2 xl:flex-nowrap">
+                                            {href ? <VenueLinkShareActions url={href} label={row.label} /> : null}
                                             {isPastedVenueLink(row.kind) && (
                                                 <button
                                                     type="button"

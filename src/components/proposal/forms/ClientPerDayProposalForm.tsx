@@ -70,15 +70,18 @@ const baseFormSchema = z.object({
   eventCategory: z.nativeEnum(EventCategory, {
     required_error: EVENT_CATEGORY_MESSAGE,
     invalid_type_error: EVENT_CATEGORY_MESSAGE,
-  }),
+  }).optional(),
   trafficSource: z.nativeEnum(TrafficSource),
   totalAmountInput: z.string().optional(),
 });
 
 type FormValues = z.infer<typeof baseFormSchema>;
 
+import type { RentalChoice } from "@/services/rental-categories.service";
+
 interface PerDayProposalFormProps {
   venueId: string;
+  category?: RentalChoice;
   onBack: () => void;
   cardStyle?: CSSProperties;
   buttonStyle?: CSSProperties;
@@ -86,6 +89,7 @@ interface PerDayProposalFormProps {
 
 export function ClientPerDayProposalForm({
   venueId,
+  category,
   onBack,
   cardStyle,
   buttonStyle,
@@ -110,7 +114,9 @@ export function ClientPerDayProposalForm({
 
   // Cria o schema dinâmico com base no maxGuest
   const maxGuest = selectedVenue?.maxGuest;
-  const formSchema = baseFormSchema.refine((data) => {
+  const formSchema = baseFormSchema.refine((data) => data.type !== ProposalType.EVENT || !!data.eventCategory, {
+    message: EVENT_CATEGORY_MESSAGE, path: ["eventCategory"],
+  }).refine((data) => {
     if (!maxGuest) return true;
     const guestNumber = parseInt(data.guestNumber, 10);
     return guestNumber <= maxGuest;
@@ -129,7 +135,7 @@ export function ClientPerDayProposalForm({
       whatsapp: "",
       description: "",
       knowsVenue: false,
-      type: ProposalType.EVENT,
+      type: category?.proposalType ?? ProposalType.EVENT,
       trafficSource: TrafficSource.OTHER,
       totalAmountInput: ""
     }
@@ -212,6 +218,7 @@ export function ClientPerDayProposalForm({
         eventCategory: values.eventCategory,
         trafficSource: values.trafficSource,
         venueId,
+        rentalCategoryId: category?.id,
         serviceIds: selectedServiceIds,
         serviceHours,
         totalAmountInput: values.totalAmountInput,
@@ -421,7 +428,7 @@ export function ClientPerDayProposalForm({
           />
         </div>
 
-        <FormField
+        {(!category || category.proposalType === ProposalType.EVENT) && <FormField
           control={form.control}
           name="eventCategory"
           render={({ field }) => (
@@ -444,7 +451,7 @@ export function ClientPerDayProposalForm({
               <FormMessage />
             </FormItem>
           )}
-        />
+        />}
 
         <FormField
           control={form.control}

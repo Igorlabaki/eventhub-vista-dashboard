@@ -47,6 +47,8 @@ export type History = {
 };
 
 export interface Proposal {
+  rentalCategoryId?: string | null;
+  rentalPricing?: RentalPricing | null;
   id: string;
   publicCode?: string | null;
   completeCompanyName?: string;
@@ -112,6 +114,12 @@ export interface ServiceCourtesyInput {
 }
 
 export interface ProposalService {
+    serviceName?: string | null;
+    gallery?: import("@/types/service").ServiceArtwork[] | null;
+    addOns?: import("@/types/service").ServiceAddOn[] | null;
+    manualAttendance?: boolean | null;
+    menu?: import("@/types/service").ServiceMenu | null;
+    halfQuantity?: number | null;
   negotiatedPrice?: boolean;
   id: string;
   proposalId: string;
@@ -128,6 +136,7 @@ export interface ProposalService {
 }
 
 export interface CreateProposalPerPersonDTO {
+  rentalCategoryId?: string;
   extraHourPriceCents?: number | null;
   negotiatedServicePrices?: NegotiatedServicePrice[];
   date: string;
@@ -159,6 +168,9 @@ export type ProposalDateInput =
   | { date?: never; startDay: string; endDay: string };
 
 export type ProposalQuoteInput = ProposalDateInput & {
+  rentalCategoryId?: string;
+    serviceAddOns?: Record<string, import("@/types/service").ServiceAddOn[]>;
+    serviceAttendance?: { serviceId: string; attended?: number; half: number }[];
   extraHourPriceCents?: number | null;
   negotiatedServicePrices?: NegotiatedServicePrice[];
   venueId: string;
@@ -187,6 +199,7 @@ export interface ProposalQuoteServiceLine {
 }
 
 export interface ProposalQuote {
+  rentalPricing?: RentalPricing;
   automaticExtraHourPrice?: number;
   extraHoursAvailable?: number;
   extraHourCourtesyQuantity?: number;
@@ -200,6 +213,7 @@ export interface ProposalQuote {
 }
 
 export interface CreateProposalPerDayDTO {
+  rentalCategoryId?: string;
   completeClientName: string;
   venueId: string;
   endHour: string;
@@ -267,9 +281,21 @@ export interface UpdateProposalPerDayDTO {
   }
 }
 
+export interface ProposalPriceDecision {
+  action: "keep" | "apply";
+  savedCents: number;
+  proposedCents: number;
+  manual: boolean;
+}
+
 export interface UpdateProposalPerPersonDTO {
   proposalId: string;
   data: ProposalDateInput & {
+    priceDecision?: ProposalPriceDecision;
+    serviceMenus?: Record<string, import("@/types/service").ServiceMenu>;
+    serviceGalleries?: Record<string, import("@/types/service").ServiceArtwork[]>;
+    serviceAddOns?: ProposalQuoteInput["serviceAddOns"];
+    serviceAttendance?: ProposalQuoteInput["serviceAttendance"];
     extraHourPriceCents?: number | null;
     negotiatedServicePrices?: NegotiatedServicePrice[];
     completeClientName: string;
@@ -356,6 +382,7 @@ export interface ProposalListResponse {
   success: true;
   message: string;
   data: {
+    rentalCategoryId?: string;
     proposalList: Proposal[];
     summary?: ProposalListSummary;
   };
@@ -387,3 +414,18 @@ export interface ProposalUpdateResponse {
   count: number;
   type: string;
 } 
+import type { RentalUnit } from "@/services/rental-categories.service";
+
+export type RentalPricing = {
+  version: number;
+  categoryId: string;
+  name: string;
+  unit: RentalUnit;
+  stay: boolean;
+  rateCents: number | null;
+  quantity: number;
+  adjustments: { name: string; percent: number }[];
+  minimumCents: number | null;
+  subtotalCents: number;
+  negotiated?: boolean;
+};

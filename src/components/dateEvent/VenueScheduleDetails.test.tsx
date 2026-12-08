@@ -1,0 +1,101 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { StaticRouter } from "react-router-dom/server";
+import { describe, expect, it } from "vitest";
+import { toScheduleEvent } from "@/lib/venue-schedule";
+import { DateEventType, type DateEvent } from "@/types/dateEvent";
+import { EventCategory } from "@/types/proposal";
+import { Permissions } from "@/types/permissions";
+import { VenueScheduleDetails } from "./VenueScheduleDetails";
+
+function renderDetails(type: DateEventType, permissions: Permissions[], linked = true, canReschedule = true) {
+  const proposalId = linked ? "proposal-1" : undefined;
+  const event = toScheduleEvent({
+    id: "event-1",
+    type,
+    title: "Compromisso",
+    startDate: "2026-12-10T18:15:00.000Z",
+    endDate: "2026-12-11T02:00:00.000Z",
+    venueId: "venue-1",
+    proposalId,
+    proposal: linked ? {
+      completeClientName: "Marina Silva",
+      completeCompanyName: "Empresa Azul",
+      eventCategory: EventCategory.CORPORATE,
+      approved: true,
+      guestNumber: 40,
+      whatsapp: "+55 11 98765-4321",
+      email: "marina@example.com",
+      description: "Recepção ao ar livre",
+      publicCode: "ABCD1234",
+      canReschedule,
+    } : null,
+  } as DateEvent)!;
+  return renderToStaticMarkup(
+    <StaticRouter location="/venue/venue-1/schedule">
+      <VenueScheduleDetails event={event} permissions={permissions} onEdit={() => {}} />
+    </StaticRouter>
+  );
+}
+
+describe("Detalhes da Agenda", () => {
+  it("mostra o resumo e conecta os atalhos ao evento vinculado", () => {
+    const html = renderDetails(DateEventType.EVENT, [
+      Permissions.VIEW_PROPOSAL_INFO, Permissions.VIEW_PROPOSAL_PERSONAL_INFO,
+      Permissions.VIEW_PROPOSAL_ATTENDANCE_LIST, Permissions.EDIT_VENUE_PROPOSALS,
+      Permissions.VIEW_PROPOSAL_SCHEDULE, Permissions.VIEW_PROPOSAL_DATES, Permissions.EDIT_PROPOSAL_DATES,
+    ]);
+
+    for (const label of ["Empresa Azul", "Empresarial / confraternização", "Fechado", "Convidados previstos",
+      "10/12/2026 a 11/12/2026", "18:15 – 02:00", "Recepção ao ar livre", "Alterar data e horário"]) {
+      expect(html).toContain(label);
+    }
+    for (const path of ["", "/attendance-list", "/edit", "/schedule"]) {
+      expect(html).toContain(`href="/proposal/proposal-1${path}"`);
+    }
+    expect(html).toContain("grid grid-cols-2");
+    expect(html).toContain("<div><dt>Cliente</dt><dd>Empresa Azul</dd></div><div><dt>Categoria</dt>");
+    expect(html).toMatch(/Recepção ao ar livre.*aria-label="Atalhos do compromisso"/);
+  });
+
+  it("mostra as ações da visita conforme os dados e as permissões", () => {
+    const html = renderDetails(DateEventType.VISIT, [
+      Permissions.VIEW_PROPOSAL_INFO, Permissions.VIEW_PROPOSAL_PERSONAL_INFO,
+      Permissions.SEND_PROPOSAL_TEXT, Permissions.VIEW_PROPOSAL_DATES, Permissions.EDIT_PROPOSAL_DATES,
+    ]);
+    expect(html).toContain("Marina Silva");
+    expect(html).toContain("marina@example.com");
+    expect(html).toContain("https://wa.me/5511987654321");
+    expect(html).toContain("Observações do orçamento");
+    expect(html).toContain("Orçamento vinculado");
+    expect(html).toContain("ABCD1234");
+    expect(html).toContain("Ver orçamento");
+    expect(html).toContain("Reagendar visita");
+    expect(html).not.toContain("Lista de convidados");
+
+    const limited = renderDetails(DateEventType.VISIT, [Permissions.VIEW_PROPOSAL_INFO]);
+    expect(limited).toContain("Ver orçamento");
+    for (const label of ["Marina Silva", "marina@example.com", "WhatsApp", "Reagendar visita"]) {
+      expect(limited).not.toContain(label);
+    }
+  });
+
+  it("mantém a edição de um registro avulso sem apresentar atalhos da proposta", () => {
+    const html = renderDetails(DateEventType.EVENT, Object.values(Permissions), false);
+    expect(html).toContain("Editar data");
+    expect(html).not.toContain("Lista de convidados");
+    expect(html).not.toContain("/proposal/");
+  });
+
+  it("permite reagendar uma visita avulsa pela permissão da Agenda", () => {
+    const html = renderDetails(DateEventType.VISIT, [Permissions.EDIT_VENUE_CALENDAR], false);
+    expect(html).toContain("Reagendar visita");
+    expect(html).not.toContain("Ver orçamento");
+    expect(html).not.toContain("WhatsApp");
+  });
+
+  it("separa a edição do evento do reagendamento bloqueado pelo orçamento", () => {
+    const html = renderDetails(DateEventType.EVENT, Object.values(Permissions), true, false);
+    expect(html).toContain("Editar evento");
+    expect(html).not.toContain("Alterar data e horário");
+  });
+});

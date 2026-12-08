@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
+import { QrCode } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { CopyLinkButton } from "@/components/ui/copy-link-button";
+import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { showSuccessToast } from "@/components/ui/success-toast";
+import { toast } from "@/hooks/use-toast";
 import { publicVenueLinksShareUrl, shareHostOf } from "@/lib/public-venue-links";
 import { subscribeVenueShareHost } from "@/lib/use-venue-share-host";
 import { venueService } from "@/services/venue.service";
@@ -14,8 +18,39 @@ export function LinkTreeQr({ url }: { url: string }) {
     );
 }
 
+export function VenueLinkShareActions({ url, label }: { url: string; label: string }) {
+    const copyLink = async () => {
+        try {
+            await navigator.clipboard.writeText(url);
+            showSuccessToast({ title: "Link copiado", description: "O endereço está na área de transferência." });
+        } catch {
+            toast({ title: "Não foi possível copiar o link", variant: "destructive" });
+        }
+    };
+
+    return (
+        <div className="flex flex-col items-start gap-2 sm:flex-row sm:items-center" onClick={(event) => event.stopPropagation()}>
+            <CopyLinkButton size="sm" className="rounded-full" aria-label={`Copiar link de ${label}`} onClick={copyLink}>
+                Copiar link
+            </CopyLinkButton>
+            <Dialog>
+                <DialogTrigger asChild>
+                    <Button type="button" variant="shareOutline" size="sm" className="rounded-full" aria-label={`QR code de ${label}`}>
+                        <QrCode aria-hidden="true" />
+                        QR code
+                    </Button>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-sm">
+                    <DialogTitle>QR code de {label}</DialogTitle>
+                    <DialogDescription>Aponte a câmera para abrir o link.</DialogDescription>
+                    <LinkTreeQr url={url} />
+                </DialogContent>
+            </Dialog>
+        </div>
+    );
+}
+
 export function LinkTreeShareActions({ venueName, activeHost }: { venueName: string; activeHost?: string | null }) {
-    const [qrOpen, setQrOpen] = useState(false);
     const [loadedHost, setLoadedHost] = useState<string | null>(activeHost ?? null);
     const [revision, setRevision] = useState(0);
 
@@ -50,10 +85,12 @@ export function LinkTreeShareActions({ venueName, activeHost }: { venueName: str
                     Abrir link tree
                 </a>
             </Button>
-            <Button type="button" variant="outline" className="h-10 shrink-0 rounded-full" onClick={() => setQrOpen(true)}>
-                QR code
-            </Button>
-            <Dialog open={qrOpen} onOpenChange={setQrOpen}>
+            <Dialog>
+                <DialogTrigger asChild>
+                    <Button type="button" variant="outline" className="h-10 shrink-0 rounded-full" aria-label="QR code do link tree">
+                        QR code
+                    </Button>
+                </DialogTrigger>
                 <DialogContent className="sm:max-w-sm">
                     <DialogTitle>QR code do link tree</DialogTitle>
                     <DialogDescription>Aponte a câmera para abrir o link tree deste espaço.</DialogDescription>

@@ -33,8 +33,11 @@ import { venueSocialIcons } from "@/lib/venue-social-icons";
 import { EVENTHUB_TAB_TITLE, venueTabTitle } from "@/lib/venue-tab-title";
 import { applyVenueTabIcon } from "@/lib/venue-tab-icon";
 import { PublicServiceDetailDialog } from "@/components/proposal/forms/PublicServiceDetail";
+import { ServiceArtworkGallery } from "@/components/service/ServiceArtworkGallery";
+import { PublicServiceRevision } from "@/components/proposal/PublicServiceRevision";
 import { hasAmenityDetail, stepIndex } from "@/lib/amenity-video";
 import { RecalculateProposalDialog } from "@/components/proposal/RecalculateProposalDialog";
+import { rentalPriceLabel, usesGuestPricing } from "@/lib/rental-pricing";
 import { UpdateProposalServicesDialog } from "@/components/proposal/UpdateProposalServicesDialog";
 import { discountBreakdown } from "@/lib/proposal-discount";
 import { ProposalTourVideo } from "@/components/proposal/ProposalTourVideo";
@@ -496,7 +499,19 @@ function RevealBlock({ children }: { children: React.ReactNode }) {
   );
 }
 
-export default function ProposalView({ preview }: { preview?: { reference: string; data: PublishedOptions } } = {}) {
+type ProposalViewProps = { preview?: { reference: string; data: PublishedOptions } };
+
+export default function ProposalView(props: ProposalViewProps = {}) {
+  const location = useLocation();
+  const reference = usePublicProposalKey();
+  const revision = new URLSearchParams(location.search).get("revisao-servicos");
+  if (!props.preview && reference && revision) {
+    return <PublicServiceRevision proposalKey={reference} revisionId={revision} proposalPath={location.pathname} />;
+  }
+  return <ProposalViewBody {...props} />;
+}
+
+function ProposalViewBody({ preview }: ProposalViewProps) {
   const location = useLocation();
   const [previewOption, setPreviewOption] = useState<string | null>(null);
   const [listPosition, setListPosition] = useState<{ id: string; y: number } | null>(null);
@@ -544,6 +559,8 @@ export default function ProposalView({ preview }: { preview?: { reference: strin
     name: string;
     imageUrl: string | null;
     description: string | null;
+    menu?: import("@/types/service").ServiceMenu | null;
+    gallery?: import("@/types/service").ServiceArtwork[] | null;
   } | null>(null);
   const [serviceDetailOpen, setServiceDetailOpen] = useState(false);
   const [amenityIndex, setAmenityIndex] = useState<number | null>(null);
@@ -986,7 +1003,7 @@ export default function ProposalView({ preview }: { preview?: { reference: strin
           </header>
 
           <ProposalEventCard
-            house={house}
+            house={house && displayedProposal.rentalPricing ? { ...house, hasOvernightStay: displayedProposal.rentalPricing.stay } : house}
             cardStyle={cardStyle}
             optionName={selectedDetail?.name}
             approved={currentProposal.approved}
@@ -1127,9 +1144,11 @@ export default function ProposalView({ preview }: { preview?: { reference: strin
               </p>
               <ul className="mt-4 space-y-2">
                 {serviceList.map((service) => {
-                  const name = service.service?.name || "Serviço";
+                  const name = service.serviceName || service.service?.name || "Serviço";
                   const detailImage = service.service?.imageUrl?.trim() || "";
                   const detailText = service.service?.description?.trim() || "";
+                  const menu = service.menu;
+                  const gallery = service.gallery;
                   const minPeople = service.service?.rpaRequired ? service.service.rpaMinPeople : undefined;
                   const requiredText = !minPeople
                     ? ""
@@ -1140,13 +1159,16 @@ export default function ProposalView({ preview }: { preview?: { reference: strin
                     service.pricingType ?? service.service?.pricingType,
                     service.quantity,
                   );
+                  const attendanceText = service.pricingType === "PER_PERSON" && service.quantity != null
+                    ? `Para ${service.quantity} ${service.quantity === 1 ? "pessoa" : "pessoas"}.`
+                    : "";
                   return (
                     <li key={service.id} className="flex items-start gap-3">
                       <CircleCheck className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
                       <span className="min-w-0">
                         <span className="flex items-center gap-1">
                           <span>{name}</span>
-                          {(detailImage || detailText) && (
+                          {(detailImage || detailText || !!menu?.length || !!gallery?.length) && (
                             <button
                               type="button"
                               className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full before:absolute before:-inset-2.5 before:content-[''] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
@@ -1156,17 +1178,20 @@ export default function ProposalView({ preview }: { preview?: { reference: strin
                                   name,
                                   imageUrl: detailImage || null,
                                   description: detailText || null,
+                                  menu,
+                                  gallery,
                                 });
                                 setServiceDetailOpen(true);
                               }}
                             >
-                              <HelpCircle className="h-4 w-4" aria-hidden="true" />
+                              {menu?.length ? <span className="whitespace-nowrap text-xs underline">Ver cardápio</span>
+                                : <HelpCircle className="h-4 w-4" aria-hidden="true" />}
                             </button>
                           )}
                         </span>
-                        {(requiredText || hoursText) && (
+                        {(requiredText || hoursText || attendanceText) && (
                           <span className="mt-1 block text-xs opacity-70">
-                            {[requiredText, hoursText].filter(Boolean).join(" ")}
+                            {[requiredText, hoursText, attendanceText].filter(Boolean).join(" ")}
                           </span>
                         )}
                       </span>
@@ -1180,6 +1205,10 @@ export default function ProposalView({ preview }: { preview?: { reference: strin
                 name={serviceDetail?.name ?? ""}
                 description={serviceDetail?.description}
                 imageUrl={serviceDetail?.imageUrl}
+                menu={serviceDetail?.menu}
+                artwork={serviceDetail?.gallery && <ServiceArtworkGallery items={serviceDetail.gallery}
+                  venueId={currentProposal.venueId} proposalKey={currentProposal.publicCode ?? currentProposal.id}
+                  editorProposalId={preview ? currentProposal.id : undefined} />}
                 surfaceStyle={cardStyle}
               />
             </section>
@@ -1202,7 +1231,7 @@ export default function ProposalView({ preview }: { preview?: { reference: strin
             </div>
             {canAdjustOption && adjustmentInput && <AdjustPublishedOptionDialog
               open={recalculateOpen} onOpenChange={setRecalculateOpen} input={adjustmentInput}
-              overnight={!!house?.hasOvernightStay || adjustmentInput.startDay !== adjustmentInput.endDay}
+              overnight={displayedProposal.rentalPricing?.stay ?? (!!house?.hasOvernightStay || adjustmentInput.startDay !== adjustmentInput.endDay)}
               maxGuest={house?.maxGuest} discount={displayedProposal.discountPercent} onAdjust={adjustOption}
             />}
             {!selectedDetail && <RecalculateProposalDialog
@@ -1213,7 +1242,8 @@ export default function ProposalView({ preview }: { preview?: { reference: strin
               endDate={endDate}
               guestNumber={guestNumber}
               approved={Boolean(currentProposal.approved)}
-              paid={Boolean(currentProposal.paid)}
+              paid={Boolean(currentProposal.paid || (currentProposal.rentalCategoryId && (currentProposal.amountPaid || currentProposal.termsAccepted)))}
+              rentalPricing={currentProposal.rentalPricing}
               maxGuest={house?.maxGuest}
               discountPercent={currentProposal.discountPercent}
               onSaved={(data) => setCurrentProposal({
@@ -1229,9 +1259,19 @@ export default function ProposalView({ preview }: { preview?: { reference: strin
             {adjusted && <p role="status" className="mt-2 text-sm font-medium">Valores atualizados para esta simulação.</p>}
             <div className="mt-4 space-y-2">
               <div className="flex items-baseline justify-between gap-4">
-                <span>Locação exclusiva do espaço</span>
+                <span>{displayedProposal.rentalPricing?.name ?? "Locação exclusiva do espaço"}</span>
                 <span className="text-base font-medium tabular-nums">{formatCurrency(basePrice)}</span>
               </div>
+              {displayedProposal.rentalPricing && <>
+                <p className="text-sm opacity-80">{rentalPriceLabel(displayedProposal.rentalPricing)}</p>
+                {!displayedProposal.rentalPricing.negotiated && displayedProposal.rentalPricing.adjustments.map((adjustment, index) => (
+                  <div className="flex justify-between gap-3 text-sm" key={index}>
+                    <span>{adjustment.name}</span><span>{adjustment.percent > 0 ? "+" : ""}{adjustment.percent}%</span>
+                  </div>
+                ))}
+                {!!displayedProposal.rentalPricing.minimumCents && displayedProposal.rentalPricing.subtotalCents === displayedProposal.rentalPricing.minimumCents &&
+                  <p className="text-sm opacity-80">Preço mínimo aplicado</p>}
+              </>}
               {extraHoursQty > 0 && (
                 <div className="flex items-baseline justify-between gap-4">
                   <span>Horas extras ({extraHoursQty}hrs)</span>
@@ -1247,9 +1287,12 @@ export default function ProposalView({ preview }: { preview?: { reference: strin
                 return (
                   <div className="flex items-baseline justify-between gap-4" key={service.id}>
                     <span>
-                      {service.service?.name || "Serviço"}
+                      {service.serviceName || service.service?.name || "Serviço"}
                       {detail ? <span className="mt-0.5 block text-xs font-normal opacity-70">{detail}</span> : null}
                       {courtesy ? <span className="mt-0.5 block text-xs font-normal opacity-70">{courtesy}</span> : null}
+                      {service.addOns?.map((item, index) => <span key={index} className="mt-0.5 block text-xs opacity-70">
+                        {item.name} · {item.quantity} × {formatCurrency(item.unitPriceCents / 100)}
+                      </span>)}
                     </span>
                     <span className="text-base font-medium tabular-nums">{formatCurrency(quotedServiceAmount(service))}</span>
                   </div>
@@ -1277,7 +1320,7 @@ export default function ProposalView({ preview }: { preview?: { reference: strin
                 {formatCurrency(totalAmount)}
               </p>
               <p className="mt-2 text-xs font-normal">* Valores sujeitos a alteração até a confirmação da reserva.</p>
-              <div className="mt-3 flex flex-col gap-1 text-xs font-normal opacity-70">
+              {usesGuestPricing(displayedProposal.rentalPricing) && <div className="mt-3 flex flex-col gap-1 text-xs font-normal opacity-70">
                 <div className="flex items-baseline justify-between gap-4">
                   <span>Referência por convidado</span>
                   <span className="tabular-nums">
@@ -1289,7 +1332,7 @@ export default function ProposalView({ preview }: { preview?: { reference: strin
                   <span>Hora adicional de evento</span>
                   <span className="tabular-nums">{formatCurrency(extraHourPrice) || "-"}</span>
                 </div>
-              </div>
+              </div>}
             </div>
             <p className="mb-1 mt-6 text-center font-medium">
               Vamos tornar seu evento especial?

@@ -140,6 +140,10 @@ export function venueMapQuery(source: VenueLinkSource) {
         .join(", ");
 }
 
+export function venueMapHref(query: string | null | undefined) {
+    return query ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}` : null;
+}
+
 export function defaultVenueLinks(source: VenueLinkSource): VenueLinkRow[] {
     const rows: Array<Omit<VenueLinkRow, "position">> = [
         { kind: "PRESENTATION", url: null, visible: true },
@@ -207,10 +211,8 @@ export function venueLinkHref(name: string, row: VenueLinkRow, source: VenueLink
             const email = filled(source.email);
             return email?.includes("@") ? `mailto:${email}` : null;
         }
-        case "GOOGLE_MAPS": {
-            const query = venueMapQuery(source);
-            return query ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}` : null;
-        }
+        case "GOOGLE_MAPS":
+            return venueMapHref(venueMapQuery(source));
         case "TOUR_VIDEO":
             return filled(source.tourVideoUrl);
         case "ORGANIZATION_SITE":

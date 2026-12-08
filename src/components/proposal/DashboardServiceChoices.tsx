@@ -2,7 +2,7 @@ import { useState } from "react";
 import { requiredServiceIds } from "@/lib/required-service-ids";
 import { NegotiatedPriceField } from "@/components/proposal/NegotiatedPriceField";
 import { serviceUnitLabel } from "@/lib/service-price-label";
-import { ServicePricingType } from "@/types/service";
+import { ServiceArtwork, ServiceMenu, ServicePricingType } from "@/types/service";
 import { cn } from "@/lib/utils";
 
 export type DashboardServiceChoice = {
@@ -10,6 +10,8 @@ export type DashboardServiceChoice = {
   name: string;
   price: number;
   pricingType?: ServicePricingType | null;
+  menu?: ServiceMenu | null;
+  gallery?: ServiceArtwork[] | null;
   rpaRequired?: boolean;
   rpaMinPeople?: number | null;
 };

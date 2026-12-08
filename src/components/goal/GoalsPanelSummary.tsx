@@ -23,6 +23,12 @@ interface GoalsPanelSummaryProps {
   feesError: string | null;
   surchargeCount: number;
   discountCount: number;
+  catalog?: {
+    loading: boolean;
+    error: string | null;
+    price: { label: string; value: number } | null;
+    minimumPrice: number | null;
+  } | null;
 }
 
 export function GoalsPanelSummary({
@@ -36,12 +42,16 @@ export function GoalsPanelSummary({
   feesError,
   surchargeCount,
   discountCount,
+  catalog,
 }: GoalsPanelSummaryProps) {
-  const price = resolveCurrentPrice(venue);
+  const venuePrice = resolveCurrentPrice(venue);
+  const price = catalog ? (catalog.price ? { label: catalog.price.label, price: catalog.price.value } : null) : venuePrice;
+  const priceError = catalog ? catalog.error : venueError;
+  const minimumPrice = catalog ? catalog.minimumPrice : venue?.minimumPrice;
   const annual = annualGoalTotal(goals);
   const priceState = panelBlockState({
-    isLoading: venueLoading,
-    error: venueError,
+    isLoading: catalog ? catalog.loading : venueLoading,
+    error: priceError,
     hasData: price !== null,
   });
   const annualState = panelBlockState({
@@ -60,9 +70,9 @@ export function GoalsPanelSummary({
     hasData: isCountConfigured(discountCount),
   });
   const minimumState = panelBlockState({
-    isLoading: venueLoading,
-    error: venueError,
-    hasData: isMinimumConfigured(venue?.minimumPrice),
+    isLoading: catalog ? catalog.loading : venueLoading,
+    error: priceError,
+    hasData: isMinimumConfigured(minimumPrice),
   });
 
   return (
@@ -71,7 +81,7 @@ export function GoalsPanelSummary({
         icon={Calendar}
         label={price ? price.label : "Preço atual"}
         state={priceState}
-        error={venueError}
+        error={priceError}
         value={price ? formatPanelMoney(price.price) : ""}
       />
       <SummaryCard
@@ -99,8 +109,8 @@ export function GoalsPanelSummary({
         icon={Shield}
         label="Mínimo padrão"
         state={minimumState}
-        error={venueError}
-        value={isMinimumConfigured(venue?.minimumPrice) ? formatPanelMoney(venue!.minimumPrice!) : ""}
+        error={priceError}
+        value={isMinimumConfigured(minimumPrice) ? formatPanelMoney(minimumPrice!) : ""}
       />
     </div>
   );

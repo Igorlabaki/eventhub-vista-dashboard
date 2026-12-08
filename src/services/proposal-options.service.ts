@@ -1,5 +1,6 @@
 import { api } from "@/lib/axios";
-import type { EventCategory, ProposalQuoteInput, TrafficSource } from "@/types/proposal";
+import type { EventCategory, ProposalQuoteInput, RentalPricing, TrafficSource } from "@/types/proposal";
+import type { ServiceArtwork, ServiceMenu } from "@/types/service";
 import type { PublicServiceChoice } from "./proposal.service";
 
 export type OptionAdjustment = {
@@ -14,7 +15,9 @@ export type OptionAdjustment = {
 export type ReviewedOptionAdjustment = { input: OptionAdjustment; key: string };
 export type OptionAdjustmentQuote = { option: PublishedOption; key?: string; services: PublicServiceChoice[] };
 
-export type ProposalOptionDraft = Omit<ProposalQuoteInput, "venueId" | "type"> & {
+export type ProposalOptionDraft = Omit<ProposalQuoteInput, "venueId" | "type" | "rentalCategoryId"> & {
+  serviceMenus?: Record<string, ServiceMenu>;
+  serviceGalleries?: Record<string, ServiceArtwork[]>;
   id: string;
   name: string;
   date?: string;
@@ -29,6 +32,7 @@ export type ProposalOptionDraft = Omit<ProposalQuoteInput, "venueId" | "type"> &
 export type OptionIssue = { optionId: string; field: string; message: string };
 
 export type PublishedOption = {
+  rentalPricing?: RentalPricing;
   id: string;
   name: string;
   startDate: string;
@@ -49,6 +53,11 @@ export type PublishedOption = {
     name: string;
     pricingType: string;
     imageUrl?: string | null;
+    menu?: ServiceMenu;
+    gallery?: ServiceArtwork[];
+    addOns?: import("@/types/service").ServiceAddOn[];
+    manualAttendance?: boolean;
+    halfQuantity?: number;
     description?: string | null;
     unitPrice: number;
     quantity: number;
@@ -76,6 +85,7 @@ export type OptionEditorState = {
 
 export const proposalOptionsService = {
   async saveGeneralDetails(id: string, details: {
+    rentalCategoryId?: string;
     completeClientName: string; completeCompanyName?: string; email: string | null; whatsapp: string;
     description: string; knowsVenue: boolean; eventCategory?: EventCategory; trafficSource: TrafficSource;
   }) {

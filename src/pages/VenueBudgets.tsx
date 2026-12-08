@@ -17,6 +17,7 @@ import { BudgetDetails } from "@/components/BudgetDetails";
 import { BudgetSidebar } from "@/components/BudgetSidebar";
 import { useProposalStore } from "@/store/proposalStore";
 import { useVenueStore } from "@/store/venueStore";
+import { RentalCategoryPicker } from "@/components/proposal/RentalCategoryPicker";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
 import { MonthYearNavigator } from "@/components/proposal/MonthYearNavigator";
 import { ProposalTable } from "@/components/proposal/ProposalTable";
@@ -384,20 +385,12 @@ export default function VenueBudgets() {
   );
 
   const renderProposalForm = () => {
-    if (selectedVenue.hasOvernightStay) {
-      return (
-        <PerDayProposalForm
-          venueId={selectedVenue.id}
-          onBack={handleBackToList}
-        />
-      );
-    }
-    return (
-      <PerPersonProposalForm
-        venueId={selectedVenue.id}
-        onBack={handleBackToList}
-      />
-    );
+    if (!showForm) return null;
+    return <RentalCategoryPicker key={selectedVenue.id} venueId={selectedVenue.id}>
+      {(category) => (category?.stay ?? selectedVenue.hasOvernightStay)
+        ? <PerDayProposalForm category={category} venueId={selectedVenue.id} onBack={handleBackToList} />
+        : <PerPersonProposalForm category={category} venueId={selectedVenue.id} onBack={handleBackToList} />}
+    </RentalCategoryPicker>;
   };
 
   if (!selectedVenue) {

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { userService } from '@/services/user.service';
 import { AxiosError } from 'axios';
 import { UpdateUserResponse } from '@/types/user';
+import { invalidateScheduleOpportunities } from '@/lib/query-client';
 
 interface User {
   id: string;
@@ -53,11 +54,17 @@ interface UserState {
   searchUserByEmail: (email: string) => Promise<void>;
 }
 
-export const useUserStore = create<UserState>((set) => ({
+export const useUserStore = create<UserState>((set, get) => ({
   user: null,
-  setUser: (user) => set({ user }),
+  setUser: (user) => {
+    if (get().user?.id !== user?.id) invalidateScheduleOpportunities(true);
+    set({ user });
+  },
   isAuthenticated: false,
-  setIsAuthenticated: (auth) => set({ isAuthenticated: auth }),
+  setIsAuthenticated: (auth) => {
+    if (!auth && get().isAuthenticated) invalidateScheduleOpportunities(true);
+    set({ isAuthenticated: auth });
+  },
   updateUser: async (data) => {
     const response = await userService.updateUser(data);
     set((state) => {
@@ -107,4 +114,4 @@ export const useUserStore = create<UserState>((set) => ({
       throw err;
     }
   },
-})); 
+}));

@@ -1,4 +1,7 @@
 import { chosenServiceHours, serviceHourFieldError, stayEventHours } from "@/lib/event-duration";
+import { buildQuoteInput } from "@/lib/proposal-quote-input";
+import { useProposalQuote } from "@/hooks/proposal/queries/quote";
+import { rentalPriceLabel } from "@/lib/rental-pricing";
 import { DashboardServiceChoices } from "@/components/proposal/DashboardServiceChoices";
 import { chosenServiceCourtesy, wholeGuestNumber, withoutKey } from "@/lib/service-courtesy";
 import { requiredServiceIds } from "@/lib/required-service-ids";
@@ -62,8 +65,11 @@ const formSchema = z.object({
 
 type FormValues = z.infer<typeof formSchema>;
 
+import type { RentalChoice } from "@/services/rental-categories.service";
+
 interface PerDayProposalFormProps {
   venueId: string;
+  category?: RentalChoice;
   onBack: () => void;
 }
 
@@ -85,7 +91,7 @@ function generateTimeOptions() {
   return options;
 }
 
-export function PerDayProposalForm({ venueId, onBack }: PerDayProposalFormProps) {
+export function PerDayProposalForm({ venueId, category, onBack }: PerDayProposalFormProps) {
   const { createProposalPerDay } = useProposalStore();
   const { services, fetchServices, isLoading: isLoadingServices } = useServiceStore();
   const { selectedVenue } = useVenueStore();
@@ -116,7 +122,7 @@ export function PerDayProposalForm({ venueId, onBack }: PerDayProposalFormProps)
       whatsapp: "",
       description: "",
       knowsVenue: false,
-      type: ProposalType.EVENT,
+      type: category?.proposalType ?? ProposalType.EVENT,
       trafficSource: TrafficSource.OTHER,
       totalAmountInput: ""
     }
@@ -126,11 +132,19 @@ export function PerDayProposalForm({ venueId, onBack }: PerDayProposalFormProps)
   const printSnapshot = daySnapshot(form);
   const guestNumberValue = form.watch("guestNumber");
   const typeValue = form.watch("type");
+  const quoteStart = category && !category.usesCurrentPricing ? form.watch("startHour") : selectedVenue?.checkIn || "14:00";
+  const quoteEnd = category && !category.usesCurrentPricing ? form.watch("endHour") : selectedVenue?.checkOut || "12:00";
+  const quoteInput = category ? buildQuoteInput({
+    venueId, rentalCategoryId: category.id, date: form.watch("startDay"), checkoutDay: form.watch("endDay"),
+    startHour: quoteStart, endHour: quoteEnd, guestNumber: guestNumberValue, type: typeValue,
+    services: services ?? [], selectedServiceIds, serviceHoursInput, serviceCourtesyInput,
+  }) : null;
+  const { quote, error: quoteError } = useProposalQuote(quoteInput);
   const eventHours = stayEventHours(
     form.watch("startDay") || "",
     form.watch("endDay") || "",
-    selectedVenue?.checkIn || "14:00",
-    selectedVenue?.checkOut || "12:00",
+    quoteStart,
+    quoteEnd,
   );
   const courtesy = chosenServiceCourtesy({
     services: services ?? [],
@@ -178,8 +192,8 @@ export function PerDayProposalForm({ venueId, onBack }: PerDayProposalFormProps)
       stayEventHours(
         values.startDay,
         values.endDay,
-        selectedVenue?.checkIn || "14:00",
-        selectedVenue?.checkOut || "12:00",
+        category && !category.usesCurrentPricing ? values.startHour : selectedVenue?.checkIn || "14:00",
+        category && !category.usesCurrentPricing ? values.endHour : selectedVenue?.checkOut || "12:00",
       ),
     );
     if (Object.keys(hourErrors).length > 0) {
@@ -209,6 +223,7 @@ export function PerDayProposalForm({ venueId, onBack }: PerDayProposalFormProps)
         eventCategory: eventCategoryForPayload(values.type, values.eventCategory),
         trafficSource: values.trafficSource,
         venueId,
+        rentalCategoryId: category?.id,
         serviceIds: selectedServiceIds,
         serviceHours,
         ...(courtesy.serviceCourtesy.length > 0 ? { serviceCourtesy: courtesy.serviceCourtesy } : {}),
@@ -311,6 +326,14 @@ export function PerDayProposalForm({ venueId, onBack }: PerDayProposalFormProps)
           )}
         />
       </div>
+
+      {category && quoteInput && <div className="rounded-lg border bg-muted/40 p-3 text-sm">
+        {quoteError ? <p role="alert">{handleBackendError(quoteError, "Não foi possível cotar esta estadia.").message}</p> :
+          quote ? <>
+            <p className="font-medium">Total estimado {quote.totalAmount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
+            {quote.rentalPricing && <p className="text-muted-foreground">{rentalPriceLabel(quote.rentalPricing)}</p>}
+          </> : <p role="status">Calculando…</p>}
+      </div>}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <FormField
@@ -492,7 +515,7 @@ export function PerDayProposalForm({ venueId, onBack }: PerDayProposalFormProps)
         )}
       />
 
-      <FormField
+      {!category && <FormField
         control={form.control}
         name="type"
         render={({ field }) => (
@@ -519,7 +542,7 @@ export function PerDayProposalForm({ venueId, onBack }: PerDayProposalFormProps)
             <FormMessage />
           </FormItem>
         )}
-      />
+      />}
 
       {typeValue === ProposalType.EVENT && (
         <FormField

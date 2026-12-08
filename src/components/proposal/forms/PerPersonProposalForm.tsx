@@ -97,14 +97,18 @@ const baseFormSchema = z.object({
 
 type FormValues = z.infer<typeof baseFormSchema>;
 
+import type { RentalChoice } from "@/services/rental-categories.service";
+
 interface PerPersonProposalFormProps {
   venueId: string;
+  category?: RentalChoice;
   onBack: () => void;
 }
 
 
 export function PerPersonProposalForm({
   venueId,
+  category,
   onBack,
 }: PerPersonProposalFormProps) {
   const { createProposalPerPerson } = useProposalStore();
@@ -170,7 +174,7 @@ export function PerPersonProposalForm({
       whatsapp: "",
       description: "",
       knowsVenue: false,
-      type: ProposalType.EVENT,
+      type: category?.proposalType ?? ProposalType.EVENT,
       trafficSource: TrafficSource.OTHER,
       totalAmountInput: "",
     },
@@ -185,12 +189,12 @@ export function PerPersonProposalForm({
   const endHourValue = form.watch("endHour");
   const typeValue = form.watch("type");
   const isBarter = typeValue === ProposalType.BARTER;
-  const canExemptGuests = showsGuestSplit(selectedVenue?.pricingModel, isBarter);
+  const canExemptGuests = showsGuestSplit(category?.unit ?? selectedVenue?.pricingModel, isBarter);
   const exemptGuestCount = canExemptGuests && guestExemption !== "" ? Number(guestExemption) : undefined;
   const halfGuestCount = canExemptGuests && guestHalf !== "" ? Number(guestHalf) : undefined;
   const exemptionError = canExemptGuests && guestSplitError(guestExemption, guestHalf, wholeGuestNumber(guestNumberValue));
   const eventHours = sameDayEventHours(dateValue || "", startHourValue || "", endHourValue || "");
-  const standardHours = Number(selectedVenue?.standardEventDuration ?? 0);
+  const standardHours = category && !category.usesCurrentPricing ? 0 : Number(selectedVenue?.standardEventDuration ?? 0);
   const canOfferExtraCourtesy = canExemptGuests && standardHours > 0;
   const availableExtraHours = canOfferExtraCourtesy ? Math.max(0, (eventHours ?? 0) - standardHours) : 0;
   const extraHourCourtesyQuantity = canOfferExtraCourtesy && extraCourtesy !== "" ? Number(extraCourtesy) : undefined;
@@ -213,6 +217,7 @@ export function PerPersonProposalForm({
     exemptGuestCount,
     halfGuestCount,
     venueId,
+    rentalCategoryId: category?.id,
     date: dateValue,
     startHour: startHourValue,
     endHour: endHourValue,
@@ -300,6 +305,7 @@ export function PerPersonProposalForm({
         date: values.date,
         completeClientName: values.completeClientName,
         venueId,
+        rentalCategoryId: category?.id,
         endHour: values.endHour,
         whatsapp: values.whatsapp,
         startHour: values.startHour,
@@ -474,15 +480,15 @@ export function PerPersonProposalForm({
             <FormItem>
               <FormLabel>Horário Início</FormLabel>
               <FormControl>
-                <Select 
+                {category?.unit === "PER_HOUR" ? <Input type="time" {...field} /> : <Select
                   value={field.value} 
                   onValueChange={(value) => {
                     field.onChange(value);
                     
                     // Calcular horário de fim automaticamente baseado na duração padrão
-                    if (value && selectedVenue?.standardEventDuration) {
+                    if (value && standardHours) {
                       const [hours, minutes] = value.split(':').map(Number);
-                      const endHours = hours + selectedVenue.standardEventDuration;
+                      const endHours = hours + standardHours;
                       const endTime = `${endHours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
                       
                       // Não precisa mais checar horário de funcionamento
@@ -500,7 +506,7 @@ export function PerPersonProposalForm({
                       </SelectItem>
                     ))}
                   </SelectContent>
-                </Select>
+                </Select>}
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -514,7 +520,7 @@ export function PerPersonProposalForm({
             <FormItem>
               <FormLabel>Horário Fim</FormLabel>
               <FormControl>
-                <Select value={field.value} onValueChange={field.onChange}>
+                {category?.unit === "PER_HOUR" ? <Input type="time" {...field} /> : <Select value={field.value} onValueChange={field.onChange}>
                   <SelectTrigger>
                     <SelectValue placeholder="Selecione o horário" />
                   </SelectTrigger>
@@ -525,7 +531,7 @@ export function PerPersonProposalForm({
                       </SelectItem>
                     ))}
                   </SelectContent>
-                </Select>
+                </Select>}
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -539,7 +545,7 @@ export function PerPersonProposalForm({
           name="guestNumber"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Convidados</FormLabel>
+              <FormLabel>{category?.proposalType === ProposalType.PRODUCTION ? "Pessoas da equipe" : "Convidados"}</FormLabel>
               <FormControl>
                 <Input 
                   type="number" 
@@ -594,7 +600,8 @@ export function PerPersonProposalForm({
                   </FormControl>
                 </div>
                 <span className="whitespace-nowrap text-sm text-gray-500" aria-live="polite">
-                  {perPersonLabel(totalAmountValue, guestNumberValue, isBarter || !quoteInput ? null : quote?.totalAmount)}
+                  {(!category || category.unit === "PER_PERSON" || category.unit === "PER_PERSON_HOUR")
+                    ? perPersonLabel(totalAmountValue, guestNumberValue, isBarter || !quoteInput ? null : quote?.totalAmount) : null}
                 </span>
               </div>
               <FormMessage />
@@ -642,7 +649,7 @@ export function PerPersonProposalForm({
         )}
       />
 
-      <FormField
+      {!category && <FormField
         control={form.control}
         name="type"
         render={({ field }) => (
@@ -669,7 +676,7 @@ export function PerPersonProposalForm({
             <FormMessage />
           </FormItem>
         )}
-      />
+      />}
 
       {typeValue === ProposalType.EVENT && (
         <FormField

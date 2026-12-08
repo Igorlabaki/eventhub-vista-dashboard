@@ -16,6 +16,7 @@ interface ConfirmDeleteDialogProps {
   entityName: string;
   entityType: string;
   isPending?: boolean;
+  archive?: boolean;
 }
 
 export function ConfirmDeleteDialog({
@@ -25,6 +26,7 @@ export function ConfirmDeleteDialog({
   entityName,
   entityType,
   isPending = false,
+  archive = false,
 }: ConfirmDeleteDialogProps) {
   const [isDeleting, setIsDeleting] = React.useState(false);
 
@@ -59,11 +61,11 @@ export function ConfirmDeleteDialog({
     >
       <DialogContent className="w-[90%] md:w-[50%] rounded-md">
         <DialogHeader>
-          <DialogTitle>Tem certeza?</DialogTitle>
+          <DialogTitle>{archive ? "Arquivar serviço?" : "Tem certeza?"}</DialogTitle>
           <DialogDescription>
-            Essa ação não pode ser desfeita. Esta operação irá excluir
+            {archive ? <>O serviço <strong>{entityName}</strong> sai do catálogo. Os orçamentos que já o incluem preservam a referência.</> : <>Essa ação não pode ser desfeita. Esta operação irá excluir
             permanentemente o {entityType} "<strong>{entityName}</strong>" e todos os seus dados
-            associados.
+            associados.</>}
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -81,10 +83,10 @@ export function ConfirmDeleteDialog({
             onClick={handleConfirm}
             disabled={isDeleting || isPending}
           >
-            {isDeleting ? "Deletando..." : "Deletar"}
+            {archive ? (isDeleting ? "Arquivando..." : "Arquivar") : (isDeleting ? "Deletando..." : "Deletar")}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
   );
-} 
+}

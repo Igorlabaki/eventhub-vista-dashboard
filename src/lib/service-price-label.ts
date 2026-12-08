@@ -71,10 +71,17 @@ export function hourlyChoiceAmount(
     return rate * Math.max(Number(value) - courtesyHours, 0);
 }
 
-export function quotedServiceDetail(line: Pick<ProposalService, "amount" | "quantity" | "unitPrice" | "pricingType">) {
+export function quotedServiceDetail(line: Pick<ProposalService, "amount" | "quantity" | "unitPrice" | "pricingType" | "halfQuantity" | "courtesyQuantity">) {
     if (line.amount == null || !line.pricingType || line.pricingType === "FIXED") return null;
     if (line.unitPrice == null || line.quantity == null) return null;
     const unit = line.unitPrice.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+    if (line.pricingType === "PER_PERSON" && line.halfQuantity != null) {
+        const full = line.quantity - line.halfQuantity - (line.courtesyQuantity ?? 0);
+        const halfSubtotal = (Math.round(Math.round(line.unitPrice * 100) * line.halfQuantity / 2) / 100)
+            .toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+        const half = line.halfQuantity ? ` · ${line.halfQuantity} meia(s): ${halfSubtotal}` : "";
+        return `${line.quantity} pessoas atendidas · ${full} inteira(s) × ${unit}${half}`;
+    }
     const suffix = line.pricingType === "PER_HOUR" ? "h" : "pessoas";
     return `${unit} × ${line.quantity} ${suffix}`;
 }

@@ -1,4 +1,4 @@
-import { DateEvent, DateEventType } from "@/types/dateEvent";
+import { DateEvent } from "@/types/dateEvent";
 import { DateEventList } from "@/components/dateEvent/dateEvent-list";
 import { DateEventListSkeleton } from "@/components/dateEvent/dateEvent-list-skeleton";
 import { DateEventForm } from "@/components/dateEvent/dateEvent-form";
@@ -54,12 +54,13 @@ export function DateEventSection({
   const handleSubmit = async (data: CreateDateEventDTO) => {
     try {
       let response;
+      const overnight = Boolean(data.data.endDay);
       if (selectedDateEvent) {
-        response = selectedDateEvent.type === DateEventType.OVERNIGHT
+        response = overnight
           ? await updateOvernightEvent(data)
           : await updateSameDayEvent(data);
       } else {
-        response = data.data.type === DateEventType.OVERNIGHT
+        response = overnight
           ? await createOvernightEvent(data)
           : await createSameDayEvent(data);
       }
@@ -147,4 +148,4 @@ export function DateEventSection({
       )}
     </div>
   );
-} 
+}

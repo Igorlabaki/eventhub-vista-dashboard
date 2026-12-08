@@ -6,6 +6,8 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { notificationService } from "@/services/notification.service";
 import { ProposalOptionsOverview } from "@/components/proposal/ProposalOptionsOverview";
 import { ProposalServicesSummary } from "@/components/proposal/ProposalServicesSummary";
+import { ApprovedServiceSheet } from "@/components/proposal/ApprovedServiceSheet";
+import { ServiceRevisionEditor } from "@/components/proposal/ServiceRevisionEditor";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { useToast } from "@/hooks/use-toast";
@@ -193,9 +195,17 @@ export default function ProposalDetails() {
       </div>
       <div className="mx-auto flex flex-col md:flex-row   gap-2">
         {currentProposal.optionSet && (published || canEditOptions) ? (
-          <ProposalOptionsOverview proposalId={currentProposal.id} published={published}
+          <ProposalOptionsOverview proposal={currentProposal} published={published}
             canEdit={canEditOptions} showAmounts={Boolean(permissions?.includes("VIEW_AMOUNTS"))} description={description} />
-        ) : <ProposalServicesSummary hasViewValuesPermission={hasViewValuesPermission()} />}
+        ) : <ProposalServicesSummary hasViewValuesPermission={hasViewValuesPermission()} canEditOptions={canEditOptions} />}
+        <ApprovedServiceSheet proposal={currentProposal} />
+        {canEditOptions && <ServiceRevisionEditor key={currentProposal.id} proposal={currentProposal}
+          publicPath={proposalClientPath({
+            proposalId: currentProposal.id,
+            publicCode: currentProposal.publicCode,
+            venueName: selectedVenue?.id === currentProposal.venueId ? selectedVenue.name : undefined,
+            clientName: currentProposal.completeClientName,
+          })} />}
 
         {/* Informações Pessoais */}
         {hasViewPersonalInfoPermission() && (

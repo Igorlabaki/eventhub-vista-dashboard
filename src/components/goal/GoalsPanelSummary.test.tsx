@@ -40,6 +40,20 @@ describe("cards de resumo do painel", () => {
     expect(html).not.toContain(EMPTY_PANEL_LABEL);
   });
 
+  it("troca o preco e o piso pela categoria e mantem a meta do espaco", () => {
+    const html = markup({
+      catalog: { loading: false, error: null, price: { label: "Preço por Hora", value: 80 }, minimumPrice: 400 },
+      surchargeCount: 1,
+      discountCount: 2,
+    });
+    expect(html).toContain("Preço por Hora");
+    expect(html).toContain(formatPanelMoney(80));
+    expect(html).toContain(formatPanelMoney(400));
+    expect(html).toContain(formatPanelMoney(120000));
+    expect(html).not.toContain(formatPanelMoney(100));
+    expect(html).not.toContain(formatPanelMoney(2500));
+  });
+
   it("troca numero ausente pela frase de vazio", () => {
     const html = markup({
       venue: null,

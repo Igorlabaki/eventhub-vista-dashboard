@@ -1,4 +1,16 @@
 export type ServicePricingType = "FIXED" | "PER_HOUR" | "PER_PERSON";
+export type ServiceArtwork = { id: string; mimeType: "image/webp" | "application/pdf"; caption: string; isPublic: boolean };
+export type ServiceAddOn = {
+    name: string;
+    pricingType: "FIXED" | "PER_PERSON";
+    unitPriceCents: number;
+    quantity: number;
+};
+
+export type ServiceMenu = Array<{
+    name: string;
+    items: Array<{ name: string; description?: string }>;
+}>;
 
 export interface Service {
     id: string;
@@ -7,7 +19,10 @@ export interface Service {
     pricingType?: ServicePricingType;
     description?: string | null;
     imageUrl?: string | null;
+    menu?: ServiceMenu | null;
+    gallery?: ServiceArtwork[] | null;
     venueId: string;
+    contractedCount?: number;
     createdAt: Date;
     updatedAt: Date;
     rpaRequired: boolean,
@@ -20,6 +35,8 @@ export interface CreateServiceDTO {
     venueId: string;
     pricingType?: ServicePricingType;
     description?: string | null;
+    menu?: ServiceMenu;
+    gallery?: ServiceArtwork[];
     file?: File;
     photoId?: string;
     rpaRequired?: boolean;
@@ -34,6 +51,8 @@ export interface UpdateServiceDTO {
         price?: number;
         pricingType?: ServicePricingType;
         description?: string | null;
+        menu?: ServiceMenu;
+        gallery?: ServiceArtwork[];
         removeImage?: boolean;
         photoId?: string;
         rpaRequired?: boolean;
@@ -83,4 +102,4 @@ export interface ServiceUpdateResponse {
     data: Service,
     count: number,
     type: string
-} 
+}

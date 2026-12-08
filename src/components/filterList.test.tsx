@@ -31,7 +31,6 @@ const callers: Array<[string, string]> = [
   ["venue-rule/venue-rule-list.tsx", "regras"],
   ["venue-amenity/venue-amenity-list.tsx", "caracteristicas"],
   ["text/text-list.tsx", "textos"],
-  ["service/service-list.tsx", "servicos"],
   ["question/question-list.tsx", "perguntas"],
   ["permissions/UserOrganizationList.tsx", "usuarios-organizacao"],
   ["permissions/VenuePermissionsList.tsx", "permissoes-espaco"],
@@ -101,5 +100,10 @@ describe("FilterList", () => {
       const source = readFileSync(fileURLToPath(new URL(file, import.meta.url)), "utf8");
       expect(source, file).toContain(`listId="${listId}"`);
     }
+  });
+
+  it("o catálogo de serviços preserva a chave de filtro da rota", () => {
+    const source = readFileSync(fileURLToPath(new URL("./service/service-list.tsx", import.meta.url)), "utf8");
+    expect(source).toContain('useListFilterState("servicos", defaultCatalogFilters)');
   });
 });

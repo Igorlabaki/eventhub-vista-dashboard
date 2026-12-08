@@ -61,7 +61,25 @@ export function DateEventForm({ dateEvent, proposalId, venueId, userId, username
   const [isDeleting, setIsDeleting] = useState(false);
   const { selectedVenue: currentVenue } = useVenueStore();
   const { currentProposal } = useProposalStore();
-  const isOvernight = currentVenue?.hasOvernightStay;
+  const proposal = currentProposal?.id === proposalId ? currentProposal : undefined;
+  const rental = proposal?.rentalPricing;
+  const isOvernight = rental?.stay ?? (dateEvent?.type === DateEventType.OVERNIGHT || currentVenue?.hasOvernightStay);
+  const initial = React.useCallback((event?: DateEvent | null): DateEventFormValues => {
+    if (!event && proposal && rental) {
+      return {
+        title: `${rental.name} - ${proposal.completeClientName}`,
+        startDay: wallClockDateIso(proposal.startDate), endDay: wallClockDateIso(proposal.endDate),
+        startHour: wallClockTime(proposal.startDate), endHour: wallClockTime(proposal.endDate),
+        type: DateEventType[proposal.type as keyof typeof DateEventType],
+      };
+    }
+    return {
+      title: event?.title ?? "", startDay: event?.startDate ? wallClockDateIso(event.startDate) : "",
+      endDay: event?.endDate ? wallClockDateIso(event.endDate) : "",
+      startHour: event?.startDate ? wallClockTime(event.startDate) : "",
+      endHour: event?.endDate ? wallClockTime(event.endDate) : "", type: event?.type,
+    };
+  }, [proposal, rental]);
 
 
   const baseSchema = {
@@ -85,26 +103,12 @@ export function DateEventForm({ dateEvent, proposalId, venueId, userId, username
 
   const form = useForm<DateEventFormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      title: dateEvent?.title || "",
-      startDay: dateEvent?.startDate ? dateEvent.startDate.split('T')[0] : "",
-      endDay: dateEvent?.endDate ? dateEvent.endDate.split('T')[0] : "",
-      startHour: dateEvent?.startDate ? dateEvent.startDate.split('T')[1].slice(0, 5) : "",
-      endHour: dateEvent?.endDate ? dateEvent.endDate.split('T')[1].slice(0, 5) : "",
-      type: dateEvent?.type ?? undefined,
-    },
+    defaultValues: initial(dateEvent),
   });
 
   React.useEffect(() => {
-    form.reset({
-      title: dateEvent?.title || "",
-      startDay: dateEvent?.startDate ? dateEvent.startDate.split('T')[0] : "",
-      endDay: dateEvent?.endDate ? dateEvent.endDate.split('T')[0] : "",
-      startHour: dateEvent?.startDate ? dateEvent.startDate.split('T')[1].slice(0, 5) : "",
-      endHour: dateEvent?.endDate ? dateEvent.endDate.split('T')[1].slice(0, 5) : "",
-      type: dateEvent?.type ?? undefined,
-    });
-  }, [dateEvent, form]);
+    form.reset(initial(dateEvent));
+  }, [dateEvent, form, initial]);
 
   const handleDelete = async () => {
     if (!dateEvent) return;
@@ -154,6 +158,10 @@ export function DateEventForm({ dateEvent, proposalId, venueId, userId, username
 
   const handleTypeChange = (value: DateEventType) => {
     form.setValue('type', value as DateEventType);
+    if (proposal && rental && value === DateEventType[proposal.type as keyof typeof DateEventType]) {
+      form.reset(initial());
+      return;
+    }
     if (value === DateEventType.EVENT && currentProposal) {
       form.setValue('title', `Evento - ${currentProposal.completeClientName || currentProposal.venue?.name || ''}`);
       if (currentProposal.startDate && currentProposal.endDate) {
@@ -442,4 +450,4 @@ export function DateEventForm({ dateEvent, proposalId, venueId, userId, username
       )}
     </FormLayout>
   );
-} 
+}

@@ -13,6 +13,14 @@ export enum DateEventType {
   PRODUCTION = "PRODUCTION"
 }
 
+export type DateEventProposal = Partial<Pick<Proposal,
+  "guestNumber" | "completeClientName" | "eventCategory" | "approved" | "description" |
+  "publicCode" | "email" | "whatsapp"
+>> & {
+  completeCompanyName?: string | null;
+  canReschedule?: boolean;
+};
+
 export interface DateEvent {
   id: string;
   title: string;
@@ -20,11 +28,11 @@ export interface DateEvent {
   endDate: string;
   createdAt: string;
   updatedAt: string;
-  proposalId?: string;
+  proposalId?: string | null;
   venueId: string;
   type: DateEventType;
   venue: Venue;
-  proposal?: Proposal;
+  proposal?: DateEventProposal | null;
   notifications: Notification[];
 }
 
@@ -85,4 +93,4 @@ export interface DateEventUpdateResponse {
   data: DateEvent;
   count: number;
   type: string;
-} 
+}

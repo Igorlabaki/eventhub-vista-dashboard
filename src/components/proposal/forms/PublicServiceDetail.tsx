@@ -3,6 +3,8 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { amenityVideoEmbedUrl } from "@/lib/amenity-video";
 import { cn } from "@/lib/utils";
+import type { ServiceMenu } from "@/types/service";
+import type { ReactNode } from "react";
 
 type PublicServiceDetailProps = {
   name: string;
@@ -12,6 +14,8 @@ type PublicServiceDetailProps = {
 };
 
 type PublicServiceDetailDialogProps = PublicServiceDetailProps & {
+  menu?: ServiceMenu | null;
+  artwork?: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   images?: string[] | null;
@@ -38,6 +42,8 @@ export function PublicServiceDetailDialog({
   description,
   imageUrl,
   images,
+  menu,
+  artwork,
   videoUrl,
   surfaceStyle,
   onPrevious,
@@ -121,6 +127,19 @@ export function PublicServiceDetailDialog({
           style={surfaceStyle}
         >
           <DialogTitle className="pr-6">{name}</DialogTitle>
+          {menu?.map((section, index) => (
+            <section key={index} className="space-y-2">
+              <h3 className="font-semibold">{section.name}</h3>
+              <ul className="space-y-2">
+                {section.items.map((item, position) => (
+                  <li key={position}>
+                    <span className="text-sm font-medium">{item.name}</span>
+                    {item.description && <p className="text-sm opacity-80">{item.description}</p>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
           {photos.length > 0 ? (
             <div className="grid grid-cols-2 gap-2">
               {photos.map((photo, index) => (
@@ -135,6 +154,7 @@ export function PublicServiceDetailDialog({
           ) : (
             <DialogDescription className="sr-only">Detalhes de {name}.</DialogDescription>
           )}
+          {artwork}
           {embedUrl ? (
             <div className="aspect-video w-full overflow-hidden rounded-md">
               <iframe

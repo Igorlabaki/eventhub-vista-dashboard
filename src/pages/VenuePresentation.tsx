@@ -5,6 +5,7 @@ import { ArrowRight, Calendar, Check, CircleCheck, ClipboardList, Clock, HelpCir
 import { FaFacebook, FaGlobe, FaInstagram, FaTiktok, FaWhatsapp } from "react-icons/fa";
 import { ProposalTourVideo } from "@/components/proposal/ProposalTourVideo";
 import { PublicServiceDetailDialog } from "@/components/proposal/forms/PublicServiceDetail";
+import { ServiceArtworkGallery } from "@/components/service/ServiceArtworkGallery";
 import { HouseSocialLinks, type HouseSocialLink } from "@/components/venue/HouseSocialLinks";
 import { hasAmenityDetail, stepIndex } from "@/lib/amenity-video";
 import { resolveTourVideo } from "@/lib/tour-video";
@@ -311,7 +312,7 @@ export default function VenuePresentation() {
                       <CircleCheck className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
                       <span className="flex min-w-0 items-center gap-1">
                         <span>{service.name}</span>
-                        {(detailImage || detailText) && (
+                        {(detailImage || detailText || !!service.menu?.length || !!service.gallery?.length) && (
                           <button
                             type="button"
                             className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full before:absolute before:-inset-2.5 before:content-[''] hover:bg-white/10"
@@ -479,6 +480,8 @@ export default function VenuePresentation() {
         name={serviceDetail?.name ?? ""}
         description={serviceDetail?.description}
         imageUrl={serviceDetail?.imageUrl}
+        menu={serviceDetail?.menu}
+        artwork={serviceDetail?.gallery && id && <ServiceArtworkGallery items={serviceDetail.gallery} venueId={id} />}
         surfaceStyle={cardStyle}
       />
     </div>

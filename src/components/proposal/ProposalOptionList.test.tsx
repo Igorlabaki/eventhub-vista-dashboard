@@ -53,4 +53,14 @@ describe("seletor público", () => {
     });
     expect(base.totalAmount).toBe(9000);
   });
+
+  it("projeta cardápio e meias da opção publicada na apresentação", () => {
+    const menu = [{ name: "Sobremesas", items: [{ name: "Pudim" }] }];
+    const option = { ...day, services: [{ ...day.services[0], pricingType: "PER_PERSON", halfQuantity: 2, menu }] };
+    const proposal = { id: "proposal", venueId: "venue", createdAt: new Date() } as Proposal;
+    expect(proposalWithPublishedOption(proposal, option).proposalServices[0]).toMatchObject({
+      halfQuantity: 2,
+      menu,
+    });
+  });
 });

@@ -1,3 +1,5 @@
+import type { ServiceArtwork, ServiceMenu } from "@/types/service";
+
 export type VenuePresentationImage = {
   id: string;
   imageUrl: string;
@@ -17,6 +19,8 @@ export type VenuePresentationAmenity = {
 export type VenuePresentationService = {
   id: string;
   name: string;
+  menu?: ServiceMenu;
+  gallery?: ServiceArtwork[];
   description: string | null;
   imageUrl: string | null;
 };

@@ -1,11 +1,6 @@
 import { create } from 'zustand';
 import { 
     Service, 
-    ServiceListResponse, 
-    ServiceByIdResponse, 
-    ServiceCreateResponse, 
-    ServiceDeleteResponse, 
-    ServiceUpdateResponse,
     CreateServiceDTO,
     UpdateServiceDTO
 } from '@/types/service';
@@ -17,6 +12,7 @@ interface ServiceStore {
     currentService: Service | null;
     isLoading: boolean;
     error: string | null;
+    catalog: { venueId: string; status: "loading" | "ready" | "error"; error?: string } | null;
     setServices: (services: Service[]) => void;
     setCurrentService: (service: Service | null) => void;
     fetchServices: (venueId: string, name?: string) => Promise<void>;
@@ -38,28 +34,38 @@ interface ApiError {
     };
 }
 
+let latestCatalogRequest = 0;
+
 export const useServiceStore = create<ServiceStore>((set, get) => ({
     services: [],
     currentService: null,
     isLoading: false,
     error: null,
+    catalog: null,
 
     setServices: (services) => set({ services }),
     setCurrentService: (service) => set({ currentService: service }),
 
     fetchServices: async (venueId: string, name?: string) => {
-        set({ isLoading: true, error: null });
+        const request = ++latestCatalogRequest;
+        set({ isLoading: true, error: null, catalog: { venueId, status: "loading" } });
         try {
             const response = await serviceService.getServicesList(venueId, name);
-            set({ services: response.data.serviceList });
-        } catch (err: unknown) {
-            const error = err as ApiError;
-            set({ 
-                error: error?.response?.data?.message || "Não foi possível carregar os serviços.",
-                services: [] 
+            if (request !== latestCatalogRequest) return;
+            set({
+                services: response.data.serviceList,
+                catalog: { venueId, status: "ready" },
+                isLoading: false,
             });
-        } finally {
-            set({ isLoading: false });
+        } catch (err: unknown) {
+            if (request !== latestCatalogRequest) return;
+            const error = (err as ApiError)?.response?.data?.message || "Não foi possível carregar os serviços.";
+            set({
+                error,
+                services: [],
+                isLoading: false,
+                catalog: { venueId, status: "error", error },
+            });
         }
     },
 
@@ -84,7 +90,9 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
         try {
             const response = await serviceService.createService(data);
             set((state) => ({ 
-                services: [...state.services, response.data],
+                services: !state.catalog || state.catalog.venueId === data.venueId
+                    ? [...state.services, response.data]
+                    : state.services,
                 isLoading: false 
             }));
             return {
@@ -163,4 +171,4 @@ export const useServiceStore = create<ServiceStore>((set, get) => ({
     })),
     
     clearError: () => set({ error: null }),
-})); 
+}));

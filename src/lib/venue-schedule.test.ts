@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  groupScheduleMonth, scheduleDayKey, scheduleTimeRange, scheduleType, toScheduleEvent,
+  adjacentScheduleDay, groupScheduleMonth, scheduleDayKey, scheduleTimeRange, scheduleType, toScheduleEvent,
 } from "@/lib/venue-schedule";
 import { DateEventType, type DateEvent } from "@/types/dateEvent";
 
@@ -35,5 +35,30 @@ describe("Agenda do espaço", () => {
     const instant = event("Pontual", "2027-01-04T00:00:00Z", "2027-01-04T00:00:00Z");
     expect(groupScheduleMonth([instant], new Date(2027, 0, 1))).toHaveLength(1);
     expect(toScheduleEvent({ ...instant.resource, endDate: "2027-01-03T23:00:00Z" })).toBeUndefined();
+  });
+
+  it("pula dias vazios, cruza meses e abre o primeiro compromisso de cada data", () => {
+    const current = event("Atual", "2026-12-28T12:00:00Z", "2026-12-28T15:00:00Z");
+    const late = event("Evento", "2027-01-06T18:00:00Z", "2027-01-06T22:00:00Z");
+    const early = event("Visita", "2027-01-06T10:00:00Z", "2027-01-06T12:00:00Z", DateEventType.VISIT);
+    const events = [late, early, current];
+
+    const next = adjacentScheduleDay(events, current.start, 1);
+    expect(next).toEqual({ day: new Date(2027, 0, 6), event: early });
+    expect(adjacentScheduleDay(events, early.start, -1)).toEqual({ day: new Date(2026, 11, 28), event: current });
+    expect(adjacentScheduleDay(events, current.start, -1)).toBeUndefined();
+    expect(adjacentScheduleDay(events, early.start, 1)).toBeUndefined();
+  });
+
+  it("inclui dias cobertos por um pernoite até o último dia ocupado", () => {
+    const overnight = event("Pernoite", "2026-12-31T21:00:00Z", "2027-01-03T00:00:00Z");
+    const later = event("Evento", "2027-01-09T18:00:00Z", "2027-01-09T22:00:00Z");
+
+    expect(adjacentScheduleDay([overnight, later], overnight.start, 1))
+      .toEqual({ day: new Date(2027, 0, 1), event: overnight });
+    expect(adjacentScheduleDay([overnight, later], later.start, -1))
+      .toEqual({ day: new Date(2027, 0, 2), event: overnight });
+    expect(adjacentScheduleDay([overnight, later], new Date(2027, 0, 2), 1))
+      .toEqual({ day: new Date(2027, 0, 9), event: later });
   });
 });

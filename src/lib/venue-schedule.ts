@@ -11,6 +11,47 @@ export type ScheduleEvent = {
   resource: DateEvent;
 };
 
+export function adjacentScheduleDay(events: ScheduleEvent[], day: Date, direction: -1 | 1) {
+  const adjacentDay = addDays(startOfDay(day), direction);
+  let nearest: { day: Date; event: ScheduleEvent } | undefined;
+
+  for (const event of events) {
+    const first = startOfDay(event.start);
+    const last = startOfDay(new Date(Math.max(+event.start, +event.end - 1)));
+    if (direction === 1 ? last < adjacentDay : first > adjacentDay) continue;
+
+    const candidate = direction === 1
+      ? new Date(Math.max(+first, +adjacentDay))
+      : new Date(Math.min(+last, +adjacentDay));
+    if (!nearest || (+candidate - +nearest.day) * direction < 0 ||
+      (+candidate === +nearest.day && compareScheduleEvents(event, nearest.event) < 0)) {
+      nearest = { day: candidate, event };
+    }
+  }
+
+  return nearest;
+}
+
+export type OpportunityPagination = {
+  cursors: (string | null)[];
+  shown: string[][];
+};
+
+export type OpportunitySelection = {
+  date: string;
+  revision: number;
+  exact: OpportunityPagination;
+  nearby?: OpportunityPagination;
+};
+
+export function firstOpportunityPage(): OpportunityPagination {
+  return { cursors: [null], shown: [] };
+}
+
+export function createOpportunitySelection(date: string, revision: number, includeNearby = false): OpportunitySelection {
+  return { date, revision, exact: firstOpportunityPage(), nearby: includeNearby ? firstOpportunityPage() : undefined };
+}
+
 export const scheduleTypes = {
   EVENT: { label: "Evento", tone: "bg-blue-100 text-blue-950" },
   VISIT: { label: "Visita", tone: "bg-green-100 text-green-950" },
@@ -22,6 +63,11 @@ export function scheduleType(event: DateEvent) {
     return event.type;
   }
   return DateEventType.OTHER;
+}
+
+export function scheduleEditLabel(event: DateEvent) {
+  if (event.type === DateEventType.VISIT) return "Reagendar visita";
+  return event.proposalId ? "Alterar data e horário" : "Editar data";
 }
 
 export function toScheduleEvent(event: DateEvent): ScheduleEvent | undefined {
@@ -47,11 +93,15 @@ export function scheduleTimeRange(event: ScheduleEvent, day: Date) {
   return `${start} – ${end}`;
 }
 
+function compareScheduleEvents(a: ScheduleEvent, b: ScheduleEvent) {
+  return +a.start - +b.start || a.title.localeCompare(b.title, "pt-BR");
+}
+
 export function groupScheduleMonth(events: ScheduleEvent[], date: Date) {
   const firstDay = startOfMonth(date);
   const nextMonth = addMonths(firstDay, 1);
   const days = new Map<string, { date: Date; events: ScheduleEvent[] }>();
-  const sorted = [...events].sort((a, b) => +a.start - +b.start || a.title.localeCompare(b.title, "pt-BR"));
+  const sorted = [...events].sort(compareScheduleEvents);
 
   for (const event of sorted) {
     let day = event.start < firstDay ? firstDay : startOfDay(event.start);

@@ -80,6 +80,18 @@ describe("aba Redes no desenho de contatos", () => {
         expect(html).toContain('target="_blank"');
     });
 
+    it("oferece copiar e abrir o QR code apenas nas redes com destino", () => {
+        const networks = [
+            link({ kind: "INSTAGRAM", position: 0, label: "Instagram", url: "https://instagram.com/ar756_" }),
+            link({ kind: "FACEBOOK", position: 1, label: "Facebook", url: null }),
+        ];
+        const html = renderToStaticMarkup(<VenueLinkEditor rows={networks} onChange={() => undefined} />);
+        expect(html).toContain('aria-label="Copiar link de Instagram"');
+        expect(html).toContain('aria-label="QR code de Instagram"');
+        expect(html).not.toContain('aria-label="Copiar link de Facebook"');
+        expect(html).not.toContain('aria-label="QR code de Facebook"');
+    });
+
     it("escolher uma rede colada pede a URL e so entra se estiver verde", () => {
         const only = [link({ kind: "INSTAGRAM", position: 0, label: "Instagram", url: "https://instagram.com/ar756_", visible: true })];
         const html = renderToStaticMarkup(<VenueLinkEditor rows={only} onChange={() => undefined} />);

@@ -10,7 +10,7 @@ interface DateEventStore {
   error: string | null;
   setDateEvents: (events: DateEvent[]) => void;
   setCurrentDateEvent: (event: DateEvent | null) => void;
-  fetchDateEvents: (venueId?: string, proposalId?: string) => Promise<void>;
+  fetchDateEvents: (venueId?: string, proposalId?: string, includeDetails?: boolean) => Promise<void>;
   createSameDayEvent: (data: CreateDateEventDTO) => Promise<BackendResponse<DateEvent>>;
   createOvernightEvent: (data: CreateDateEventDTO) => Promise<BackendResponse<DateEvent>>;
   updateSameDayEvent: (data: CreateDateEventDTO) => Promise<BackendResponse<DateEvent>>;
@@ -38,10 +38,10 @@ export const useDateEventStore = create<DateEventStore>((set, get) => ({
   setDateEvents: (events) => set({ dateEvents: events }),
   setCurrentDateEvent: (event) => set({ currentDateEvent: event }),
   
-  fetchDateEvents: async (venueId?: string, proposalId?: string) => {
+  fetchDateEvents: async (venueId, proposalId, includeDetails) => {
     set({ isLoading: true, error: null });
     try {
-      const response = await dateEventService.getAllDateEvents(venueId, proposalId);
+      const response = await dateEventService.getAllDateEvents(venueId, proposalId, includeDetails);
       set({ dateEvents: response.data.dateEventList });
     } catch (err: unknown) {
       const error = err as ApiError;
@@ -169,4 +169,4 @@ export const useDateEventStore = create<DateEventStore>((set, get) => ({
   })),
   
   clearError: () => set({ error: null }),
-})); 
+}));

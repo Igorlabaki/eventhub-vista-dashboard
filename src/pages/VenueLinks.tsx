@@ -13,7 +13,7 @@ import { resolveTourVideo } from "@/lib/tour-video";
 import { venueService, type PublicVenueLink, type PublicVenueLinks } from "@/services/venue.service";
 import { VenueLinkCreateForm } from "@/components/venue/VenueLinkEditor";
 import { browserPublicSurfaceTransport, countedCardHref, dispatchPublicSurfaceBeacon } from "@/lib/public-surface";
-import { VENUE_LINK_KINDS, type VenueLinkKind } from "@/lib/venue-link";
+import { VENUE_LINK_KINDS, venueMapHref, type VenueLinkKind } from "@/lib/venue-link";
 
 export function venueLinkChrome(_canReorder: boolean, _count: number) {
     return { grip: false, remove: false };
@@ -155,9 +155,7 @@ export function VenueLinksView({
     const tourVideo = resolveTourVideo(house.tourVideoUrl);
     const mapQuery = house.mapQuery?.trim() ?? "";
     const mapLabel = house.mapLabel?.trim() ?? "";
-    const mapHref = mapQuery
-        ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapQuery)}`
-        : undefined;
+    const mapHref = venueMapHref(mapQuery);
     const mapEmbedSrc = mapQuery
         ? `https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&hl=pt-BR&z=15&output=embed`
         : undefined;

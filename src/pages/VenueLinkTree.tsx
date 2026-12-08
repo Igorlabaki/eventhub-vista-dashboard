@@ -5,13 +5,13 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { ErrorPage } from "@/components/ErrorPage";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { LinkTreeShareActions } from "@/components/venue/LinkTreeShareActions";
+import { LinkTreeShareActions, VenueLinkShareActions } from "@/components/venue/LinkTreeShareActions";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { useToast } from "@/hooks/use-toast";
 import { useListFilterState } from "@/hooks/useListFilterState";
 import { handleBackendError } from "@/lib/error-handler";
-import { VENUE_LINK_LABEL, type VenueLinkKind } from "@/lib/venue-link";
+import { VENUE_LINK_LABEL, venueMapHref, type VenueLinkKind } from "@/lib/venue-link";
 import { saoPauloMonthKey } from "@/lib/public-surface";
 import { venueService, type PublicVenueLinks, type VenueLinkStats } from "@/services/venue.service";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
@@ -33,6 +33,7 @@ export type PanelLink = {
     label: string;
     visible: boolean;
     created: boolean;
+    href: string | null;
 };
 
 export function pinPanelLinks(rows: PanelLink[]): PanelLink[] {
@@ -42,28 +43,35 @@ export function pinPanelLinks(rows: PanelLink[]): PanelLink[] {
     return [...(top ? [top] : []), ...middle, ...(bottom ? [bottom] : [])];
 }
 
-export function panelLinksFromHouse(house: Pick<PublicVenueLinks, "links" | "usedKinds" | "tourVideoUrl" | "mapQuery">): PanelLink[] {
-    const labels = new Map(house.links.map((link) => [link.kind, link.label]));
-    const visible = new Set(house.links.map((link) => link.kind));
+export function panelLinksFromHouse(house: Pick<PublicVenueLinks, "links" | "usedKinds" | "linkHrefs" | "tourVideoUrl" | "mapQuery">): PanelLink[] {
+    const publicLinks = new Map(house.links.map((link) => [link.kind, link]));
+    const mapQuery = house.mapQuery?.trim();
+    const tourVideoUrl = house.tourVideoUrl?.trim();
+    const placeHrefs = new Map([
+        [LINK_TREE_TOP, tourVideoUrl],
+        [LINK_TREE_BOTTOM, venueMapHref(mapQuery)],
+    ]);
     const known = house.usedKinds ?? house.links.map((link) => link.kind);
     const created = new Set(known);
     const kinds = [...known];
     for (const kind of INTERNAL_LINK_TREE_KINDS) {
         if (!kinds.includes(kind)) kinds.push(kind);
     }
-    if (house.tourVideoUrl?.trim() && !kinds.includes(LINK_TREE_TOP)) kinds.unshift(LINK_TREE_TOP);
-    if (house.mapQuery?.trim() && !kinds.includes(LINK_TREE_BOTTOM)) kinds.push(LINK_TREE_BOTTOM);
+    if (tourVideoUrl && !kinds.includes(LINK_TREE_TOP)) kinds.unshift(LINK_TREE_TOP);
+    if (mapQuery && !kinds.includes(LINK_TREE_BOTTOM)) kinds.push(LINK_TREE_BOTTOM);
     const seen = new Set<string>();
     const rows: PanelLink[] = [];
     for (const kind of kinds) {
         if (seen.has(kind)) continue;
         seen.add(kind);
-        const onPage = visible.has(kind) || (!created.has(kind) && linkTreePlaceFixed(kind));
+        const publicLink = publicLinks.get(kind);
+        const onPage = Boolean(publicLink) || (!created.has(kind) && linkTreePlaceFixed(kind));
         rows.push({
             kind,
-            label: labels.get(kind) ?? VENUE_LINK_LABEL[kind as VenueLinkKind] ?? kind,
+            label: publicLink?.label ?? VENUE_LINK_LABEL[kind as VenueLinkKind] ?? kind,
             visible: onPage,
             created: created.has(kind),
+            href: publicLink?.href?.trim() || house.linkHrefs?.[kind]?.trim() || placeHrefs.get(kind) || null,
         });
     }
     return pinPanelLinks(rows);
@@ -313,6 +321,7 @@ export function VenueLinkTreeView({
                                 <span className="sr-only">No link tree</span>
                             </TableHead>
                             <TableHead>Nome</TableHead>
+                            <TableHead className="w-0 px-2 sm:px-4">Ações</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -383,6 +392,9 @@ export function VenueLinkTreeView({
                                         <span className="mt-1 block text-sm font-normal text-muted-foreground">{linkMetricText(row.kind, stats)}</span>
                                     ) : null}
                                 </TableCell>
+                                <TableCell className="px-2 sm:px-4">
+                                    {row.href ? <VenueLinkShareActions url={row.href} label={row.label} /> : null}
+                                </TableCell>
                             </TableRow>
                             );
                         })}
@@ -411,7 +423,9 @@ export default function VenueLinkTree() {
     useEffect(() => {
         if (!id) return;
         let active = true;
+        setRows(null);
         setFailed(false);
+        setSaveState("idle");
         venueService
             .getVenueLinks(id)
             .then((data) => {
@@ -424,6 +438,7 @@ export default function VenueLinkTree() {
             });
         return () => {
             active = false;
+            pending.current = new Map();
         };
     }, [id]);
 
@@ -451,13 +466,17 @@ export default function VenueLinkTree() {
 
     const onReorder = (nextRows: PanelLink[]) => {
         if (!id || !rows || saveState === "saving") return;
+        const changes = pending.current;
         const kinds = nextRows.filter((row) => row.created).map((row) => row.kind);
         const previous = rows;
         setRows(nextRows);
         setSaveState("saving");
         void venueService.orderVenueLinks(id, kinds).then(
-            () => setSaveState("saved"),
+            () => {
+                if (pending.current === changes) setSaveState("saved");
+            },
             (error) => {
+                if (pending.current !== changes) return;
                 setRows(previous);
                 setSaveState("idle");
                 const { title, message } = handleBackendError(error, "Não foi possível salvar a ordem.");
@@ -468,7 +487,8 @@ export default function VenueLinkTree() {
 
     const onToggle = (kind: string) => {
         if (!id || !rows) return;
-        const next = queueVenueLinkVisible(pending.current, rows, kind, canEdit);
+        const changes = pending.current;
+        const next = queueVenueLinkVisible(changes, rows, kind, canEdit);
         if (!next.body) return;
         const previous = rows;
         const body = next.body;
@@ -480,12 +500,18 @@ export default function VenueLinkTree() {
             ? venueService.createVenueLink(id, save.create)
             : venueService.setVenueLinkVisible(id, save.visible);
         void request.then(
-            () => {
-                pending.current.delete(kind);
+            (data) => {
+                if (pending.current !== changes) return;
+                const href = data && (data.linkHrefs?.[kind] ?? data.links.find((link) => link.kind === kind)?.href);
+                if (href) {
+                    setRows((current) => current?.map((item) => (item.kind === kind ? { ...item, href } : item)) ?? null);
+                }
+                changes.delete(kind);
                 setSaveState("saved");
             },
             (error) => {
-                pending.current.delete(kind);
+                if (pending.current !== changes) return;
+                changes.delete(kind);
                 setRows(previous);
                 setSaveState("idle");
                 const { title, message } = handleBackendError(error, "Não foi possível salvar o link.");

@@ -17,6 +17,7 @@ interface FormLayoutProps<T extends FieldValues = FieldValues> {
   isEditing?: boolean;
   className?: string;
   onDelete?: () => Promise<void>;
+  archive?: boolean;
   entityName?: string;
   entityType?: string;
   isDeleting?: boolean;
@@ -37,6 +38,7 @@ export function FormLayout<T extends FieldValues = FieldValues>({
   isEditing = false,
   className = "",
   onDelete,
+  archive = false,
   entityName,
   entityType,
   isDeleting = false,
@@ -83,7 +85,7 @@ export function FormLayout<T extends FieldValues = FieldValues>({
                   onClick={handleDeleteClick}
                   disabled={isSubmitting || isDeleting}
                 >
-                  Deletar
+                  {archive ? "Arquivar" : "Deletar"}
                 </Button>
               )}
               {footerActions}
@@ -106,6 +108,7 @@ export function FormLayout<T extends FieldValues = FieldValues>({
           entityName={entityName || ""}
           entityType={entityType || ""}
           isPending={isDeleting}
+          archive={archive}
         />
       )}
     </div>

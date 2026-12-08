@@ -60,6 +60,7 @@ export type PublicVenueLinks = {
   tourVideoUrl?: string | null;
   canReorder: boolean;
   usedKinds?: string[];
+  linkHrefs?: Partial<Record<string, string>>;
   links: PublicVenueLink[];
 };
 

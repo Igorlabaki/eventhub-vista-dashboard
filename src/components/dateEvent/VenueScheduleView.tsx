@@ -1,19 +1,22 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { addMonths, format, isToday } from "date-fns";
+import { addMonths, format, isSameMonth, isToday, parseISO, startOfDay, startOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Calendar, type dateFnsLocalizer } from "react-big-calendar";
-import { CalendarDays, ChevronLeft, ChevronRight, Clock, ExternalLink, Pencil, Users, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, HelpCircle, X } from "lucide-react";
+import { VenueScheduleDetails } from "@/components/dateEvent/VenueScheduleDetails";
+import { ScheduleOpportunitiesPanel } from "./ScheduleOpportunitiesPanel";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetClose, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
-import { wallClockDateBr, wallClockTime } from "@/lib/wall-clock-datetime";
+import { wallClockTime } from "@/lib/wall-clock-datetime";
 import {
-  groupScheduleMonth, scheduleDayKey, scheduleDayLabel, scheduleTimeRange, scheduleType,
-  scheduleTypes, type ScheduleEvent,
+  adjacentScheduleDay, groupScheduleMonth, scheduleDayKey, scheduleDayLabel, scheduleTimeRange, scheduleType,
+  scheduleTypes, createOpportunitySelection, type ScheduleEvent, type OpportunitySelection,
 } from "@/lib/venue-schedule";
 import type { DateEvent } from "@/types/dateEvent";
 import "@/styles/venue-schedule.css";
@@ -25,22 +28,46 @@ type ScheduleProps = {
   error: string | null;
   hasInvalidEvents: boolean;
   onRetry: () => void;
-  onOpenEvent: (proposalId: string) => void;
+  permissions?: readonly string[];
   onEdit?: (event: DateEvent) => void;
+  opportunities?: {
+    userId: string;
+    venueId: string;
+    selection?: OpportunitySelection;
+    revision: number;
+    onChange: (value?: OpportunitySelection) => void;
+  };
 };
 
 type ScheduleMode = "month" | "list";
 type ScheduleFilter = "all" | keyof typeof scheduleTypes;
 
 const weekdays = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+const saoPauloDay = new Intl.DateTimeFormat("sv-SE", {
+  year: "numeric", month: "2-digit", day: "2-digit", timeZone: "America/Sao_Paulo",
+});
 
 const MonthActions = createContext<{
   selectedId?: string;
   selectEvent: (event: ScheduleEvent, trigger: HTMLButtonElement) => void;
   showMore: (day: Date, trigger: HTMLButtonElement) => void;
+  canOpenDay: (day: Date) => boolean;
+  openDay: (day: Date, trigger?: HTMLElement) => void;
 } | null>(null);
 
 function MonthDate({ date, label }: { date: Date; label: string }) {
+  const actions = useContext(MonthActions);
+  if (actions?.canOpenDay(date)) {
+    return <button
+      type="button"
+      className="venue-schedule-date venue-schedule-free-day"
+      data-opportunity-day={scheduleDayKey(date)}
+      aria-current={isToday(date) ? "date" : undefined}
+      aria-label={`Ver orçamentos para ${scheduleDayLabel(date)}`}
+      aria-haspopup="dialog"
+      onClick={(event) => { event.stopPropagation(); actions.openDay(date, event.currentTarget); }}
+    >{label}</button>;
+  }
   return <span className="venue-schedule-date" aria-current={isToday(date) ? "date" : undefined}>{label}</span>;
 }
 
@@ -132,7 +159,7 @@ function ScheduleRows({ events, date, selectedId, onSelect }: {
   events: ScheduleEvent[];
   date: Date;
   selectedId?: string;
-  onSelect: (event: ScheduleEvent, trigger: HTMLButtonElement) => void;
+  onSelect: (event: ScheduleEvent, trigger: HTMLButtonElement, day: Date) => void;
 }) {
   return (
     <ul className="divide-y divide-border">
@@ -145,7 +172,7 @@ function ScheduleRows({ events, date, selectedId, onSelect }: {
               selectedId === event.id && "bg-primary/10"
             )}
             aria-pressed={selectedId === event.id}
-            onClick={(e) => onSelect(event, e.currentTarget)}
+            onClick={(e) => onSelect(event, e.currentTarget, date)}
           >
             <span className="text-xs tabular-nums text-muted-foreground">{scheduleTimeRange(event, date)}</span>
             <span className="col-start-1 row-start-2 break-words font-medium lg:col-start-2 lg:row-start-1">{event.title}</span>
@@ -158,18 +185,21 @@ function ScheduleRows({ events, date, selectedId, onSelect }: {
 }
 
 export function VenueScheduleView({
-  localizer, events, loading, error, hasInvalidEvents, onRetry, onOpenEvent, onEdit,
+  localizer, events, loading, error, hasInvalidEvents, onRetry, permissions, onEdit, opportunities,
 }: ScheduleProps) {
-  const [date, setDate] = useState(() => new Date());
-  const [preferredMode, setPreferredMode] = useState<ScheduleMode>();
+  const [date, setDate] = useState(() => opportunities?.selection ? parseISO(opportunities.selection.date) : new Date());
+  const [preferredMode, setPreferredMode] = useState<ScheduleMode | undefined>(() => opportunities?.selection ? "month" : undefined);
   const [filter, setFilter] = useState<ScheduleFilter>("all");
-  const [selectedId, setSelectedId] = useState<string>();
+  const [selection, setSelection] = useState<{ id: string; day: Date }>();
+  const selectedId = selection?.id;
   const [overflowDay, setOverflowDay] = useState<Date>();
   const isMobile = useIsMobile();
   const mode = preferredMode ?? (isMobile ? "list" : "month");
   const month = useRef<HTMLHeadingElement>(null);
   const sheetTitle = useRef<HTMLHeadingElement>(null);
+  const detailsScroll = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLElement | null>(null);
+  const grid = useRef<HTMLDivElement>(null);
   const todayGroup = useRef<HTMLElement>(null);
   const [goToToday, setGoToToday] = useState(0);
 
@@ -178,6 +208,15 @@ export function VenueScheduleView({
     [events, filter]
   );
   const groups = useMemo(() => groupScheduleMonth(filteredEvents, date), [filteredEvents, date]);
+  const rankingEnabled = Boolean(opportunities);
+  const occupiedDays = useMemo(() => {
+    if (!rankingEnabled) return new Set<string>();
+    const first = startOfMonth(date);
+    const next = addMonths(first, 1);
+    return new Set(groupScheduleMonth(events.filter(
+      ({ start, end }) => end > start && end > first && start < next,
+    ), first).map((group) => scheduleDayKey(group.date)));
+  }, [events, date, rankingEnabled]);
   const inMonth = new Set(groups.flatMap((group) => group.events.map((event) => event.id)));
   const selected = filteredEvents.find((event) => event.id === selectedId && inMonth.has(event.id));
   const overflow = overflowDay && groupScheduleMonth(filteredEvents, overflowDay)
@@ -188,64 +227,73 @@ export function VenueScheduleView({
   }, [goToToday]);
 
   // Reconcile selection with the current period, filter and loaded data.
-  if (selectedId && !selected && !loading) setSelectedId(undefined);
+  if (selectedId && !selected && !loading) setSelection(undefined);
 
   const useSheet = mode === "month" || isMobile;
   const detailOpen = Boolean(selected && useSheet && !loading && !error);
-  const sheetOpen = Boolean(detailOpen || overflow);
+  const saved = opportunities?.selection;
+  const ranking = saved && opportunities && (saved.exact && saved.revision === opportunities.revision ? saved
+    : createOpportunitySelection(saved.date, opportunities.revision, Boolean(saved.nearby)));
+  const rankingOpen = Boolean(ranking && mode === "month" && !loading && !error);
+  const sheetOpen = Boolean(detailOpen || overflow || rankingOpen);
+  const detailDay = detailOpen && !rankingOpen ? selection?.day : undefined;
+  const previous = detailDay && adjacentScheduleDay(filteredEvents, detailDay, -1);
+  const next = detailDay && adjacentScheduleDay(filteredEvents, detailDay, 1);
+  const today = saoPauloDay.format(new Date());
+  const dayButton = (key: string) => grid.current?.querySelector<HTMLElement>(`[data-opportunity-day="${key}"]`);
+  const canOpenDay = (day: Date) => Boolean(opportunities && day.getMonth() === date.getMonth()
+    && day.getFullYear() === date.getFullYear() && scheduleDayKey(day) >= today && !occupiedDays.has(scheduleDayKey(day)));
+  const openDay = (day: Date, button?: HTMLElement) => {
+    if (!opportunities || !canOpenDay(day)) return;
+    const key = scheduleDayKey(day);
+    trigger.current = button ?? dayButton(key) ?? null;
+    setSelection(undefined);
+    setOverflowDay(undefined);
+    if (saved?.date !== key) opportunities.onChange(createOpportunitySelection(key, opportunities.revision));
+  };
 
   useEffect(() => {
     if (detailOpen && overflowDay) sheetTitle.current?.focus();
   }, [detailOpen, overflowDay]);
   const closeDetails = () => {
-    setSelectedId(undefined);
+    setSelection(undefined);
     setOverflowDay(undefined);
+    if (saved) opportunities?.onChange();
   };
-  const selectEvent = (event: ScheduleEvent, button: HTMLButtonElement) => {
+  const selectEvent = (event: ScheduleEvent, button: HTMLButtonElement, day?: Date) => {
     if (!overflowDay) trigger.current = button;
-    if (!inMonth.has(event.id)) setDate(event.start);
-    setSelectedId(event.id);
+    const eventDay = day ?? (inMonth.has(event.id) && event.start < startOfMonth(date)
+      ? startOfMonth(date) : startOfDay(event.start));
+    if (!isSameMonth(date, eventDay)) setDate(eventDay);
+    setSelection({ id: event.id, day: eventDay });
+  };
+  const navigateDetails = (target: typeof next) => {
+    if (!target) return;
+    if (!isSameMonth(date, target.day)) setDate(target.day);
+    setOverflowDay(undefined);
+    setSelection({ id: target.event.id, day: target.day });
+    detailsScroll.current?.scrollTo({ top: 0 });
   };
   const changeDate = (next: Date) => {
     setDate(next);
     setOverflowDay(undefined);
+    if (saved) opportunities?.onChange();
   };
   const showMore = (day: Date, button: HTMLButtonElement) => {
     trigger.current = button;
-    setSelectedId(undefined);
+    setSelection(undefined);
     setOverflowDay(day);
   };
   const monthLabel = format(date, "MMMM 'de' yyyy", { locale: ptBR });
 
-  const proposalId = selected?.resource.proposalId;
   const details = selected && (
     <div className="space-y-4">
       <TypeBadge event={selected} />
-      <dl className="space-y-3 border-t pt-4 text-sm">
-        <div className="flex items-center gap-2">
-          <dt><CalendarDays aria-hidden className="size-4" /><span className="sr-only">Data</span></dt>
-          <dd>{wallClockDateBr(selected.resource.startDate)}{scheduleDayKey(selected.start) !== scheduleDayKey(selected.end) && ` a ${wallClockDateBr(selected.resource.endDate)}`}</dd>
-        </div>
-        <div className="flex items-center gap-2">
-          <dt><Clock aria-hidden className="size-4" /><span className="sr-only">Horário</span></dt>
-          <dd>{wallClockTime(selected.resource.startDate)} – {wallClockTime(selected.resource.endDate)}</dd>
-        </div>
-        {selected.resource.proposal?.guestNumber != null && (
-          <div className="flex items-center gap-2">
-            <dt><Users aria-hidden className="size-4" /><span className="sr-only">Convidados</span></dt>
-            <dd>{selected.resource.proposal.guestNumber} convidados</dd>
-          </div>
-        )}
-      </dl>
-      {proposalId ? (
-        <Button variant="outline" onClick={() => onOpenEvent(proposalId)}>
-          <ExternalLink aria-hidden className="size-4" /> Abrir evento
-        </Button>
-      ) : onEdit && (
-        <Button variant="outline" onClick={() => { closeDetails(); onEdit(selected.resource); }}>
-          <Pencil aria-hidden className="size-4" /> Editar data
-        </Button>
-      )}
+      <VenueScheduleDetails
+        event={selected}
+        permissions={permissions}
+        onEdit={onEdit && (() => { closeDetails(); onEdit(selected.resource); })}
+      />
     </div>
   );
 
@@ -281,7 +329,11 @@ export function VenueScheduleView({
             {(["month", "list"] as const).map((view) => (
               <Button
                 key={view} size="sm" variant={mode === view ? "default" : "ghost"} aria-pressed={mode === view}
-                onClick={() => { setPreferredMode(view); setOverflowDay(undefined); }}
+                onClick={() => {
+                  setPreferredMode(view);
+                  setOverflowDay(undefined);
+                  if (saved) opportunities?.onChange();
+                }}
               >{view === "month" ? "Mês" : "Lista"}</Button>
             ))}
           </div>
@@ -303,8 +355,8 @@ export function VenueScheduleView({
             </p>
           )}
           {mode === "month" ? (
-            <Card className="min-w-0 p-2 sm:p-4">
-              <MonthActions.Provider value={{ selectedId: selected?.id, selectEvent, showMore }}>
+            <Card ref={grid} className="min-w-0 p-2 sm:p-4">
+              <MonthActions.Provider value={{ selectedId: selected?.id, selectEvent, showMore, canOpenDay, openDay }}>
                 <Calendar
                   localizer={localizer}
                   culture="pt-BR"
@@ -317,6 +369,10 @@ export function VenueScheduleView({
                   toolbar={false}
                   drilldownView={null}
                   doShowMoreDrillDown={false}
+                  selectable={rankingEnabled ? "ignoreEvents" : false}
+                  onSelectSlot={({ start, action }) => {
+                    if (action === "click") openDay(start);
+                  }}
                   onNavigate={changeDate}
                   formats={{ weekdayFormat: (day: Date) => weekdays[day.getDay()] }}
                   components={monthComponents}
@@ -356,25 +412,91 @@ export function VenueScheduleView({
       <Sheet open={sheetOpen} onOpenChange={(open) => { if (!open) closeDetails(); }}>
         <SheetContent
           hideClose
-          className="w-full overflow-y-auto motion-reduce:animate-none sm:max-w-md"
+          className={cn("w-full motion-reduce:animate-none sm:max-w-md", detailDay
+            ? "flex flex-col gap-0 overflow-hidden" : "overflow-y-auto")}
           overlayClassName="motion-reduce:animate-none"
-          aria-describedby={undefined}
+          {...(!rankingOpen && { "aria-describedby": undefined })}
+          onKeyDown={(event) => {
+            if (!detailDay || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            navigateDetails(event.key === "ArrowLeft" ? previous : next);
+          }}
+          onOpenAutoFocus={(event) => {
+            if (!rankingOpen || !ranking) return;
+            trigger.current ??= dayButton(ranking.date) ?? null;
+            event.preventDefault();
+            sheetTitle.current?.focus();
+          }}
           onCloseAutoFocus={(e) => {
             e.preventDefault();
-            const opener = trigger.current;
+            const opener = trigger.current ?? (saved && dayButton(saved.date));
             if (opener?.isConnected && opener.getClientRects().length) opener.focus();
             else month.current?.focus();
           }}
         >
-          <SheetHeader className="mb-4 flex-row items-start justify-between gap-4 space-y-0 text-left">
-            <SheetTitle ref={sheetTitle} tabIndex={-1} className={cn("min-w-0 break-words", !detailOpen && "capitalize")}>
-              {detailOpen ? selected?.title : overflow && scheduleDayLabel(overflow.date)}
-            </SheetTitle>
+          <SheetHeader className="mb-4 shrink-0 flex-row items-start justify-between gap-4 space-y-0 text-left">
+            <div className="min-w-0">
+              <div className="flex items-center gap-1">
+                <SheetTitle ref={sheetTitle} tabIndex={-1} className={cn("min-w-0 break-words", !detailOpen && !rankingOpen && "capitalize")}>
+                  {rankingOpen ? "Sugestões de orçamentos"
+                    : detailOpen ? selected?.title : overflow && scheduleDayLabel(overflow.date)}
+                </SheetTitle>
+                {rankingOpen && ranking && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0 text-muted-foreground" aria-label="Como é calculada a ordem das sugestões?">
+                        <HelpCircle aria-hidden className="size-4" />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" align="end" collisionPadding={16} className="max-w-72 space-y-2 px-3 py-2">
+                      <p>Orçamentos sem pendências de valor, horário ou composição aparecem primeiro. Dentro de cada grupo, a maior pontuação vem primeiro.</p>
+                      <ul className="list-disc space-y-1 pl-4">
+                        <li>Visita nos últimos 60 dias vale 45 pontos. Visita mais antiga vale 20. Se o cliente já conhece o espaço e o pedido não tem visita registrada, vale 10.</li>
+                        <li>Pedidos feitos há até 21, 45 ou 60 dias valem 30, 20 ou 10 pontos, respectivamente.</li>
+                        <li>Para pedidos do dia selecionado, orçamentos a partir do mínimo que ficam até 1,5 vez o valor de referência da data valem 20 pontos. Até 2 vezes, valem 14. Acima disso, valem 8.</li>
+                        <li>Em espaços com esse critério, eventos corporativos de até 60 convidados ganham 5 pontos.</li>
+                      </ul>
+                      <p>No empate, vêm primeiro os pedidos de data mais próxima e, depois, os mais recentes.</p>
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+              </div>
+              {rankingOpen && ranking && (
+                <SheetDescription className="mt-1">
+                  Pedidos de orçamento em aberto para {format(parseISO(ranking.date), "dd/MM")}.
+                </SheetDescription>
+              )}
+            </div>
             <SheetClose asChild>
               <Button variant="ghost" size="icon" aria-label="Fechar painel" className="shrink-0"><X aria-hidden className="size-4" /></Button>
             </SheetClose>
           </SheetHeader>
-          {detailOpen ? details : overflow && <ScheduleRows events={overflow.events} date={overflow.date} onSelect={selectEvent} />}
+          {rankingOpen && opportunities && ranking ? (
+            <ScheduleOpportunitiesPanel userId={opportunities.userId} venueId={opportunities.venueId}
+              selection={ranking} onChange={opportunities.onChange} />
+          ) : detailDay ? (
+            <>
+              <div ref={detailsScroll} className="-mx-6 min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-4">
+                {details}
+              </div>
+              <footer className="flex shrink-0 items-center justify-between gap-3 border-t pt-4" aria-label="Navegação entre datas da agenda">
+                <Button type="button" variant="outline" size="icon" aria-label="Data marcada anterior"
+                  aria-keyshortcuts="ArrowLeft" aria-disabled={!previous}
+                  className="shrink-0 aria-disabled:opacity-50" onClick={() => navigateDetails(previous)}>
+                  <ChevronLeft aria-hidden className="size-4" />
+                </Button>
+                <span className="text-sm tabular-nums text-muted-foreground" aria-live="polite" aria-atomic="true">
+                  <span className="sr-only">{selected?.title}, </span>{format(detailDay, "dd/MM/yyyy")}
+                </span>
+                <Button type="button" variant="outline" size="icon" aria-label="Próxima data marcada"
+                  aria-keyshortcuts="ArrowRight" aria-disabled={!next}
+                  className="shrink-0 aria-disabled:opacity-50" onClick={() => navigateDetails(next)}>
+                  <ChevronRight aria-hidden className="size-4" />
+                </Button>
+              </footer>
+            </>
+          ) : overflow && <ScheduleRows events={overflow.events} date={overflow.date} onSelect={selectEvent} />}
         </SheetContent>
       </Sheet>
     </div>

@@ -1,5 +1,9 @@
 import { chosenServiceHours, explicitStayHours, sameDayEventHours, serviceHourFieldError } from "@/lib/event-duration";
 import { DashboardServiceChoices } from "@/components/proposal/DashboardServiceChoices";
+import { ServiceMenuEditor } from "@/components/service/ServiceMenuEditor";
+import { ServiceAddOnsEditor } from "@/components/service/ServiceAddOnsEditor";
+import { ServiceArtworkEditor } from "@/components/service/ServiceArtworkEditor";
+import type { ServiceAddOn, ServiceArtwork, ServiceMenu } from "@/types/service";
 import { requiredServiceIds } from "@/lib/required-service-ids";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -47,9 +51,12 @@ import { wallClockDateIso, wallClockTime } from "@/lib/wall-clock-datetime";
 import { buildQuoteInput } from "@/lib/proposal-quote-input";
 import { chosenServiceCourtesy, courtesyInputFromLines, wholeGuestNumber, withoutKey } from "@/lib/service-courtesy";
 import { useProposalQuote } from "@/hooks/proposal/queries/quote";
+import { useRentalChoices } from "@/hooks/venue/queries/rentalCategories";
+import { RENTAL_UNIT_LABELS } from "@/services/rental-categories.service";
 import { NegotiatedPriceField, negotiatedPriceCents } from "@/components/proposal/NegotiatedPriceField";
 import { ExtraHourCourtesyField, extraHourCourtesyError } from "@/components/proposal/ExtraHourCourtesyField";
 import { GuestExemptionField, HalfGuestField, guestSplitError, showsGuestSplit } from "@/components/proposal/GuestExemptionField";
+import { usePriceConfirmation } from "@/components/proposal/ProposalPriceConfirmation";
 import { ProposalQuoteSummary } from "@/components/proposal/ProposalQuoteSummary";
 import { applyDiscount, formatDiscountPercent, parseDiscountInput } from "@/lib/proposal-discount";
 
@@ -84,7 +91,7 @@ const editProposalSchema = (generalDetailsOnly: boolean) => z.object({
     type: z.nativeEnum(ProposalType),
     eventCategory: z.nativeEnum(EventCategory).optional(),
     trafficSource: z.nativeEnum(TrafficSource),
-    totalAmountInput: z.string().min(generalDetailsOnly ? 0 : 1, "Valor total é obrigatório"),
+    totalAmountInput: z.string(),
     serviceIds: z.array(z.string()).default([]),
     date: z.string().min(generalDetailsOnly ? 0 : 1, "Data do evento é obrigatória"),
     checkoutDay: z.string(),
@@ -107,6 +114,12 @@ export default function ProposalEdit() {
   const [serviceHoursInput, setServiceHoursInput] = useState<Record<string, string>>({});
   const [serviceHourErrors, setServiceHourErrors] = useState<Record<string, string>>({});
   const [serviceCourtesyInput, setServiceCourtesyInput] = useState<Record<string, string>>({});
+  const [serviceMenus, setServiceMenus] = useState<Record<string, ServiceMenu>>({});
+  const [addOnEdits, setAddOnEdits] = useState<Record<string, ServiceAddOn[]>>({});
+  const [galleryEdits, setGalleryEdits] = useState<Record<string, ServiceArtwork[]>>({});
+  const [artworkUploads, setArtworkUploads] = useState<Record<string, boolean>>({});
+  const uploadingArtwork = Object.values(artworkUploads).some(Boolean);
+  const [attendanceEdits, setAttendanceEdits] = useState<Record<string, { attended?: number; half: number }>>({});
   const [extraPrice, setExtraPrice] = useState<string | undefined>();
   const [servicePrices, setServicePrices] = useState<Record<string, string | undefined>>({});
   const [extraCourtesy, setExtraCourtesy] = useState("");
@@ -118,9 +131,16 @@ export default function ProposalEdit() {
   const [showOptions, setShowOptions] = useState(() => new URLSearchParams(window.location.search).get("opcoes") === "1");
   const optionSet = currentProposal?.optionSet;
   const generalDetailsOnly = Boolean(optionSet?.publishedRevision || (optionSet?.draftOptionCount ?? 0) > 1);
+  const rentalChoices = useRentalChoices(currentProposal?.venueId, false, currentProposal?.id === id);
+  const [categoryOverride, setCategoryOverride] = useState<{ proposalId?: string; categoryId: string }>();
+  const override = categoryOverride?.proposalId === id ? categoryOverride?.categoryId : undefined;
+  const rentalCategoryId = override || currentProposal?.rentalCategoryId || undefined;
+  const selectedCategory = rentalChoices.data?.find((category) => category.id === rentalCategoryId);
+  const canChangeCategory = !optionSet?.publishedRevision && !currentProposal?.approved && !currentProposal?.paid &&
+    !currentProposal?.termsAccepted && !(Number(currentProposal?.amountPaid) > 0);
   const savedStartDay = currentProposal?.startDate ? wallClockDateIso(currentProposal.startDate) : "";
   const savedEndDay = currentProposal?.endDate ? wallClockDateIso(currentProposal.endDate) : "";
-  const isStay = Boolean(
+  const isStay = selectedCategory?.stay ?? currentProposal?.rentalPricing?.stay ?? Boolean(
     (selectedVenue?.id === currentProposal?.venueId && selectedVenue?.hasOvernightStay) ||
     currentProposal?.type === ProposalType.OVERNIGHT ||
     (savedStartDay && savedEndDay > savedStartDay),
@@ -188,6 +208,10 @@ export default function ProposalEdit() {
       setServiceHoursInput(hours);
       setServiceHourErrors({});
       setServiceCourtesyInput(courtesyInputFromLines(currentProposal.proposalServices || []));
+      setServiceMenus({});
+      setAddOnEdits({});
+      setGalleryEdits({});
+      setAttendanceEdits({});
       setExtraPrice(currentProposal.extraHourPriceCents ? (currentProposal.extraHourPriceCents / 100).toFixed(2).replace(".", ",") : undefined);
       setServicePrices(Object.fromEntries((currentProposal.proposalServices ?? []).flatMap((line) =>
         line.negotiatedPrice && line.unitPrice ? [[line.serviceId, line.unitPrice.toFixed(2).replace(".", ",")]] : [])));
@@ -208,6 +232,20 @@ export default function ProposalEdit() {
 
   const guestNumberValue = form.watch("data.guestNumber");
   const selectedServiceIds = form.watch("data.serviceIds");
+  const serviceAddOns = Object.fromEntries(selectedServiceIds.flatMap((serviceId) => {
+    const items = addOnEdits[serviceId] ?? currentProposal?.proposalServices?.find((line) => line.serviceId === serviceId)?.addOns;
+    return items ? [[serviceId, items]] : [];
+  }));
+  const serviceAttendance = selectedServiceIds.flatMap((serviceId) => {
+    const edit = attendanceEdits[serviceId];
+    if (edit) return [{ serviceId, ...edit }];
+    const saved = currentProposal?.proposalServices?.find((line) => line.serviceId === serviceId);
+    return saved?.halfQuantity == null ? [] : [{
+      serviceId,
+      attended: saved.manualAttendance ? saved.quantity ?? undefined : undefined,
+      half: saved.halfQuantity,
+    }];
+  });
   const dateValue = form.watch("data.date");
   const checkoutDayValue = form.watch("data.checkoutDay");
   const startHourValue = form.watch("data.startHour");
@@ -215,7 +253,8 @@ export default function ProposalEdit() {
   const typeValue = form.watch("data.type");
   const totalAmountValue = form.watch("data.totalAmountInput");
   const isBarter = typeValue === ProposalType.BARTER;
-  const pricingModel = selectedVenue?.id === currentProposal?.venueId ? selectedVenue?.pricingModel : undefined;
+  const pricingModel = selectedCategory?.unit ?? currentProposal?.rentalPricing?.unit ??
+    (selectedVenue?.id === currentProposal?.venueId ? selectedVenue?.pricingModel : undefined);
   const canExemptGuests = showsGuestSplit(pricingModel, isBarter);
   const exemptGuestCount = canExemptGuests && guestExemption !== ""
     ? Number(guestExemption) : currentProposal?.exemptGuestCount ? 0 : undefined;
@@ -225,7 +264,7 @@ export default function ProposalEdit() {
   const eventHours = isStay
     ? explicitStayHours(dateValue, checkoutDayValue, startHourValue, endHourValue)
     : sameDayEventHours(dateValue, startHourValue, endHourValue);
-  const standardHours = Number(selectedVenue?.standardEventDuration ?? 0);
+  const standardHours = rentalCategoryId && !selectedCategory?.usesCurrentPricing ? 0 : Number(selectedVenue?.standardEventDuration ?? 0);
   const canOfferExtraCourtesy = canExemptGuests && !isStay && standardHours > 0;
   const availableExtraHours = canOfferExtraCourtesy ? Math.max(0, (eventHours ?? 0) - standardHours) : 0;
   const extraHourCourtesyQuantity = canOfferExtraCourtesy && extraCourtesy !== "" ? Number(extraCourtesy) : undefined;
@@ -248,6 +287,7 @@ export default function ProposalEdit() {
     exemptGuestCount,
     halfGuestCount,
     venueId: currentProposal?.venueId || "",
+    rentalCategoryId,
     date: dateValue,
     checkoutDay: isStay ? checkoutDayValue : undefined,
     startHour: startHourValue,
@@ -259,9 +299,12 @@ export default function ProposalEdit() {
     serviceHoursInput,
     serviceCourtesyInput,
   });
-  const { quote, isUpdating, error: quoteError } = useProposalQuote(isBarter ? null : quoteInput);
+  const { quote, isUpdating, error: quoteError } = useProposalQuote(isBarter || !quoteInput ? null : {
+    ...quoteInput, serviceAttendance, serviceAddOns,
+  });
   const extraQuotePending = Boolean(extraError || priceError || ((extraHourCourtesyQuantity !== undefined ||
-    extraHourPriceCents !== undefined || negotiatedServicePrices?.length) && (isUpdating || !quote || quoteError)));
+    extraHourPriceCents !== undefined || negotiatedServicePrices?.length || Object.keys(attendanceEdits).length ||
+    Object.keys(addOnEdits).length) && (isUpdating || !quote || quoteError)));
   const courtesy = chosenServiceCourtesy({
     services: services ?? [],
     selectedIds: selectedServiceIds,
@@ -274,11 +317,18 @@ export default function ProposalEdit() {
     ? applyDiscount(quote.totalAmount, discount.percent).totalAmount
     : null;
   const savedTotal = currentProposal?.totalAmount;
-  const saveNotice =
-    discountedTotal !== null && savedTotal != null &&
-    Number(totalAmountValue) === savedTotal && discountedTotal !== savedTotal
-      ? `Ao salvar sem mudar o Total, o valor passa para ${discountedTotal.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}.`
-      : null;
+  const manualOnly = handleBackendError(quoteError, "").message ===
+    "Este espaço não calcula o orçamento sozinho. Informe o Total.";
+  const manual = manualOnly || (!discountTouched && !!totalAmountValue && Number(totalAmountValue) !== savedTotal);
+  const proposedTotal = manual ? Number(totalAmountValue) : discountedTotal;
+  const needsQuote = !generalDetailsOnly && !isBarter;
+  const priceUnavailable = needsQuote && (!quoteInput || isUpdating || Boolean(discount.error) ||
+    (manualOnly ? !totalAmountValue : !quote || !!quoteError));
+  const confirmation = usePriceConfirmation(currentProposal?.id,
+    needsQuote && !priceUnavailable && savedTotal != null && proposedTotal != null
+      ? { savedCents: Math.round(savedTotal * 100), proposedCents: Math.round(proposedTotal * 100), manual }
+      : null);
+  const priceBlocked = priceUnavailable || confirmation.pending;
 
   useEffect(() => {
     if (!discountTouched || discountedTotal === null) return;
@@ -329,7 +379,7 @@ export default function ProposalEdit() {
       setServiceHourErrors(hourErrors);
       return;
     }
-    if (Object.keys(courtesy.errors).length > 0) return;
+    if (priceBlocked || Object.keys(courtesy.errors).length > 0 || uploadingArtwork) return;
     if ((!isBarter && discount.error) || exemptionError || extraQuotePending || (canExemptGuests && (exemptGuestCount !== undefined || halfGuestCount !== undefined) && (isUpdating || !quote || !!quoteError))) return;
 
     try {
@@ -340,6 +390,7 @@ export default function ProposalEdit() {
           completeCompanyName: data.data.completeCompanyName,
           ...(isStay ? { startDay: date, endDay: checkoutDay } : { date }),
           venueId: currentProposal?.venueId || '',
+          ...(rentalCategoryId ? { rentalCategoryId } : {}),
           endHour: data.data.endHour,
           whatsapp: data.data.whatsapp,
           startHour: data.data.startHour,
@@ -352,11 +403,17 @@ export default function ProposalEdit() {
           description: data.data.description,
           knowsVenue: data.data.knowsVenue,
           email: data.data.email.trim() === "" ? null : data.data.email.trim(),
-          totalAmountInput: data.data.totalAmountInput,
+          totalAmountInput: manualOnly && confirmation.decision?.action === "keep"
+            ? String(savedTotal) : data.data.totalAmountInput,
+          ...(!manualOnly && confirmation.decision ? { priceDecision: confirmation.decision } : {}),
           discountPercent: isBarter ? 0 : discount.percent,
           serviceIds: data.data.serviceIds,
           serviceHours,
           ...(courtesy.serviceCourtesy.length > 0 ? { serviceCourtesy: courtesy.serviceCourtesy } : {}),
+          ...(Object.keys(serviceMenus).length ? { serviceMenus } : {}),
+          ...(Object.keys(attendanceEdits).length ? { serviceAttendance } : {}),
+          ...(Object.keys(addOnEdits).length ? { serviceAddOns } : {}),
+          ...(Object.keys(galleryEdits).length ? { serviceGalleries: galleryEdits } : {}),
           type: data.data.type,
           eventCategory: eventCategoryForPayload(data.data.type, data.data.eventCategory),
           trafficSource: data.data.trafficSource,
@@ -390,6 +447,7 @@ export default function ProposalEdit() {
         whatsapp: data.whatsapp,
         description: data.description,
         knowsVenue: data.knowsVenue,
+        ...(override ? { rentalCategoryId: override } : {}),
         eventCategory: data.type === ProposalType.EVENT ? data.eventCategory : undefined,
         trafficSource: data.trafficSource,
       });
@@ -412,7 +470,8 @@ export default function ProposalEdit() {
           venueId={currentProposal.venueId}
           pricingModel={pricingModel}
           type={currentProposal.type}
-          standardHours={Number(selectedVenue?.standardEventDuration ?? 0)}
+          rentalCategoryId={currentProposal.rentalCategoryId ?? undefined}
+          standardHours={standardHours}
           services={services ?? []}
           onBack={() => { setShowOptions(false); void fetchProposalById(currentProposal.id); }}
         />
@@ -426,11 +485,34 @@ export default function ProposalEdit() {
           )}
           onSubmit={generalDetailsOnly ? saveGeneralDetails : onSubmit}
           submitLabel="Atualizar"
-          isSubmitting={isLoading || (!generalDetailsOnly && Boolean(extraQuotePending || exemptionError ||
+          customSubmitButton={priceBlocked ? (
+            <Button type="button" disabled className="bg-gray-200 px-6 font-semibold text-gray-600 disabled:opacity-100">Atualizar</Button>
+          ) : undefined}
+          isSubmitting={isLoading || priceBlocked || uploadingArtwork || (!generalDetailsOnly && Boolean(extraQuotePending || exemptionError ||
             (canExemptGuests && (exemptGuestCount !== undefined || halfGuestCount !== undefined) && (isUpdating || !quote || quoteError))))}
           isEditing={true}
         >
           <div className="space-y-6">
+            {(rentalCategoryId || (rentalChoices.data?.length ?? 0) > 0) && (
+              <label className="grid max-w-md gap-1.5 text-sm font-medium">Categoria de locação
+                <select className="h-10 rounded-md border border-input bg-background px-3" value={rentalCategoryId ?? ""}
+                  disabled={!canChangeCategory || !rentalChoices.data}
+                  onChange={(event) => {
+                    const chosen = rentalChoices.data?.find((category) => category.id === event.target.value);
+                    if (!chosen) return;
+                    setCategoryOverride({ proposalId: id, categoryId: chosen.id });
+                    form.setValue("data.type", chosen.proposalType, { shouldDirty: true });
+                    if (chosen.proposalType !== ProposalType.EVENT) form.setValue("data.eventCategory", undefined);
+                    setExtraPrice(undefined);
+                    setExtraCourtesy("");
+                    form.setValue("data.totalAmountInput", "", { shouldDirty: true });
+                  }}>
+                  {!rentalCategoryId && <option value="">Preço atual do espaço</option>}
+                  {rentalCategoryId && !selectedCategory && <option value={rentalCategoryId}>{currentProposal.rentalPricing?.name ?? "Categoria arquivada"}</option>}
+                  {rentalChoices.data?.map((category) => <option key={category.id} value={category.id}>{category.name} · {RENTAL_UNIT_LABELS[category.unit]}</option>)}
+                </select>
+              </label>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <FormField
                 control={form.control}
@@ -684,7 +766,7 @@ export default function ProposalEdit() {
               )}
             />
 
-            {!generalDetailsOnly && <>
+            {!generalDetailsOnly && !rentalCategoryId && <>
               <FormField
                 control={form.control}
                 name="data.type"
@@ -788,6 +870,41 @@ export default function ProposalEdit() {
                 )}
               </div>
 
+              {!isBarter && !currentProposal.approved && !currentProposal.termsAccepted && !currentProposal.paid &&
+                (services ?? []).filter((service) => selectedServiceIds.includes(service.id)).map((service) => {
+                  const saved = currentProposal.proposalServices?.find((line) => line.serviceId === service.id);
+                  const attendance = serviceAttendance.find((entry) => entry.serviceId === service.id);
+                  return <details key={service.id} className="rounded-md border p-3">
+                    <summary className="cursor-pointer text-sm font-medium">Personalizar {service.name}</summary>
+                    <div className="mt-3 space-y-3">
+                      {service.pricingType === "PER_PERSON" && <div className="grid gap-2 sm:grid-cols-2">
+                        <label>Pessoas atendidas
+                          <Input type="number" min={0} max={Number(guestNumberValue)} placeholder={guestNumberValue}
+                            value={attendance?.attended ?? ""} onChange={(event) => setAttendanceEdits((current) => ({
+                              ...current,
+                              [service.id]: { attended: event.target.value === "" ? undefined : Number(event.target.value), half: attendance?.half ?? 0 },
+                            }))} />
+                        </label>
+                        <label>Meias
+                          <Input type="number" min={0} max={attendance?.attended ?? Number(guestNumberValue)}
+                            value={attendance?.half ?? 0} onChange={(event) => setAttendanceEdits((current) => ({
+                              ...current, [service.id]: { attended: attendance?.attended, half: Number(event.target.value) },
+                            }))} />
+                        </label>
+                      </div>}
+                      <ServiceMenuEditor value={serviceMenus[service.id] ?? saved?.menu ?? service.menu ?? []}
+                        onChange={(menu) => setServiceMenus((current) => ({ ...current, [service.id]: menu }))} />
+                      <ServiceAddOnsEditor guestCount={Number(guestNumberValue)}
+                        value={serviceAddOns[service.id] ?? []}
+                        onChange={(items) => setAddOnEdits((current) => ({ ...current, [service.id]: items }))} />
+                      <ServiceArtworkEditor venueId={currentProposal.venueId} proposalId={currentProposal.id}
+                        value={galleryEdits[service.id] ?? saved?.gallery ?? service.gallery ?? []}
+                        onChange={(gallery) => setGalleryEdits((current) => ({ ...current, [service.id]: gallery }))}
+                        onBusy={(active) => setArtworkUploads((current) => ({ ...current, [service.id]: active }))} />
+                    </div>
+                  </details>;
+                })}
+
               <ProposalQuoteSummary
                 hasInput={!!quoteInput}
                 isBarter={isBarter}
@@ -815,9 +932,7 @@ export default function ProposalEdit() {
                     )}
                   </>
                 ) : null}
-                notice={(exemptGuestCount || extraHourCourtesyQuantity) && !discount.percent && totalAmountValue && Number(totalAmountValue) !== savedTotal
-                  ? "O Total informado manualmente será cobrado. Limpe o campo Total para cobrar o valor calculado com a isenção."
-                  : saveNotice}
+                priceConfirmation={confirmation.prompt}
                 discountInput={discountInput}
                 onDiscountChange={(value) => {
                   setDiscountInput(value);

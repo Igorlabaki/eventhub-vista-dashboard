@@ -20,7 +20,6 @@ describe("Carregamento da Agenda", () => {
         error={null}
         hasInvalidEvents={false}
         onRetry={() => {}}
-        onOpenEvent={() => {}}
       />
     );
 

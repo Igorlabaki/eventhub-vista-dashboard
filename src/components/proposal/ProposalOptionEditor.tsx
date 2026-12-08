@@ -8,6 +8,9 @@ import { Label } from "@/components/ui/label";
 import { handleBackendError } from "@/lib/error-handler";
 import { proposalOptionsService, type OptionEditorState, type ProposalOptionDraft } from "@/services/proposal-options.service";
 import { DashboardServiceChoices, type DashboardServiceChoice } from "./DashboardServiceChoices";
+import { ServiceMenuEditor } from "@/components/service/ServiceMenuEditor";
+import { ServiceAddOnsEditor } from "@/components/service/ServiceAddOnsEditor";
+import { ServiceArtworkEditor } from "@/components/service/ServiceArtworkEditor";
 import { GuestExemptionField, HalfGuestField, guestSplitError } from "./GuestExemptionField";
 import { ExtraHourCourtesyField, extraHourCourtesyError } from "./ExtraHourCourtesyField";
 import { NegotiatedPriceField, negotiatedPriceCents } from "./NegotiatedPriceField";
@@ -18,10 +21,11 @@ import { explicitStayHours, sameDayEventHours } from "@/lib/event-duration";
 import { requiredServiceIds } from "@/lib/required-service-ids";
 import type { ProposalType } from "@/types/proposal";
 
-export function ProposalOptionEditor({ proposalId, venueId, pricingModel, standardHours, type, services, onBack }: {
+export function ProposalOptionEditor({ proposalId, venueId, pricingModel, rentalCategoryId, standardHours, type, services, onBack }: {
   proposalId: string;
   venueId: string;
   pricingModel?: string;
+  rentalCategoryId?: string;
   standardHours: number;
   type: ProposalType;
   services: DashboardServiceChoice[];
@@ -31,6 +35,8 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, standa
   const [draft, setDraft] = useState<ProposalOptionDraft[]>([]);
   const [activeId, setActiveId] = useState("");
   const [busy, setBusy] = useState(false);
+  const [artworkUploads, setArtworkUploads] = useState<Record<string, boolean>>({});
+  const uploadingArtwork = Object.values(artworkUploads).some(Boolean);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [leaving, setLeaving] = useState(false);
@@ -64,7 +70,7 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, standa
   const perPerson = pricingModel === "PER_PERSON" || pricingModel === "PER_PERSON_HOUR";
   const extraHours = perPerson && !isStay && standardHours > 0 ? Math.max(0, (duration ?? 0) - standardHours) : 0;
   const dirty = state != null && JSON.stringify(draft) !== JSON.stringify(state.options);
-  const blocker = useBlocker(dirty || busy);
+  const blocker = useBlocker(dirty || busy || uploadingArtwork);
   useEffect(() => {
     if (!dirty) return;
     const warn = (event: BeforeUnloadEvent) => { event.preventDefault(); event.returnValue = ""; };
@@ -78,6 +84,8 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, standa
       serviceIds: option.serviceIds,
       serviceHours: option.serviceHours,
       serviceCourtesy: option.serviceCourtesy,
+      serviceAttendance: option.serviceAttendance,
+      serviceAddOns: option.serviceAddOns,
       negotiatedServicePrices: option.negotiatedServicePrices,
       extraHourPriceCents: option.extraHourPriceCents,
       exemptGuestCount: option.exemptGuestCount,
@@ -85,6 +93,7 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, standa
       startHour: option.startHour,
       endHour: option.endHour,
       venueId,
+      rentalCategoryId,
       type,
       extraHourCourtesyQuantity: option.extraHourCourtesyQuantity ?? 0,
       ...(isStay ? { startDay: option.startDay ?? "", endDay: option.endDay ?? "" } : { date: option.date ?? "" }),
@@ -119,7 +128,7 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, standa
   }
 
   async function save(exit = false) {
-    if (!state || busy) return;
+    if (!state || busy || uploadingArtwork) return;
     setError("");
     setConflict(false);
     setStatus("");
@@ -285,6 +294,12 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, standa
                   serviceIds: checked ? [...option.serviceIds, serviceId] : option.serviceIds.filter((id) => id !== serviceId),
                   serviceHours: option.serviceHours.filter((line) => line.serviceId !== serviceId),
                   serviceCourtesy: (option.serviceCourtesy ?? []).filter((line) => line.serviceId !== serviceId),
+                  serviceAttendance: option.serviceAttendance?.filter((line) => line.serviceId !== serviceId),
+                  serviceAddOns: Object.fromEntries(Object.entries(option.serviceAddOns ?? {}).filter(([id]) => id !== serviceId)),
+                  serviceMenus: checked ? { ...option.serviceMenus, [serviceId]: services.find((service) => service.id === serviceId)?.menu ?? [] }
+                    : Object.fromEntries(Object.entries(option.serviceMenus ?? {}).filter(([id]) => id !== serviceId)),
+                  serviceGalleries: checked ? { ...option.serviceGalleries, [serviceId]: services.find((service) => service.id === serviceId)?.gallery ?? [] }
+                    : Object.fromEntries(Object.entries(option.serviceGalleries ?? {}).filter(([id]) => id !== serviceId)),
                   negotiatedServicePrices: (option.negotiatedServicePrices ?? []).filter((line) => line.serviceId !== serviceId),
                   invalidPrices: invalidPrices.filter((key) => key !== serviceId),
                 })}
@@ -307,6 +322,48 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, standa
                   update({ negotiatedServicePrices: next, invalidPrices: remaining });
                 }}
               />
+              {services.filter((service) => service.pricingType === "PER_PERSON" && option.serviceIds.includes(service.id)).map((service) => {
+                const attendance = option.serviceAttendance?.find((line) => line.serviceId === service.id);
+                const updateAttendance = (attended: number | undefined, half: number) => update({
+                  serviceAttendance: [
+                    ...(option.serviceAttendance ?? []).filter((line) => line.serviceId !== service.id),
+                    ...(attended !== undefined || half > 0 ? [{ serviceId: service.id, attended, half }] : []),
+                  ],
+                });
+                return (
+                  <fieldset key={service.id} className="grid gap-2 sm:grid-cols-2">
+                    <legend className="text-sm font-medium">Atendimento de {service.name}</legend>
+                    <label className="text-sm">Pessoas atendidas
+                      <Input type="number" min={0} max={option.guestNumber} step={1} placeholder={String(option.guestNumber)}
+                        value={attendance?.attended ?? ""}
+                        onChange={(event) => updateAttendance(event.target.value === "" ? undefined : Number(event.target.value), attendance?.half ?? 0)} />
+                    </label>
+                    <label className="text-sm">Meias
+                      <Input type="number" min={0} max={attendance?.attended ?? option.guestNumber} step={1}
+                        value={attendance?.half ?? 0}
+                        onChange={(event) => updateAttendance(attendance?.attended, Number(event.target.value))} />
+                    </label>
+                  </fieldset>
+                );
+              })}
+              {services.filter((service) => option.serviceIds.includes(service.id)).map((service) => (
+                <details key={service.id} className="rounded-md border p-3">
+                  <summary className="cursor-pointer text-sm font-medium">Personalizar cardápio de {service.name}</summary>
+                  <div className="mt-3">
+                    <ServiceMenuEditor
+                      value={option.serviceMenus?.[service.id] ?? service.menu ?? []}
+                      onChange={(menu) => update({ serviceMenus: { ...option.serviceMenus, [service.id]: menu } })}
+                    />
+                    <ServiceAddOnsEditor guestCount={option.guestNumber}
+                      value={option.serviceAddOns?.[service.id] ?? []}
+                      onChange={(items) => update({ serviceAddOns: { ...option.serviceAddOns, [service.id]: items } })} />
+                    <ServiceArtworkEditor venueId={venueId} proposalId={proposalId}
+                      value={option.serviceGalleries?.[service.id] ?? service.gallery ?? []}
+                      onChange={(gallery) => update({ serviceGalleries: { ...option.serviceGalleries, [service.id]: gallery } })}
+                      onBusy={(active) => setArtworkUploads((current) => ({ ...current, [`${activeId}:${service.id}`]: active }))} />
+                  </div>
+                </details>
+              ))}
             </div>
           </div>
           <aside className="space-y-4 rounded-lg border bg-muted/25 p-4 lg:self-start">

@@ -8,6 +8,7 @@ import { Proposal } from "@/types/proposal";
 import { Attachment } from "@/types/attachment";
 import { Owner } from "@/types/owner";
 import { resolveOwnerTemplateValue } from "@/lib/owner-template-values";
+import { rentalPriceLabel, usesGuestPricing } from "@/lib/rental-pricing";
 
 // Função utilitária para limpar valores monetários formatados
 // Arredonda todos os valores para duas casas decimais para evitar problemas de precisão
@@ -83,8 +84,15 @@ export function generateContractPdf({
       paymentInfo: processedPaymentInfo,
     };  
   
-    return text.replace(/\{\{(.*?)\}\}/g, (match, p1) => {
+    const categorized = currentProposal.rentalPricing && !usesGuestPricing(currentProposal.rentalPricing);
+    const template = categorized && text.includes("{{paymentInfo.perPersonPrice}}")
+      ? text.replace(/valor por pessoa/gi, "Valor da locação")
+      : text;
+    return template.replace(/\{\{(.*?)\}\}/g, (match, p1) => {
       const [obj, prop] = p1.trim().split('.');
+      if (obj === "paymentInfo" && prop === "perPersonPrice" && currentProposal.rentalPricing && !usesGuestPricing(currentProposal.rentalPricing)) {
+        return rentalPriceLabel(currentProposal.rentalPricing);
+      }
       if (obj === "owner") {
         return resolveOwnerTemplateValue(owner, prop) ?? match;
       }
@@ -140,6 +148,14 @@ export function generateContractPdf({
       y += 5; // Espaço menor entre linhas do título
     });
     y += 33;
+    if (currentProposal.rentalPricing) {
+      const rate = currentProposal.rentalPricing;
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(11);
+      const lines = doc.splitTextToSize(`${rate.name} · ${rentalPriceLabel(rate)}`, pageWidth - 30);
+      doc.text(lines, 15, y);
+      y += lines.length * 5 + 4;
+    }
 
     // Cláusulas
     if (contract.clauses && Array.isArray(contract.clauses)) {
@@ -257,4 +273,4 @@ export function generateContractPdf({
       variant: "destructive",
     });
   }
-} 
+}

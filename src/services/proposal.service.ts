@@ -16,6 +16,8 @@ import {
 } from '@/types/proposal';
 
 export type RecalculatePublicProposalData = {
+  rentalPricing?: import("@/types/proposal").RentalPricing;
+  reviewKey?: string;
   id: string;
   startDate: string;
   endDate: string;
@@ -203,7 +205,7 @@ export const proposalService = {
 
   recalculatePublicProposal: async (
     proposalId: string,
-    data: { date: string; guestNumber: number; hours: number },
+    data: { date: string; guestNumber: number; hours: number; preview?: true; reviewKey?: string },
   ) => {
     const response = await api.put<{ success: boolean; message: string; data: RecalculatePublicProposalData }>(
       `/proposal/presentation/${proposalId}/recalculate`,
@@ -253,4 +255,4 @@ export const proposalService = {
     const response = await api.delete<ProposalDeleteResponse>(`/proposal/delete/${proposalId}`);
     return response.data;
   }
-}; 
+};

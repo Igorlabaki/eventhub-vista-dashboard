@@ -1,4 +1,4 @@
-import { Component, useState, useEffect, useMemo, type ReactNode } from "react";
+import { Component, useState, useEffect, useMemo, useCallback, useSyncExternalStore, type ReactNode } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Plus, CalendarDays } from "lucide-react";
@@ -12,7 +12,7 @@ import { getDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import "react-big-calendar/lib/css/react-big-calendar.css";
 import { VenueScheduleView } from "@/components/dateEvent/VenueScheduleView";
-import { toScheduleEvent } from "@/lib/venue-schedule";
+import { scheduleEditLabel, toScheduleEvent, type OpportunitySelection } from "@/lib/venue-schedule";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   wallClockDateIso,
@@ -37,17 +37,11 @@ import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
 import { showSuccessToast } from "@/components/ui/success-toast";
 import { useVenueStore } from "@/store/venueStore";
 import { useUserStore } from "@/store/userStore";
-import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { scheduleOpportunityRevision, subscribeToScheduleOpportunities } from "@/lib/query-client";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
-import AccessDenied from "@/components/accessDenied";
 import { googleCalendarIntegrationService } from "@/services/google-calendar-integration.service";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { Permissions } from "@/types/permissions";
 
 const locales = {
   "pt-BR": ptBR,
@@ -77,17 +71,6 @@ const eventFormSchema = z
     path: ["endDay"],
   });
 type EventFormValues = z.infer<typeof eventFormSchema>;
-
-// Adicionar função utilitária para gerar horários de meia em meia hora
-function generateTimeOptions() {
-  const options = [];
-  for (let hour = 0; hour <= 23; hour++) {
-    const hourStr = hour.toString().padStart(2, "0");
-    options.push(`${hourStr}:00`);
-    options.push(`${hourStr}:30`);
-  }
-  return options;
-}
 
 class ScheduleErrorBoundary extends Component<{ children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -147,8 +130,13 @@ function VenueScheduleContent() {
   }>({ connected: false, loading: false });
   const [isConnectingGoogle, setIsConnectingGoogle] = useState(false);
 
-  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const location = useLocation();
+  const navigate = useNavigate();
+  const rankingRevision = useSyncExternalStore(subscribeToScheduleOpportunities, scheduleOpportunityRevision);
+  const savedRanking = location.state?.scheduleOpportunity as {
+    venueId: string; userId: string; selection: OpportunitySelection;
+  } | undefined;
 
   useEffect(() => {
     if (searchParams.get("google_calendar") === "connected" && selectedVenue?.organizationId) {
@@ -181,7 +169,7 @@ function VenueScheduleContent() {
       userId: user?.id,
       username: user?.username,
       venueId: selectedVenue.id,
-      proposalId: event.proposalId,
+      proposalId: event.proposalId ?? undefined,
     });
   };
 
@@ -191,13 +179,15 @@ function VenueScheduleContent() {
     return { events, hasInvalidEvents: events.length !== venueEvents.length };
   }, [dateEvents, venueId]);
 
+  const fetchSchedule = useCallback(() => fetchDateEvents(venueId, undefined, true), [fetchDateEvents, venueId]);
+
   useEffect(() => {
     let active = true;
-    void fetchDateEvents(venueId).then(() => {
+    void fetchSchedule().then(() => {
       if (active) setLoadedVenueId(venueId);
     });
     return () => { active = false; };
-  }, [fetchDateEvents, venueId]);
+  }, [fetchSchedule, venueId]);
 
   useEffect(() => {
     if (!selectedVenue?.organizationId) return;
@@ -231,13 +221,6 @@ function VenueScheduleContent() {
       cancelled = true;
     };
   }, [selectedVenue?.organizationId]);
-
-  const hasEditPermission = () => {
-    if (!currentUserVenuePermission?.permissions) return false;
-    return currentUserVenuePermission.permissions.includes(
-      "EDIT_VENUE_CALENDAR"
-    );
-  };
 
   // Formulário de criação de evento
 
@@ -284,7 +267,7 @@ function VenueScheduleContent() {
         isEditing ? "Data atualizada com sucesso!" : "Data criada com sucesso!"
       );
       showSuccessToast({ title, description: message });
-      await fetchDateEvents(venueId);
+      await fetchSchedule();
       setShowForm(false);
       setIsEditing(false);
       setSelectedEvent(null);
@@ -312,7 +295,7 @@ function VenueScheduleContent() {
   // Formulário de criação/edição de evento
   const eventForm = (
     <FormLayout
-      title={isEditing ? "Editar Data" : "Nova Data"}
+      title={isEditing && selectedEvent ? scheduleEditLabel(selectedEvent) : "Nova Data"}
       onSubmit={onSubmit}
       onCancel={() => {
         setShowForm(false);
@@ -344,7 +327,7 @@ function VenueScheduleContent() {
                   "Data excluída com sucesso!"
                 );
                 showSuccessToast({ title, description: message });
-                await fetchDateEvents(venueId);
+                await fetchSchedule();
                 setSelectedEvent(null);
                 setShowForm(false);
                 setIsEditing(false);
@@ -385,7 +368,7 @@ function VenueScheduleContent() {
             <FormItem>
               <FormLabel>Título</FormLabel>
               <FormControl>
-                <Input placeholder="Título" {...field} />
+                <Input placeholder="Título" readOnly={Boolean(selectedEvent?.proposalId)} {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -413,18 +396,7 @@ function VenueScheduleContent() {
               <FormItem className="w-full md:w-1/2">
                 <FormLabel>Hora Inicial</FormLabel>
                 <FormControl>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Selecione o horário" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {generateTimeOptions().map((time) => (
-                        <SelectItem key={time} value={time}>
-                          {time}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Input type="time" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -452,18 +424,7 @@ function VenueScheduleContent() {
               <FormItem className="w-full md:w-1/2">
                 <FormLabel>Hora Final</FormLabel>
                 <FormControl>
-                  <Select value={field.value} onValueChange={field.onChange}>
-                    <SelectTrigger>
-                      <SelectValue placeholder="Selecione o horário" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {generateTimeOptions().map((time) => (
-                        <SelectItem key={time} value={time}>
-                          {time}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Input type="time" {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -474,7 +435,10 @@ function VenueScheduleContent() {
     </FormLayout>
   );
 
-  const canEdit = hasEditPermission();
+  const permissions = currentUserVenuePermission?.venueId === venueId
+    ? currentUserVenuePermission.permissions.split(",").map((permission) => permission.trim())
+    : [];
+  const canEdit = permissions.includes(Permissions.EDIT_VENUE_CALENDAR);
   const organizationId = selectedVenue?.organizationId;
 
   async function connectGoogle() {
@@ -537,6 +501,9 @@ function VenueScheduleContent() {
     </div>
   );
 
+  const canRank = !!permissions && [
+    Permissions.VIEW_VENUE_CALENDAR, Permissions.VIEW_VENUE_PROPOSALS, Permissions.VIEW_PROPOSAL_INFO,
+  ].every((permission) => permissions.includes(permission));
   const calendar = (
     <VenueScheduleView
       key={venueId}
@@ -545,14 +512,28 @@ function VenueScheduleContent() {
       loading={isLoading || loadedVenueId !== venueId}
       error={eventsError}
       hasInvalidEvents={hasInvalidEvents}
-      onRetry={() => void fetchDateEvents(venueId)}
-      onOpenEvent={(proposalId) => navigate(`/proposal/${proposalId}`)}
-      onEdit={canEdit ? (event) => {
+      onRetry={() => void fetchSchedule()}
+      permissions={permissions}
+      opportunities={canRank && user?.id ? {
+        userId: user.id,
+        venueId,
+        selection: savedRanking?.userId === user.id && savedRanking.venueId === venueId ? savedRanking.selection : undefined,
+        revision: rankingRevision,
+        onChange: (selection) => navigate(location.pathname + location.search, {
+          replace: true,
+          preventScrollReset: true,
+          state: {
+            ...location.state,
+            scheduleOpportunity: selection ? { userId: user.id, venueId, selection } : undefined,
+          },
+        }),
+      } : undefined}
+      onEdit={(event) => {
         setSelectedEvent(event);
         fillFormWithEventData(event);
         setIsEditing(true);
         setShowForm(true);
-      } : undefined}
+      }}
     />
   );
 
