@@ -30,11 +30,11 @@ export function NotificationListSummaryCards({ summary }: NotificationListSummar
       change: summary?.change?.last30Days,
     },
     {
-      label: "Orçamentos novos",
-      value: String(summary?.newProposals ?? 0),
+      label: "Orçamentos hoje",
+      value: String(summary?.proposalsToday ?? 0),
       icon: FileText,
       iconClass: "bg-emerald-100 text-emerald-600",
-      change: summary?.change?.newProposals,
+      change: summary?.change?.proposalsToday,
     },
   ];
 

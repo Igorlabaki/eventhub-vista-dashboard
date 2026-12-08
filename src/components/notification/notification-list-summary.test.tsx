@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { NotificationListSummaryCards } from "./notification-list-summary";
 import { NotificationListSummary } from "@/types/notification";
 
-const titles = ["Não lidas", "Últimos 7 dias", "Últimos 30 dias", "Orçamentos novos"];
+const titles = ["Não lidas", "Últimos 7 dias", "Últimos 30 dias", "Orçamentos hoje"];
 
 function cardSlices(html: string) {
   const starts = titles.map((title) => html.indexOf(`>${title}<`));
@@ -16,33 +16,36 @@ const summary: NotificationListSummary = {
   unread: 16,
   last7Days: 111,
   last30Days: 306,
-  newProposals: 282,
-  change: { last7Days: 12, last30Days: -8, newProposals: 0 },
+  proposalsToday: 282,
+  change: { last7Days: 12, last30Days: -8, proposalsToday: 0 },
 };
 
 describe("variacao nos cards de notificacoes", () => {
   it("mostra alta, queda e igual contra o periodo anterior", () => {
-    const cards = cardSlices(renderToStaticMarkup(<NotificationListSummaryCards summary={summary} />));
+    const html = renderToStaticMarkup(<NotificationListSummaryCards summary={summary} />);
+    const cards = cardSlices(html);
     expect(cards["Últimos 7 dias"]).toContain(">+12%<");
     expect(cards["Últimos 7 dias"]).toContain("text-emerald-600");
     expect(cards["Últimos 7 dias"]).toContain("12% acima do período anterior");
     expect(cards["Últimos 30 dias"]).toContain(">-8%<");
     expect(cards["Últimos 30 dias"]).toContain("text-red-600");
     expect(cards["Últimos 30 dias"]).toContain("8% abaixo do período anterior");
-    expect(cards["Orçamentos novos"]).toContain(">0%<");
-    expect(cards["Orçamentos novos"]).toContain("igual ao período anterior");
+    expect(cards["Orçamentos hoje"]).toContain(">282<");
+    expect(cards["Orçamentos hoje"]).toContain(">0%<");
+    expect(cards["Orçamentos hoje"]).toContain("igual ao período anterior");
+    expect(html).not.toContain("Orçamentos novos");
   });
 
   it("mostra traco sem base e nunca fala de ano anterior", () => {
     const html = renderToStaticMarkup(
       <NotificationListSummaryCards
-        summary={{ ...summary, newProposals: 0, change: { last7Days: null, last30Days: 5, newProposals: null } }}
+        summary={{ ...summary, proposalsToday: 0, change: { last7Days: null, last30Days: 5, proposalsToday: null } }}
       />,
     );
     const cards = cardSlices(html);
     expect(cards["Últimos 7 dias"]).toContain("—");
     expect(cards["Últimos 7 dias"]).toContain("sem comparação com o período anterior");
-    expect(cards["Orçamentos novos"]).toContain("—");
+    expect(cards["Orçamentos hoje"]).toContain("—");
     expect(html).not.toContain("Infinity");
     expect(html).not.toContain("ano anterior");
   });

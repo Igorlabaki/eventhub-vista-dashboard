@@ -21,14 +21,14 @@ export interface Notification {
 export interface NotificationListSummaryChange {
   last7Days: number | null;
   last30Days: number | null;
-  newProposals: number | null;
+  proposalsToday: number | null;
 }
 
 export interface NotificationListSummary {
   unread: number;
   last7Days: number;
   last30Days: number;
-  newProposals: number;
+  proposalsToday: number;
   /** Percentual inteiro contra a janela anterior de mesmo tamanho; `null` sem base. */
   change?: NotificationListSummaryChange;
 }
