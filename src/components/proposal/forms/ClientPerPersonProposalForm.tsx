@@ -1,4 +1,5 @@
 import { chosenServiceHours, sameDayEventHours, SERVICE_HOURS_MESSAGE, serviceHourFieldError } from "@/lib/event-duration";
+import { venueTimeOptions as generateTimeOptions } from "@/lib/venue-time-options";
 import { useNavigate } from "react-router-dom";
 import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -77,45 +78,6 @@ function formatHourToHalfHour(value: string) {
   } else {
     return `${hours.toString().padStart(2, '0')}:30`;
   }
-}
-
-// Função para gerar opções de horário (hora cheia e meia hora)
-function generateTimeOptions(openingHour?: string, closingHour?: string) {
-  const options = [];
-  
-  // Se não há horários definidos, retorna todas as opções
-  if (!openingHour && !closingHour) {
-    for (let hour = 0; hour <= 23; hour++) {
-      const hourStr = hour.toString().padStart(2, '0');
-      options.push(`${hourStr}:00`);
-      options.push(`${hourStr}:30`);
-    }
-    return options;
-  }
-
-  // Converter horários para minutos para facilitar comparação
-  const openingMinutes = openingHour ? 
-    parseInt(openingHour.split(':')[0]) * 60 + parseInt(openingHour.split(':')[1]) : 0;
-  const closingMinutes = closingHour ? 
-    parseInt(closingHour.split(':')[0]) * 60 + parseInt(closingHour.split(':')[1]) : 24 * 60;
-
-  for (let hour = 0; hour <= 23; hour++) {
-    const hourStr = hour.toString().padStart(2, '0');
-    
-    // Hora cheia
-    const fullHourMinutes = hour * 60;
-    if (fullHourMinutes >= openingMinutes && fullHourMinutes <= closingMinutes) {
-      options.push(`${hourStr}:00`);
-    }
-    
-    // Meia hora
-    const halfHourMinutes = hour * 60 + 30;
-    if (halfHourMinutes >= openingMinutes && halfHourMinutes <= closingMinutes) {
-      options.push(`${hourStr}:30`);
-    }
-  }
-  
-  return options;
 }
 
 export function ClientPerPersonProposalForm({

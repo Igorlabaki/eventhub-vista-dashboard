@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import axios from "axios";
 import { z } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { wallClockDateIso, wallClockTime } from "@/lib/wall-clock-datetime";
 import { discountRemovedNotice } from "@/lib/proposal-discount";
+import { recalculateFailureMessage } from "@/lib/public-recalculate-error";
+import { EMPTY_VENUE_WINDOW_MESSAGE, venueTimeOptions, venueWindowLabel, withSavedClock } from "@/lib/venue-time-options";
 import type { RentalPricing } from "@/types/proposal";
 import {
   proposalService,
@@ -15,13 +16,13 @@ import {
 
 const CONFIRMED_MESSAGE = "Este orçamento já foi confirmado e não pode ser recalculado.";
 const MULTI_DAY_MESSAGE = "Este orçamento tem mais de um dia. Para mudar o período, fale com a equipe.";
-const SAME_DAY_HOURS_MESSAGE = "A quantidade de horas precisa terminar no mesmo dia.";
-const FALLBACK_MESSAGE = "Não foi possível recalcular. Tente de novo.";
+const END_AFTER_START_MESSAGE = "O horário de fim deve ser posterior ao horário de início.";
 
 type FormValues = {
   date: string;
   guestNumber: string;
-  hours: string;
+  startHour: string;
+  endHour: string;
 };
 
 type RecalculateProposalDialogProps = {
@@ -34,16 +35,27 @@ type RecalculateProposalDialogProps = {
   approved: boolean;
   paid: boolean;
   maxGuest?: number | null;
+  openingHour?: string | null;
+  closingHour?: string | null;
   discountPercent?: number;
   rentalPricing?: RentalPricing | null;
   onSaved: (data: RecalculatePublicProposalData) => void;
 };
 
-function buildSchema(maxGuest?: number | null, hourly = false) {
+function clockMinutes(value: string) {
+  const [hourText, minuteText] = value.split(":");
+  const hour = Number(hourText);
+  const minute = Number(minuteText);
+  if (!Number.isInteger(hour) || !Number.isInteger(minute)) return null;
+  return hour * 60 + minute;
+}
+
+function buildSchema(maxGuest?: number | null) {
   return z.object({
     date: z.string().trim().min(1, "Informe o dia do evento.").regex(/^\d{4}-\d{2}-\d{2}$/, "Informe o dia do evento."),
     guestNumber: z.string().trim().min(1, "Informe o número de convidados."),
-    hours: z.string().trim().min(1, "Informe a quantidade de horas."),
+    startHour: z.string().trim().min(1, "Informe o horário de início."),
+    endHour: z.string().trim().min(1, "Informe o horário de fim."),
   }).superRefine((value, ctx) => {
     if (value.guestNumber) {
       const guests = Number(value.guestNumber);
@@ -58,36 +70,15 @@ function buildSchema(maxGuest?: number | null, hourly = false) {
       }
     }
 
-    if (value.hours) {
-      const hours = Number(value.hours);
-      if ((!hourly && !Number.isInteger(hours)) || hours < (hourly ? 1 / 60 : 1) || hours > 24) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["hours"],
-          message: "A quantidade de horas precisa ser entre 1 e 24.",
-        });
-      }
+    const start = clockMinutes(value.startHour);
+    const end = clockMinutes(value.endHour);
+    if (value.startHour && value.endHour && (start == null || end == null || end <= start)) {
+      ctx.addIssue({ code: "custom", path: ["endHour"], message: END_AFTER_START_MESSAGE });
     }
   });
 }
 
-function durationHours(startDate: string | Date, endDate: string | Date, hourly: boolean) {
-  const duration = (new Date(endDate).getTime() - new Date(startDate).getTime()) / 3_600_000;
-  const hours = hourly ? duration : Math.round(duration);
-  return Number.isFinite(hours) ? String(hours) : "";
-}
-
-function messageFrom(error: unknown) {
-  if (axios.isAxiosError(error)) {
-    const message = error.response?.data?.message;
-    if (typeof message === "string" && message.trim()) {
-      return message;
-    }
-  }
-  return FALLBACK_MESSAGE;
-}
-
-export function RecalculateProposalDialog({
+export function RecalculateProposalForm({
   open,
   onOpenChange,
   proposalId,
@@ -97,13 +88,21 @@ export function RecalculateProposalDialog({
   approved,
   paid,
   maxGuest,
+  openingHour,
+  closingHour,
   discountPercent,
   rentalPricing,
   onSaved,
 }: RecalculateProposalDialogProps) {
   const discountNotice = discountRemovedNotice(discountPercent);
-  const hourly = rentalPricing?.unit === "PER_HOUR";
-  const schema = useMemo(() => buildSchema(maxGuest, hourly), [maxGuest, hourly]);
+  const schema = useMemo(() => buildSchema(maxGuest), [maxGuest]);
+  const windowOptions = venueTimeOptions(openingHour, closingHour);
+  const emptyWindow = Boolean(openingHour?.trim() && closingHour?.trim() && windowOptions.length === 0);
+  const windowLabel = venueWindowLabel(openingHour, closingHour);
+  const savedStart = wallClockTime(startDate);
+  const savedEnd = wallClockTime(endDate);
+  const startOptions = withSavedClock(windowOptions, savedStart);
+  const endOptions = withSavedClock(windowOptions, savedEnd);
   const [reviewed, review] = useState<{ fingerprint: string; data: RecalculatePublicProposalData }>();
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -112,13 +111,14 @@ export function RecalculateProposalDialog({
     defaultValues: {
       date: wallClockDateIso(startDate),
       guestNumber: String(guestNumber),
-      hours: durationHours(startDate, endDate, hourly),
+      startHour: savedStart,
+      endHour: savedEnd,
     },
   });
   const wasOpen = useRef(false);
   const blocked = approved || paid
     ? CONFIRMED_MESSAGE
-    : wallClockDateIso(startDate) !== wallClockDateIso(endDate) && !(hourly && wallClockTime(endDate) === "00:00")
+    : wallClockDateIso(startDate) !== wallClockDateIso(endDate)
       ? MULTI_DAY_MESSAGE
       : null;
 
@@ -127,24 +127,18 @@ export function RecalculateProposalDialog({
       form.clearErrors();
       form.setValue("date", wallClockDateIso(startDate));
       form.setValue("guestNumber", String(guestNumber));
-      form.setValue("hours", durationHours(startDate, endDate, hourly));
+      form.setValue("startHour", wallClockTime(startDate));
+      form.setValue("endHour", wallClockTime(endDate));
       review(undefined);
     }
     wasOpen.current = open;
-  }, [open, startDate, endDate, guestNumber, form, hourly]);
+  }, [open, startDate, endDate, guestNumber, form]);
 
   const { errors, isSubmitting } = form.formState;
   const reviewedForCurrent = reviewed?.fingerprint === JSON.stringify(form.watch());
 
   async function onSubmit(values: FormValues) {
-    if (blocked) return;
-
-    const [hourText, minuteText] = wallClockTime(startDate).split(":");
-    const endMinutes = Number(hourText) * 60 + Number(minuteText) + Math.round(Number(values.hours) * 60);
-    if (hourly ? endMinutes > 1440 : endMinutes >= 1440) {
-      form.setError("hours", { message: SAME_DAY_HOURS_MESSAGE });
-      return;
-    }
+    if (blocked || emptyWindow) return;
 
     try {
       const fingerprint = JSON.stringify(values);
@@ -152,7 +146,8 @@ export function RecalculateProposalDialog({
       const response = await proposalService.recalculatePublicProposal(proposalId, {
         date: values.date,
         guestNumber: Number(values.guestNumber),
-        hours: Number(values.hours),
+        startHour: values.startHour,
+        endHour: values.endHour,
         ...(rentalPricing ? (reviewKey ? { reviewKey } : { preview: true as const }) : {}),
       });
       if (rentalPricing && !reviewKey) {
@@ -163,21 +158,18 @@ export function RecalculateProposalDialog({
       onOpenChange(false);
     } catch (error) {
       review(undefined);
-      form.setError("root", { message: messageFrom(error) });
+      form.setError("root", { message: recalculateFailureMessage(error) });
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="text-foreground" aria-describedby="recalculate-proposal-description">
-        <DialogTitle>Alterar orçamento</DialogTitle>
-        <DialogDescription id="recalculate-proposal-description">
-          {rentalPricing ? "Confira o novo valor antes de confirmar a alteração." : "Mude o dia, os convidados ou as horas. O valor é recalculado ao confirmar."}
-        </DialogDescription>
-        <form className="space-y-4" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+    <form className="space-y-4 text-foreground" onSubmit={form.handleSubmit(onSubmit)} noValidate>
           {discountNotice && !blocked && <p className="text-sm text-amber-700">{discountNotice}</p>}
           {blocked && (
             <p role="alert" className="text-sm text-red-600">{blocked}</p>
+          )}
+          {emptyWindow && !blocked && (
+            <p role="alert" className="text-sm text-red-600">{EMPTY_VENUE_WINDOW_MESSAGE}</p>
           )}
           {errors.root?.message && (
             <p role="alert" className="text-sm text-red-600">{errors.root.message}</p>
@@ -187,7 +179,7 @@ export function RecalculateProposalDialog({
             <Input
               id="recalculate-date"
               type="date"
-              disabled={Boolean(blocked) || isSubmitting}
+              disabled={Boolean(blocked) || emptyWindow || isSubmitting}
               aria-invalid={Boolean(errors.date)}
               aria-describedby={errors.date ? "recalculate-date-error" : undefined}
               {...form.register("date")}
@@ -201,7 +193,7 @@ export function RecalculateProposalDialog({
               type="number"
               inputMode="numeric"
               min={1}
-              disabled={Boolean(blocked) || isSubmitting}
+              disabled={Boolean(blocked) || emptyWindow || isSubmitting}
               aria-invalid={Boolean(errors.guestNumber)}
               aria-describedby={errors.guestNumber ? "recalculate-guests-error" : undefined}
               {...form.register("guestNumber")}
@@ -211,32 +203,56 @@ export function RecalculateProposalDialog({
             )}
           </div>
           <div className="space-y-1">
-            <label htmlFor="recalculate-hours" className="text-sm font-medium">Horas de locação</label>
-            <Input
-              id="recalculate-hours"
-              type="number"
-              inputMode={hourly ? "decimal" : "numeric"}
-              step={hourly ? "any" : 1}
-              min={hourly ? 1 / 60 : 1}
-              max={24}
-              disabled={Boolean(blocked) || isSubmitting}
-              aria-invalid={Boolean(errors.hours)}
-              aria-describedby={errors.hours ? "recalculate-hours-error" : undefined}
-              {...form.register("hours")}
-            />
-            {errors.hours && <p id="recalculate-hours-error" className="text-sm text-red-600">{errors.hours.message}</p>}
+            <label htmlFor="recalculate-start" className="text-sm font-medium">Horário de início</label>
+            <select
+              id="recalculate-start"
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              disabled={Boolean(blocked) || emptyWindow || isSubmitting}
+              aria-invalid={Boolean(errors.startHour)}
+              {...form.register("startHour")}
+            >
+              {startOptions.map((time) => <option key={time} value={time}>{time}</option>)}
+            </select>
+            {errors.startHour && <p className="text-sm text-red-600">{errors.startHour.message}</p>}
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="recalculate-end" className="text-sm font-medium">Horário de fim</label>
+            <select
+              id="recalculate-end"
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
+              disabled={Boolean(blocked) || emptyWindow || isSubmitting}
+              aria-invalid={Boolean(errors.endHour)}
+              aria-describedby={errors.endHour ? "recalculate-end-error" : windowLabel ? "recalculate-window" : undefined}
+              {...form.register("endHour")}
+            >
+              {endOptions.map((time) => <option key={time} value={time}>{time}</option>)}
+            </select>
+            {windowLabel && <p id="recalculate-window" className="text-sm text-muted-foreground">{windowLabel}</p>}
+            {errors.endHour && <p id="recalculate-end-error" className="text-sm text-red-600">{errors.endHour.message}</p>}
           </div>
           {reviewedForCurrent && reviewed && <p role="status" className="text-sm font-medium">
             Novo total {reviewed.data.totalAmount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}
           </p>}
           <button
             type="submit"
-            disabled={Boolean(blocked) || isSubmitting}
+            disabled={Boolean(blocked) || emptyWindow || isSubmitting}
             className="inline-flex w-full items-center justify-center rounded-full bg-neutral-900 px-5 py-2 text-sm font-medium text-white hover:bg-neutral-800 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {isSubmitting ? "Recalculando..." : reviewedForCurrent ? "Confirmar novo valor" : rentalPricing ? "Ver novo valor" : "Recalcular"}
           </button>
-        </form>
+    </form>
+  );
+}
+
+export function RecalculateProposalDialog(props: RecalculateProposalDialogProps) {
+  return (
+    <Dialog open={props.open} onOpenChange={props.onOpenChange}>
+      <DialogContent className="text-foreground" aria-describedby="recalculate-proposal-description">
+        <DialogTitle>Alterar orçamento</DialogTitle>
+        <DialogDescription id="recalculate-proposal-description">
+          {props.rentalPricing ? "Confira o novo valor antes de confirmar a alteração." : "Mude o dia, os convidados ou o horário. O valor é recalculado ao confirmar."}
+        </DialogDescription>
+        {props.open && <RecalculateProposalForm {...props} />}
       </DialogContent>
     </Dialog>
   );

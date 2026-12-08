@@ -1245,6 +1245,8 @@ function ProposalViewBody({ preview }: ProposalViewProps) {
               paid={Boolean(currentProposal.paid || (currentProposal.rentalCategoryId && (currentProposal.amountPaid || currentProposal.termsAccepted)))}
               rentalPricing={currentProposal.rentalPricing}
               maxGuest={house?.maxGuest}
+              openingHour={house?.openingHour}
+              closingHour={house?.closingHour}
               discountPercent={currentProposal.discountPercent}
               onSaved={(data) => setCurrentProposal({
                 ...currentProposal, ...data,

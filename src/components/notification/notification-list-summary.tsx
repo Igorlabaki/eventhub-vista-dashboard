@@ -1,4 +1,4 @@
-import { Bell, CalendarRange, FileText, Mail } from "lucide-react";
+import { Bell, CalendarRange, Clock, FileText } from "lucide-react";
 import { YearlyChange } from "@/components/ui/yearly-change";
 import { NotificationListSummary } from "@/types/notification";
 
@@ -9,11 +9,18 @@ interface NotificationListSummaryCardsProps {
 export function NotificationListSummaryCards({ summary }: NotificationListSummaryCardsProps) {
   const cards = [
     {
-      label: "Não lidas",
-      value: String(summary?.unread ?? 0),
-      icon: Mail,
-      iconClass: "bg-violet-100 text-violet-600",
-      change: undefined,
+      label: "Último 1 dia",
+      value: String(summary?.last1Day ?? 0),
+      icon: Clock,
+      iconClass: "bg-sky-100 text-sky-600",
+      change: summary?.change?.last1Day,
+    },
+    {
+      label: "Orçamentos hoje",
+      value: String(summary?.proposalsToday ?? 0),
+      icon: FileText,
+      iconClass: "bg-emerald-100 text-emerald-600",
+      change: summary?.change?.proposalsToday,
     },
     {
       label: "Últimos 7 dias",
@@ -28,13 +35,6 @@ export function NotificationListSummaryCards({ summary }: NotificationListSummar
       icon: CalendarRange,
       iconClass: "bg-violet-100 text-violet-600",
       change: summary?.change?.last30Days,
-    },
-    {
-      label: "Orçamentos hoje",
-      value: String(summary?.proposalsToday ?? 0),
-      icon: FileText,
-      iconClass: "bg-emerald-100 text-emerald-600",
-      change: summary?.change?.proposalsToday,
     },
   ];
 

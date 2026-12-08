@@ -19,6 +19,7 @@ export interface Notification {
 }
 
 export interface NotificationListSummaryChange {
+  last1Day: number | null;
   last7Days: number | null;
   last30Days: number | null;
   proposalsToday: number | null;
@@ -26,6 +27,7 @@ export interface NotificationListSummaryChange {
 
 export interface NotificationListSummary {
   unread: number;
+  last1Day: number;
   last7Days: number;
   last30Days: number;
   proposalsToday: number;

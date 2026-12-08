@@ -205,7 +205,7 @@ export const proposalService = {
 
   recalculatePublicProposal: async (
     proposalId: string,
-    data: { date: string; guestNumber: number; hours: number; preview?: true; reviewKey?: string },
+    data: { date: string; guestNumber: number; startHour: string; endHour: string; preview?: true; reviewKey?: string },
   ) => {
     const response = await api.put<{ success: boolean; message: string; data: RecalculatePublicProposalData }>(
       `/proposal/presentation/${proposalId}/recalculate`,
