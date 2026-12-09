@@ -44,11 +44,12 @@ import PhoneInput from "react-phone-input-2";
 import "react-phone-input-2/lib/style.css";
 import { useVenueStore } from "@/store/venueStore";
 import { AsyncActionButton } from "@/components/AsyncActionButton";
+import { clientTodayIso, isPastClientDay, PAST_EVENT_DAY_MESSAGE } from "@/lib/wall-clock-datetime";
 
 const baseFormSchema = z.object({
   completeClientName: z.string().min(1, "Nome do cliente é obrigatório"),
-  startDay: z.string().min(1, "Data de check-in é obrigatória"),
-  endDay: z.string().min(1, "Data de check-out é obrigatória"),
+  startDay: z.string().min(1, "Data de check-in é obrigatória").refine((value) => !isPastClientDay(value), PAST_EVENT_DAY_MESSAGE),
+  endDay: z.string().min(1, "Data de check-out é obrigatória").refine((value) => !isPastClientDay(value), PAST_EVENT_DAY_MESSAGE),
   guestNumber: z.string().min(1, "Número de hóspedes é obrigatório"),
   whatsapp: z.string()
     .min(10, "WhatsApp é obrigatório")
@@ -352,7 +353,7 @@ export function ClientPerDayProposalForm({
               <FormItem>
                 <FormLabel>Data de Check-in</FormLabel>
                 <FormControl>
-                  <Input type="date" {...field} />
+                  <Input type="date" min={clientTodayIso()} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -366,7 +367,7 @@ export function ClientPerDayProposalForm({
               <FormItem>
                 <FormLabel>Data de Check-out</FormLabel>
                 <FormControl>
-                  <Input type="date" {...field} />
+                  <Input type="date" min={clientTodayIso()} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>

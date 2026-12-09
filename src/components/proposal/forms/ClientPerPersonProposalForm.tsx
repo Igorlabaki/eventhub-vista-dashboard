@@ -40,6 +40,7 @@ import { formatWhatsapp } from "@/lib/whatsapp-mask";
 import { showSuccessToast } from "@/components/ui/success-toast";
 import { proposalClientPath } from "@/lib/proposal-public-url";
 import { AsyncActionButton } from "@/components/AsyncActionButton";
+import { clientTodayIso, isPastClientDay, PAST_EVENT_DAY_MESSAGE } from "@/lib/wall-clock-datetime";
 import { useVenueStore } from "@/store/venueStore";
 
 import type { RentalChoice } from "@/services/rental-categories.service";
@@ -123,7 +124,7 @@ export function ClientPerPersonProposalForm({
     const baseSchema = z.object({
       completeClientName: z.string().min(1, "Nome do cliente é obrigatório"),
       completeCompanyName: z.string().optional(),
-      date: z.string().min(1, "Data do evento é obrigatória"),
+      date: z.string().min(1, "Data do evento é obrigatória").refine((value) => !isPastClientDay(value), PAST_EVENT_DAY_MESSAGE),
       startHour: z.string().min(1, "Horário de início é obrigatório"),
       endHour: z.string().min(1, "Horário de término é obrigatório"),
       guestNumber: z.string().min(1, "Número de convidados é obrigatório"),
@@ -418,7 +419,7 @@ export function ClientPerPersonProposalForm({
               <FormItem>
                 <FormLabel>Data do evento</FormLabel>
                 <FormControl>
-                  <Input type="date" {...field} />
+                  <Input type="date" min={clientTodayIso()} {...field} />
                 </FormControl>
                 <FormMessage />
               </FormItem>

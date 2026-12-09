@@ -6,10 +6,23 @@ import {
   wallClockDateBr,
   wallClockDateTimeBr,
   assertWallClockFormFields,
+  clientTodayIso,
+  isPastClientDay,
 } from "./wall-clock-datetime";
 
 const ISO = "2026-07-05T13:00:00.000Z";
 const ISO_MIDNIGHT = "2026-07-05T02:00:00.000Z";
+
+describe("dia do cliente", () => {
+  const evening = new Date("2026-12-10T01:00:00.000Z");
+
+  it("hoje em Sao Paulo ainda vale quando o UTC ja virou o dia", () => {
+    expect(clientTodayIso(evening)).toBe("2026-12-09");
+    expect(isPastClientDay("2026-12-09", evening)).toBe(false);
+    expect(isPastClientDay("2026-12-08", evening)).toBe(true);
+    expect(isPastClientDay("", evening)).toBe(false);
+  });
+});
 
 describe("wallClockTime", () => {
   it("extrai hora de string ISO", () => {

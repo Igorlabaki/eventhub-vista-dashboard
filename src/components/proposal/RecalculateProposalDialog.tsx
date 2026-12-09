@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { wallClockDateIso, wallClockTime } from "@/lib/wall-clock-datetime";
+import { clientTodayIso, isPastClientDay, PAST_EVENT_DAY_MESSAGE, wallClockDateIso, wallClockTime } from "@/lib/wall-clock-datetime";
 import { discountRemovedNotice } from "@/lib/proposal-discount";
 import { recalculateFailureMessage } from "@/lib/public-recalculate-error";
 import { EMPTY_VENUE_WINDOW_MESSAGE, venueTimeOptions, venueWindowLabel, withSavedClock } from "@/lib/venue-time-options";
@@ -68,6 +68,10 @@ function buildSchema(maxGuest?: number | null) {
           message: `A capacidade do espaço é de até ${maxGuest} pessoas.`,
         });
       }
+    }
+
+    if (value.date && isPastClientDay(value.date)) {
+      ctx.addIssue({ code: "custom", path: ["date"], message: PAST_EVENT_DAY_MESSAGE });
     }
 
     const start = clockMinutes(value.startHour);
@@ -182,6 +186,7 @@ export function RecalculateProposalForm({
               disabled={Boolean(blocked) || emptyWindow || isSubmitting}
               aria-invalid={Boolean(errors.date)}
               aria-describedby={errors.date ? "recalculate-date-error" : undefined}
+              min={clientTodayIso()}
               {...form.register("date")}
             />
             {errors.date && <p id="recalculate-date-error" className="text-sm text-red-600">{errors.date.message}</p>}

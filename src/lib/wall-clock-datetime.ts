@@ -59,6 +59,21 @@ export function wallClockToCalendarDate(value: string | Date): Date {
   return new Date(y, m - 1, d, hh, mm, 0, 0);
 }
 
+export const PAST_EVENT_DAY_MESSAGE = "Escolha a data de hoje ou uma data futura.";
+
+export function clientTodayIso(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Sao_Paulo",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+}
+
+export function isPastClientDay(day: string, now = new Date()): boolean {
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && day < clientTodayIso(now);
+}
+
 const DATE_ISO_REGEX = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_REGEX = /^\d{2}:\d{2}$/;
 
