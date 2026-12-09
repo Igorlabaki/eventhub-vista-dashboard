@@ -1,9 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const listProposals = vi.fn();
+const updateProposalPerPerson = vi.fn();
+const getProposalById = vi.fn();
 
 vi.mock("@/services/proposal.service", () => ({
-  proposalService: { listProposals: (...args: unknown[]) => listProposals(...args) },
+  proposalService: {
+    listProposals: (...args: unknown[]) => listProposals(...args),
+    updateProposalPerPerson: (...args: unknown[]) => updateProposalPerPerson(...args),
+    getProposalById: (...args: unknown[]) => getProposalById(...args),
+  },
 }));
 
 import { useProposalStore } from "./proposalStore";
@@ -38,5 +44,42 @@ describe("fetchEvents", () => {
     expect(useProposalStore.getState().eventListSummary).toBeNull();
     expect(useProposalStore.getState().eventListError).toBe("falhou");
     expect(useProposalStore.getState().isLoadingEvents).toBe(false);
+  });
+});
+
+describe("updateProposalPerPerson", () => {
+  beforeEach(() => {
+    updateProposalPerPerson.mockReset();
+    getProposalById.mockReset();
+    useProposalStore.setState({ currentProposal: null, proposals: [], isLoading: false, error: null });
+  });
+
+  it("substitui o orçamento salvo pela versão completa, com os serviços", async () => {
+    const full = { id: "p1", completeClientName: "Ana", proposalServices: [{ id: "line" }] };
+    useProposalStore.setState({ currentProposal: { id: "p1", proposalServices: [{ id: "old" }] } as never });
+    updateProposalPerPerson.mockResolvedValue({ data: { id: "p1", completeClientName: "Ana" } });
+    getProposalById.mockResolvedValue({ data: full });
+
+    await useProposalStore.getState().updateProposalPerPerson({} as never);
+
+    expect(getProposalById).toHaveBeenCalledWith("p1");
+    expect(useProposalStore.getState().currentProposal).toEqual(full);
+    expect(useProposalStore.getState().isLoading).toBe(false);
+  });
+
+  it("mantém os serviços já carregados se o recarregamento falhar", async () => {
+    useProposalStore.setState({
+      currentProposal: { id: "p1", completeClientName: "Antes", proposalServices: [{ id: "old" }] } as never,
+    });
+    updateProposalPerPerson.mockResolvedValue({ data: { id: "p1", completeClientName: "Depois" } });
+    getProposalById.mockRejectedValue(new Error("offline"));
+
+    await useProposalStore.getState().updateProposalPerPerson({} as never);
+
+    expect(useProposalStore.getState().currentProposal).toMatchObject({
+      id: "p1",
+      completeClientName: "Depois",
+      proposalServices: [{ id: "old" }],
+    });
   });
 });

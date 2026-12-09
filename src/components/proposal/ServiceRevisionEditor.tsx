@@ -17,7 +17,7 @@ export function ServiceRevisionEditor({ proposal, publicPath }: { proposal: Prop
     mutationFn: () => proposalServiceRevisionService.publish(proposal.id, input, expectedUpdatedAt),
     onSuccess: (revision) => setExpectedUpdatedAt(revision.updatedAt),
   });
-  const lines = proposal.proposalServices;
+  const lines = proposal.proposalServices ?? [];
   if (!proposal.approved || proposal.type === "BARTER" || !lines.length) return null;
   const hasChanges = Object.keys(input).length > 0;
   const link = publish.data ? `${window.location.origin}${publicPath}?revisao-servicos=${publish.data.id}` : "";

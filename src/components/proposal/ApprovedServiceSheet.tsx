@@ -3,7 +3,7 @@ import type { Proposal } from "@/types/proposal";
 import { wallClockDateTimeBr } from "@/lib/wall-clock-datetime";
 
 export function ApprovedServiceSheet({ proposal }: { proposal: Proposal }) {
-  const lines = proposal.proposalServices.filter((line) => line.menu?.length);
+  const lines = (proposal.proposalServices ?? []).filter((line) => line.menu?.length);
   if (!proposal.approved || !lines.length) return null;
 
   return (

@@ -142,7 +142,9 @@ export default function ProposalDetails() {
     }
   };
 
-  if (isLoading)
+  const proposalReady = currentProposal?.id === id && Array.isArray(currentProposal.proposalServices);
+
+  if (isLoading || (currentProposal?.id === id && !proposalReady))
     return (
       <DashboardLayout
         title="Detalhes do Orçamento"

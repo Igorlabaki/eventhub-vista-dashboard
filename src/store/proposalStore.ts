@@ -53,6 +53,21 @@ interface ApiError {
   };
 }
 
+async function proposalAfterUpdate(updated: Proposal, previous: Proposal | null): Promise<Proposal> {
+  try {
+    const full = await proposalService.getProposalById(updated.id);
+    if (full.data?.id) return full.data;
+  } catch {
+    // O save já foi persistido. A resposta do update não inclui proposalServices.
+  }
+  if (previous?.id !== updated.id) return updated;
+  return {
+    ...previous,
+    ...updated,
+    proposalServices: updated.proposalServices ?? previous.proposalServices,
+  };
+}
+
 export const useProposalStore = create<ProposalStore>((set, get) => ({
   proposals: [],
   events: [],
@@ -182,10 +197,11 @@ export const useProposalStore = create<ProposalStore>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const response = await proposalService.updateProposalPerPerson(data);
-      
+      const next = await proposalAfterUpdate(response.data, get().currentProposal);
+
       set((state) => ({
         proposals: (state.proposals || []).map((p) => p.id === response.data.id ? response.data : p),
-        currentProposal: state.currentProposal && state.currentProposal.id === response.data.id ? response.data : state.currentProposal,
+        currentProposal: state.currentProposal && state.currentProposal.id === response.data.id ? next : state.currentProposal,
         isLoading: false
       }));
       return {
@@ -207,9 +223,10 @@ export const useProposalStore = create<ProposalStore>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const response = await proposalService.updateProposalPersonalInfo(data);
+      const next = await proposalAfterUpdate(response.data, get().currentProposal);
       set((state) => ({
         proposals: (state.proposals || []).map((p) => p.id === response.data.id ? response.data : p),
-        currentProposal: state.currentProposal && state.currentProposal.id === response.data.id ? response.data : state.currentProposal,
+        currentProposal: state.currentProposal && state.currentProposal.id === response.data.id ? next : state.currentProposal,
         isLoading: false
       }));
       return {
@@ -231,9 +248,10 @@ export const useProposalStore = create<ProposalStore>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const response = await proposalService.updateProposalPerDay(data);
+      const next = await proposalAfterUpdate(response.data, get().currentProposal);
       set((state) => ({
         proposals: (state.proposals || []).map((p) => p.id === response.data.id ? response.data : p),
-        currentProposal: state.currentProposal && state.currentProposal.id === response.data.id ? response.data : state.currentProposal,
+        currentProposal: state.currentProposal && state.currentProposal.id === response.data.id ? next : state.currentProposal,
         isLoading: false
       }));
       return {
