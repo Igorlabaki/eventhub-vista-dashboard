@@ -14,6 +14,7 @@ describe("leitura de notificacoes no painel", () => {
     expect(page).toContain("Marcar todas como lidas");
     expect(page).not.toContain("summary?.unread");
     expect(page).toContain("!notification.isRead");
+    expect(page).toContain("NotificationDateTag");
   });
 
   it("so o detalhe do painel marca o orcamento como lido", () => {

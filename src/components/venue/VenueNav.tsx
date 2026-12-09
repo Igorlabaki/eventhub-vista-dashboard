@@ -1,3 +1,4 @@
+import { useTaskSummary } from "@/components/tasks/queries";
 import { useEffect } from "react";
 import type { ElementType } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -20,7 +21,7 @@ import {
   Target,
   Wrench,
 } from "lucide-react";
-import { Venue } from "@/types";
+import type { Venue } from "@/types/venue";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { Permissions } from "@/types/permissions";
 import { SectionedNav } from "@/components/sidebar/SectionedNav";
@@ -43,7 +44,7 @@ import {
 interface VenueNavProps {
   isCollapsed: boolean;
   onNavItemClick: () => void;
-  venue: Venue;
+  venue: Pick<Venue, "id" | "name">;
   hold?: boolean;
 }
 
@@ -55,6 +56,7 @@ const venueIcons: Record<string, ElementType> = {
   "Notificações": Bell,
   "Metas/Preços": Target,
   Serviços: Wrench,
+  Tarefas: ListChecks,
   Despesas: Receipt,
   Relatórios: BarChart,
   Contatos: Contact,
@@ -76,7 +78,9 @@ export function VenueNav({
   const location = useLocation();
   const navigate = useNavigate();
   const { currentUserVenuePermission } = useUserVenuePermissionStore();
-  const permissions = currentUserVenuePermission?.permissions;
+  const count = useTaskSummary(venue.id)?.open;
+  const raw = currentUserVenuePermission?.permissions;
+  const permissions = raw && [raw, raw.includes("EDIT_VENUE_TASKS") ? "VIEW_VENUE_TASKS" : "", raw.includes("EDIT_VENUE_EXPENSES") ? "VIEW_VENUE_EXPENSES" : ""].join(",");
   const base = `/venue/${venue.id}`;
   const shareHost = useVenueShareHost(venue.name);
 
@@ -123,7 +127,7 @@ export function VenueNav({
               : null,
           ),
           unread,
-        ),
+        ).map(item => item.title === "Tarefas" ? {...item, badge: count} : item),
       }))}
       settings={settings ? presentNavItems([settings], base, venueIcons)[0] : null}
       isCollapsed={isCollapsed}

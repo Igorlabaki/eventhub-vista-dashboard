@@ -1,3 +1,4 @@
+import { queryClient } from "@/lib/query-client";
 import { create } from "zustand";
 import {
   Expense,
@@ -51,6 +52,7 @@ export const useExpenseStore = create<ExpenseStore>((set, get) => ({
       const response = await expenseService.list({ venueId, name });
       const listResponse = response as unknown as ExpenseListResponse;
       set({ expenses: listResponse.data.expenseList, isLoading: false });
+      void queryClient.invalidateQueries({queryKey:["tasks",venueId]});
     } catch (err: unknown) {
       const error = err as ApiError;
       set({

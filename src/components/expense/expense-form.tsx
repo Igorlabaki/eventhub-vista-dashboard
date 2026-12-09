@@ -1,3 +1,4 @@
+import { expenseCategoryOptions } from "./expense-categories";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -85,12 +86,7 @@ const expenseTypeOptions = [
   { value: ExpenseType.SPORADIC, display: "Esporádica" },
 ];
 
-const expenseCategoryOptions = [
-  { value: ExpenseCategory.TAX, display: "Imposto" },
-  { value: ExpenseCategory.INVESTMENT, display: "Investimento" },
-  { value: ExpenseCategory.MAINTENANCE, display: "Manutenção" },
-  { value: ExpenseCategory.ADVERTISING, display: "Publicidade" },
-];
+
 
 function formatCurrency(value: string | number) {
   const number = typeof value === 'number' ? value : Number(value.replace(/\D/g, "")) / 100;
@@ -126,7 +122,7 @@ export function ExpenseForm({
       name: expense?.name ?? "",
       description: expense?.description ?? "",
       amount: expense?.amount ? formatCurrency(expense.amount) : "",
-      paymentDate: expense?.paymentDate ?? "",
+      paymentDate: expense?.paymentDate?.slice(0,10) ?? "",
       type: expense?.type ?? ExpenseType.MONTHLY,
       category: expense?.category ?? ExpenseCategory.MAINTENANCE,
       trafficSource: expense?.trafficSource ?? "",
@@ -141,7 +137,7 @@ export function ExpenseForm({
       name: expense?.name ?? "",
       description: expense?.description ?? "",
       amount: expense?.amount ? formatCurrency(expense.amount) : "",
-      paymentDate: expense?.paymentDate ?? "",
+      paymentDate: expense?.paymentDate?.slice(0,10) ?? "",
       type: expense?.type ?? ExpenseType.MONTHLY,
       category: expense?.category ?? ExpenseCategory.MAINTENANCE,
       trafficSource: expense?.trafficSource ?? "",
@@ -224,7 +220,7 @@ export function ExpenseForm({
       isSubmitting={isSubmitting}
       isEditing={!!expense}
       onDelete={handleDelete}
-      entityName={expense?.name}
+      entityName={expense?.linkedToTask ? `${expense.name} (a exclusão também remove o vínculo com a tarefa)` : expense?.name}
       entityType="despesa"
       isDeleting={isDeleting}
     >

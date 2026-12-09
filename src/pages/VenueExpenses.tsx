@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { ExpenseHeader } from "@/components/expense/expense-header";
@@ -45,6 +45,18 @@ export default function VenueExpenses() {
     }
   }, [selectedVenue.id, fetchExpenses]);
 
+  const [params,setParams] = useSearchParams();
+  const permission = useUserVenuePermissionStore(s=>s.currentUserVenuePermission);
+  const target = expenses.find(e=>e.id===params.get("expense") && e.venueId===venueId);
+  useEffect(()=>{
+    if(!target)return;
+    setActiveTab(target.recurring?"recorrentes":"esporadicas");
+    if(permission?.permissions.includes("EDIT_VENUE_EXPENSES")){
+      setSelectedExpense(target);
+      setParams({}, {replace:true});
+    }
+  },[target,permission,setParams]);
+
   const handleCreateExpense = () => {
     setIsCreatingExpense(true);
   };
@@ -85,6 +97,7 @@ export default function VenueExpenses() {
   };
 
   const filteredExpenses = expenses.filter(expense => {
+    if(expense.venueId!==venueId || (target && target.id!==expense.id))return false;
     if (activeTab === "recorrentes") {
       return expense.recurring;
     } else {
@@ -96,6 +109,8 @@ export default function VenueExpenses() {
 
   return (
     <DashboardLayout title="Despesas" subtitle="Gerencie as despesas do seu estabelecimento">
+      {selectedExpense?.task && <Link className="mb-3 block text-sm text-primary hover:underline" to={`/venue/${venueId}/tasks?task=${selectedExpense.task.id}`}>Voltar à tarefa · {selectedExpense.task.title}</Link>}
+      {target&&<button className="mb-3 text-sm text-primary" onClick={()=>setParams({})}>Mostrar todas as despesas</button>}
       <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
         <ExpenseHeader
           activeTab={activeTab}

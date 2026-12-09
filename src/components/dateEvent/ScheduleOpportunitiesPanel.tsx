@@ -161,7 +161,7 @@ function OpportunityList({ mode, pagination, query, onChange }: {
           const reviews = item.reviewCodes.filter((code) => reviewLabels[code]);
           return (
             <li key={item.proposalId}>
-              <Link to={`/proposal/${item.proposalId}`} className="grid gap-y-1 rounded-md px-3 py-3 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+              <Link to={`/proposal/${item.proposalId}`} target="_blank" rel="noopener noreferrer" className="grid gap-y-1 rounded-md px-3 py-3 text-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                 <span className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 font-medium">
                   <span className="break-words">{proposalTypeWithCategoryLabel(item.type, item.eventCategory)}</span>
                   <span className="text-right tabular-nums">{item.amountCents === null ? "Valor a revisar" : currency.format(item.amountCents / 100)}</span>

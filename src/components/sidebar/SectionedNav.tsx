@@ -123,7 +123,7 @@ function NavItemLink({
   const badge = item.badge && item.badge > 0 ? item.badge : 0;
   const badgeText = badge > 0 ? notificationBadgeLabel(badge) : "";
   const accessibleName = badge
-    ? `${item.title}, ${badge > 99 ? "mais de 99" : badge} não lidas`
+    ? `${item.title}, ${badge > 99 ? "mais de 99" : badge} ${item.title === "Tarefas" ? "abertas" : "não lidas"}`
     : isCollapsed
       ? item.title
       : undefined;

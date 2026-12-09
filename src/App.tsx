@@ -52,6 +52,7 @@ import ProposalAttendanceListPage from "./pages/ProposalAttendanceList";
 import { DateEventListPage } from "./pages/DateEventList";
 import { ScheduleListPage } from "./pages/ScheduleList";
 import ProposalDocuments from "./pages/ProposalDocuments";
+import VenueTasks from "./pages/VenueTasks";
 import VenueExpenses from "./pages/VenueExpenses";
 import VenueWebsiteFaq from "./pages/website/VenueWebsiteFaq";
 import VenueWebsiteImages from "./pages/website/VenueWebsiteImages";
@@ -125,7 +126,8 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/venue/:id/reports" element={<ProtectedRoute requiredPermission="VIEW_VENUE_ANALYSIS"><VenueReports /></ProtectedRoute>} />
                 <Route path="/venue/:id/website" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SITES"><VenueWebsite /></ProtectedRoute>} />
                 <Route path="/venue/:id/link-tree" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SITES"><VenueLinkTree /></ProtectedRoute>} />
-                <Route path="/venue/:id/expenses" element={<ProtectedRoute requiredPermission="VIEW_VENUE_EXPENSES"><VenueExpenses /></ProtectedRoute>} />
+                <Route path="/venue/:id/tasks" element={<ProtectedRoute requiredPermission={["VIEW_VENUE_TASKS","EDIT_VENUE_TASKS"]}><VenueTasks /></ProtectedRoute>} />
+                <Route path="/venue/:id/expenses" element={<ProtectedRoute requiredPermission={["VIEW_VENUE_EXPENSES","EDIT_VENUE_EXPENSES"]}><VenueExpenses /></ProtectedRoute>} />
                 <Route path="/venue/:id/new-budget" element={<ProtectedRoute requiredPermission="VIEW_VENUE_NEW_BUDGET"><NewBudget /></ProtectedRoute>} />
                 <Route path="/venue/:id/services" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SERVICES"><VenueServices /></ProtectedRoute>} />
                 <Route path="/venue/:id/rules" element={<ProtectedRoute requiredPermission="VIEW_VENUE_RULES"><VenueRules /></ProtectedRoute>} />

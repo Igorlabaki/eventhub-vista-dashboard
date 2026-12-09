@@ -27,6 +27,7 @@ describe("sidebar por secoes", () => {
       "Visão Geral",
       "Orçamentos",
       "Agenda",
+      "Tarefas",
       "Eventos",
       "Notificações",
     ]);
@@ -63,7 +64,7 @@ describe("sidebar por secoes", () => {
 
   it("no espaco recolhido mostra so o dia a dia", () => {
     const titles = itemsWhenCollapsed(venueSections, "always-open").map((item) => item.title);
-    expect(titles).toEqual(["Visão Geral", "Orçamentos", "Agenda", "Eventos", "Notificações"]);
+    expect(titles).toEqual(["Visão Geral", "Orçamentos", "Agenda", "Tarefas", "Eventos", "Notificações"]);
   });
 
   it("agrupa o orcamento pelo ciclo e a organizacao por rotulos sempre abertos", () => {
@@ -165,6 +166,7 @@ describe("sidebar por secoes", () => {
         .sort(compareNavLabels);
 
     expect(ordered(venueSections, "dia-a-dia")).toEqual([
+      "Tarefas",
       "Agenda",
       "Eventos",
       "Visão Geral",

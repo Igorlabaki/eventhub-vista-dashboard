@@ -1,4 +1,5 @@
 import { DashboardLayout } from "@/components/DashboardLayout";
+import { NotificationDateTag } from "@/components/notification/notification-date-tag";
 import { NotificationListSummaryCards } from "@/components/notification/notification-list-summary";
 import { ProposalListPager } from "@/components/proposal/ProposalListPager";
 import { EmptyState } from "@/components/EmptyState";
@@ -179,13 +180,13 @@ export default function VenueNotifications() {
               onClick={() => handleNotificationClick(notification.proposalId)}
             >
               <CardContent className="p-4">
-                <div className="flex items-start gap-3">
-                  <div className="bg-eventhub-tertiary/30 p-2 rounded-full mt-1">
+                <div className="flex items-center gap-3">
+                  <div className="bg-eventhub-tertiary/30 p-2 rounded-full">
                     <Bell className="h-5 w-5 text-eventhub-primary" />
                   </div>
-                  <div className="flex-grow">
+                  <div className="min-w-0 flex-1">
                     <p className="font-medium text-gray-800">{notification.content}</p>
-                    <div className="flex justify-between text-sm text-gray-600 mt-1">
+                    <div className="flex items-center gap-2 text-sm text-gray-600 mt-1">
                       <span>
                         Criada em {format(new Date(notification.createdAt), "dd/MM/yyyy HH:mm", { locale: ptBR })}
                       </span>
@@ -196,6 +197,7 @@ export default function VenueNotifications() {
                       )}
                     </div>
                   </div>
+                  <NotificationDateTag availability={notification.dateAvailability} />
                 </div>
               </CardContent>
             </Card>

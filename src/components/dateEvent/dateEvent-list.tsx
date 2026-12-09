@@ -1,3 +1,4 @@
+import {Link} from "react-router-dom"
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { EmptyState } from "@/components/EmptyState"
@@ -81,6 +82,7 @@ export function DateEventList({
             >
               <TableCell className="font-medium">
                 {dateEvent.title}
+                {currentUserVenuePermission?.venueId===dateEvent.venueId && /(?:VIEW|EDIT)_VENUE_TASKS/.test(currentUserVenuePermission.permissions) && <Link className="block text-xs text-primary hover:underline" onClick={e=>e.stopPropagation()} to={`/venue/${dateEvent.venueId}/tasks?view=all&event=${dateEvent.id}`}>Tarefas deste evento</Link>}
               </TableCell>
               <TableCell>
                 {formatDate(dateEvent.startDate)}

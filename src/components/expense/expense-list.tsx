@@ -1,3 +1,4 @@
+import {Link} from "react-router-dom"
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { FilterList } from "@/components/filterList"
@@ -135,6 +136,7 @@ export function ExpenseList({
                         className="font-medium cursor-pointer"
                       >
                         {expense.name}
+                        {expense.task && <Link className="block text-xs text-primary hover:underline" onClick={e=>e.stopPropagation()} to={`/venue/${venueId}/tasks?task=${expense.task.id}`}>Tarefa · {expense.task.title}</Link>}
                         {expenseChannelLabel(expense) && (
                           <span className="ml-2 rounded-full bg-gray-100 px-2 py-0.5 text-xs font-normal text-gray-600">
                             {expenseChannelLabel(expense)}
@@ -183,7 +185,7 @@ export function ExpenseList({
             await handleDelete(expenseToDelete.id);
           }
         }}
-        entityName={expenseToDelete?.name || ""}
+        entityName={(expenseToDelete?.name || "") + (expenseToDelete?.linkedToTask ? " (a exclusão também remove o vínculo com a tarefa)" : "")}
         entityType="despesa"
         isPending={isDeleting}
       />

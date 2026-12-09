@@ -1,4 +1,4 @@
-import { Bell, CalendarRange, Clock, FileText } from "lucide-react";
+import { Bell, CalendarRange, Clock } from "lucide-react";
 import { YearlyChange } from "@/components/ui/yearly-change";
 import { NotificationListSummary } from "@/types/notification";
 
@@ -9,18 +9,11 @@ interface NotificationListSummaryCardsProps {
 export function NotificationListSummaryCards({ summary }: NotificationListSummaryCardsProps) {
   const cards = [
     {
-      label: "Último 1 dia",
+      label: "Últimas 24 horas",
       value: String(summary?.last1Day ?? 0),
       icon: Clock,
       iconClass: "bg-sky-100 text-sky-600",
       change: summary?.change?.last1Day,
-    },
-    {
-      label: "Orçamentos hoje",
-      value: String(summary?.proposalsToday ?? 0),
-      icon: FileText,
-      iconClass: "bg-emerald-100 text-emerald-600",
-      change: summary?.change?.proposalsToday,
     },
     {
       label: "Últimos 7 dias",
@@ -39,7 +32,7 @@ export function NotificationListSummaryCards({ summary }: NotificationListSummar
   ];
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
       {cards.map((card) => (
         <div key={card.label} className="flex items-start justify-between gap-2 rounded-2xl border bg-white px-5 py-4">
           <div className="flex items-center gap-3">

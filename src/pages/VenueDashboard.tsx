@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
+import { TaskPanel } from "@/components/tasks/TaskPanel";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Card, CardContent } from "@/components/ui/card";
 import { StatCard } from "@/components/StatCard";
@@ -153,6 +154,7 @@ export default function VenueDashboard() {
         <VenueDashboardSkeleton />
       ) : (
         <div className="space-y-6">
+          <TaskPanel id={venue.id} />
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Card>
               <CardContent className="pt-6">

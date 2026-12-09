@@ -29,6 +29,7 @@ export const venueSections: SidebarNavSectionModel[] = [
       { title: "Visão Geral", path: "", permission: Permissions.VIEW_VENUE_INFO },
       { title: "Orçamentos", path: "/budgets", permission: Permissions.VIEW_VENUE_PROPOSALS },
       { title: "Agenda", path: "/schedule", permission: Permissions.VIEW_VENUE_CALENDAR },
+      { title: "Tarefas", path: "/tasks", permission: Permissions.VIEW_VENUE_TASKS },
       { title: "Eventos", path: "/events", permission: Permissions.VIEW_VENUE_EVENTS },
       { title: "Notificações", path: "/notifications", permission: Permissions.VIEW_VENUE_NOTIFICATIONS },
     ],
@@ -160,7 +161,7 @@ export interface PresentedNavItem {
   icon: ElementType;
   external?: boolean;
   dialog?: SidebarDialog;
-  /** Total de notificacoes nao lidas. So o item Notificacoes da sidebar do espaco usa. */
+  /** Contador exibido ao lado do item. */
   badge?: number;
 }
 
@@ -207,8 +208,8 @@ export function flatNavItems(
   return settings ? [...items, settings] : items;
 }
 
-export function itemsWhenCollapsed<T extends { alwaysOpen: boolean; items: U[] }, U>(
-  sections: T[],
+export function itemsWhenCollapsed<U>(
+  sections: { alwaysOpen: boolean; items: U[] }[],
   mode: CollapsedNavMode,
 ): U[] {
   const source = mode === "all" ? sections : sections.filter((section) => section.alwaysOpen);

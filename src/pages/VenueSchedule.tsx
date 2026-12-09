@@ -542,7 +542,14 @@ function VenueScheduleContent() {
       <AnimatedFormSwitcher
         showForm={showForm}
         list={calendar}
-        form={eventForm}
+        form={<>
+          {isEditing && selectedEvent && (permissions.includes(Permissions.VIEW_VENUE_TASKS) || permissions.includes(Permissions.EDIT_VENUE_TASKS)) && (
+            <Button variant="outline" className="mb-3" onClick={() => navigate(`/venue/${venueId}/tasks?view=all&event=${selectedEvent.id}`)}>
+              Tarefas deste evento
+            </Button>
+          )}
+          {eventForm}
+        </>}
       />
     </DashboardLayout>
   );

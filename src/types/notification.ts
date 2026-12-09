@@ -7,6 +7,8 @@ export type NotificationType =
   | "OVERNIGHT"
   | "PRODUCTION";
 
+export type NotificationDateAvailability = "available" | "occupied";
+
 export interface Notification {
   id: string;
   venueId: string;
@@ -16,13 +18,13 @@ export interface Notification {
   type: NotificationType;
   createdAt: Date;
   isRead: boolean;
+  dateAvailability?: NotificationDateAvailability | null;
 }
 
 export interface NotificationListSummaryChange {
   last1Day: number | null;
   last7Days: number | null;
   last30Days: number | null;
-  proposalsToday: number | null;
 }
 
 export interface NotificationListSummary {
@@ -30,7 +32,6 @@ export interface NotificationListSummary {
   last1Day: number;
   last7Days: number;
   last30Days: number;
-  proposalsToday: number;
   /** Percentual inteiro contra a janela anterior de mesmo tamanho; `null` sem base. */
   change?: NotificationListSummaryChange;
 }

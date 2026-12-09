@@ -86,6 +86,8 @@ describe("Ranking da Agenda", () => {
     const html = render({ nextCursor: "next" });
     expect(html.match(/href="\/proposal\//g)).toHaveLength(5);
     expect(html).toContain('href="/proposal/id-0"');
+    expect(html).toContain('target="_blank"');
+    expect(html).toContain('rel="noopener noreferrer"');
     expect(html).toContain("Visitou recentemente");
     expect(html).toContain("Incluir orçamentos de datas próximas");
     expect(html).toContain('role="switch" aria-checked="false"');

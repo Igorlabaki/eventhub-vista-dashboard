@@ -16,6 +16,8 @@ export enum ExpenseCategory {
 export type ExpenseTrafficSource = "INSTAGRAM" | "FACEBOOK" | "TIKTOK" | "GOOGLE" | "OTHER";
 
 export interface Expense {
+  linkedToTask?: boolean;
+  task?: {id:string;title:string};
   id: string;
   name: string;
   description?: string;

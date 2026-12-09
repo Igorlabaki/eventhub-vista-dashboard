@@ -1,4 +1,4 @@
-import { useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useProposalStore } from "@/store/proposalStore";
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -185,6 +185,13 @@ export default function ProposalDetails() {
       title="Orçamento"
       subtitle="Visão geral do orçamento/proposta"
     >
+      {(permissions?.includes("VIEW_VENUE_TASKS") || permissions?.includes("EDIT_VENUE_TASKS")) &&
+        (permissions.includes("VIEW_VENUE_EVENTS") || permissions.includes("VIEW_VENUE_CALENDAR")) && (
+          <Link className="mb-3 inline-block text-sm font-medium text-primary hover:underline"
+            to={`/venue/${currentProposal.venueId}/tasks?view=all&proposal=${currentProposal.id}`}>
+            Tarefas das datas deste evento
+          </Link>
+        )}
       <div className="w-full  mb-1">
         <CopyLinkButton
           className="w-full [&_svg]:mr-2"
