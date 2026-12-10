@@ -76,4 +76,31 @@ describe("tabela da listagem", () => {
     expect(budgets).toContain("Nenhum orçamento encontrado para Nov/2026.");
     expect(budgets).toContain('colSpan="5"');
   });
+
+  it("C11 o mesmo selo aparece aberto ou fechado e some sem parceiro", () => {
+    const origin = { name: "Marina", contactId: "c1" };
+    const closed = markup({
+      showOrigin: true,
+      proposals: [{ ...proposal, status: "FECHADO", referrer: origin } as Proposal],
+    });
+    const open = markup({
+      showOrigin: true,
+      proposals: [{ ...proposal, status: "ABERTO", approved: false, referrer: origin } as Proposal],
+    });
+    expect(closed).toContain("Indicado por Marina");
+    expect(open).toContain("Indicado por Marina");
+    expect(closed).toContain("Fechado");
+    expect(open).toContain("Aberto");
+    expect(closed).not.toContain("rateBps");
+
+    const plain = markup({ showOrigin: true, proposals: [{ ...proposal, referrer: undefined } as Proposal] });
+    expect(plain).toContain("Duska Pereira");
+    expect(plain).not.toContain("Indicado por");
+
+    const hidden = markup({
+      showOrigin: false,
+      proposals: [{ ...proposal, referrer: origin } as Proposal],
+    });
+    expect(hidden).not.toContain("Indicado por");
+  });
 });

@@ -1,4 +1,5 @@
 import { publicShareUrl } from "@/lib/public-venue-links";
+import { attachReferralCode } from "@/lib/referral-capture";
 
 export const PUBLIC_VENUE_PRESENTATION_PATTERN = "/espaco/:id/apresentacao";
 
@@ -18,12 +19,16 @@ export function publicVenueBudgetFormPath(name: string) {
   return `/espaco/${publicVenueKey(name)}/formulario`;
 }
 
-export function publicVenueBudgetFormShareUrl(name: string, hostname: string | null = null) {
-  return publicShareUrl(publicVenueBudgetFormPath(name), "/formulario", hostname);
+export function publicVenueBudgetFormShareUrl(name: string, hostname: string | null = null, referralCode: string | null = null) {
+  return attachReferralCode(publicShareUrl(publicVenueBudgetFormPath(name), "/formulario", hostname), referralCode);
 }
 
 export function publicVenuePartnerShareUrl(name: string, hostname: string | null = null) {
   return publicShareUrl(`/espaco/${publicVenueKey(name)}/parceiro`, "/parceiro", hostname);
+}
+
+export function publicVenueSellerShareUrl(name: string, hostname: string | null = null) {
+  return publicShareUrl(`/espaco/${publicVenueKey(name)}/vendedor`, "/vendedor", hostname);
 }
 
 export function publicVenueCrewShareUrl(name: string, hostname: string | null = null) {

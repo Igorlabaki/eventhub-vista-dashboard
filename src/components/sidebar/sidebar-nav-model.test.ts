@@ -6,6 +6,7 @@ import { compareNavLabels } from "./nav-label-width";
 import {
   flatNavItems,
   internalItemHref,
+  matchesInternalItem,
   itemHref,
   presentNavItems,
   itemsWhenCollapsed,
@@ -21,11 +22,19 @@ const allow = (...permissions: Permissions[]) => (permission?: Permissions) =>
   permission ? permissions.includes(permission) : false;
 
 describe("sidebar por secoes", () => {
+  it("mantém Vendedores ativo em uma ficha sem abrir rotas vizinhas", () => {
+    const base = "/venue/venue-1";
+    const sellerItem = venueSections.flatMap((section) => section.items).find((item) => item.title === "Vendedores")!;
+    expect(matchesInternalItem(base, sellerItem, `${base}/sellers/seller-1`)).toBe(true);
+    expect(matchesInternalItem(base, sellerItem, `${base}/sellers-extra`)).toBe(false);
+    expect(matchesInternalItem(base, sellerItem, "/venue/venue-2/sellers/seller-1")).toBe(false);
+  });
   it("coloca a visao geral como porta do espaco e separa configuracoes", () => {
     expect(venueSections[0].items[0].title).toBe("Visão Geral");
     expect(venueSections[0].items.map((item) => item.title)).toEqual([
       "Visão Geral",
       "Orçamentos",
+      "Vendedores",
       "Agenda",
       "Tarefas",
       "Eventos",
@@ -64,7 +73,7 @@ describe("sidebar por secoes", () => {
 
   it("no espaco recolhido mostra so o dia a dia", () => {
     const titles = itemsWhenCollapsed(venueSections, "always-open").map((item) => item.title);
-    expect(titles).toEqual(["Visão Geral", "Orçamentos", "Agenda", "Tarefas", "Eventos", "Notificações"]);
+    expect(titles).toEqual(["Visão Geral", "Orçamentos", "Vendedores", "Agenda", "Tarefas", "Eventos", "Notificações"]);
   });
 
   it("agrupa o orcamento pelo ciclo e a organizacao por rotulos sempre abertos", () => {
@@ -170,6 +179,7 @@ describe("sidebar por secoes", () => {
       "Agenda",
       "Eventos",
       "Visão Geral",
+      "Vendedores",
       "Orçamentos",
       "Notificações",
     ]);

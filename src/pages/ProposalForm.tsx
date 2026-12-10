@@ -8,6 +8,7 @@ import { ClientPerDayProposalForm } from "@/components/proposal/forms/ClientPerD
 import { ClientPerPersonProposalForm } from "@/components/proposal/forms/ClientPerPersonProposalForm";
 import { browserPublicSurfaceTransport, dispatchPublicSurfaceBeacon } from "@/lib/public-surface";
 import { venueIdForPublicForm } from "@/lib/public-venue-presentation";
+import { retainReferralVenue } from "@/lib/referral-capture";
 import { EVENTHUB_TAB_TITLE, venueTabTitle } from "@/lib/venue-tab-title";
 import { applyVenueTabIcon } from "@/lib/venue-tab-icon";
 import { venueSocialIcons } from "@/lib/venue-social-icons";
@@ -186,6 +187,10 @@ export function ProposalForm() {
       active = false;
     };
   }, [id, fetchVenueById]);
+
+  useEffect(() => {
+    if (venue?.id) retainReferralVenue(venue.id);
+  }, [venue?.id]);
 
   useEffect(() => {
     document.title = venue?.name ? venueTabTitle(venue.name, venue.slogan) : EVENTHUB_TAB_TITLE;

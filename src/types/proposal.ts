@@ -72,6 +72,7 @@ export interface Proposal {
   extraHourPriceCents?: number | null;
   optionSet?: { publishedRevision: number; selectedOptionId: string | null; draftOptionCount?: number } | null;
   optionAmountRange?: { min: number; max: number };
+  referrer?: { name: string; sellerId?: string; contactId?: string | null };
   knowsVenue: boolean;
   adressComplement?: string;
   startDate: Date;
@@ -161,6 +162,8 @@ export interface CreateProposalPerPersonDTO {
   type: ProposalType;
   eventCategory?: EventCategory | null;
   trafficSource: TrafficSource;
+  referralCode?: string;
+  submissionKey?: string;
 }
 
 export type ProposalDateInput =
@@ -233,6 +236,8 @@ export interface CreateProposalPerDayDTO {
   type: ProposalType;
   eventCategory?: EventCategory | null;
   trafficSource: TrafficSource;
+  referralCode?: string;
+  submissionKey?: string;
 }
 
 export interface UpdateProposalPersonalInfoDTO {
@@ -339,6 +344,13 @@ export interface ListProposalParams {
   minAmount?: number;
   maxAmount?: number;
   createdWithinDays?: 7 | 15 | 30 | 60;
+  sellerId?: string;
+  partnerContactId?: string;
+}
+
+export interface ProposalReferralView {
+  referrer: { name: string; sellerId?: string; contactId?: string | null } | null;
+  rateBps?: number;
 }
 
 export interface ProposalListDailyPoint {

@@ -24,6 +24,7 @@ import VenueSchedule from "./pages/VenueSchedule";
 import VenueSettings from "./pages/VenueSettings";
 import VenueGoals from "./pages/VenueGoals";
 import VenueContacts from "./pages/VenueContacts";
+import VenueSellers from "./pages/VenueSellers";
 import NewBudget from "./pages/NewBudget";
 import NotFound from "./pages/NotFound";
 import { GoogleOAuthProvider } from '@react-oauth/google';
@@ -39,6 +40,7 @@ import VenueRules from "./pages/VenueRules";
 import PublicVenueRulesPage from "./pages/PublicVenueRules";
 import VenueLinks from "./pages/VenueLinks";
 import { HostVenueLinks } from "./pages/HostVenueLinks";
+import { HostVenueBudget } from "./pages/HostVenueBudget";
 import VenueLinkTree from "./pages/VenueLinkTree";
 import VenuePresentation from "./pages/VenuePresentation";
 import VenueAmenities from "./pages/VenueAmenities";
@@ -77,6 +79,10 @@ import ProposalEventLinkSharePage from "./pages/ProposalEventLinkShare";
 import ProposalIndicationsPage from "./pages/ProposalIndications";
 import { PublicContractPage } from "./pages/PublicContract";
 import PartnerForm from "./pages/PartnerForm";
+import SellerPublicForm from "./pages/SellerPublicForm";
+import PartnerPortal from "./pages/PartnerPortal";
+import SellerPortal from "./pages/SellerPortal";
+import { isPrivatePortalPath } from "./lib/partner-portal-fragment";
 import CrewForm from "./pages/CrewForm";
 
 
@@ -134,6 +140,8 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/venue/:id/amenities" element={<ProtectedRoute requiredPermission="VIEW_VENUE_AMENITIES"><VenueAmenities /></ProtectedRoute>} />
                 <Route path="/venue/:id/photos" element={<ProtectedRoute requiredPermission="VIEW_VENUE_PHOTOS"><VenuePhotos /></ProtectedRoute>} />
                 <Route path="/venue/:id/contacts" element={<ProtectedRoute requiredPermission="VIEW_VENUE_CONTACTS"><VenueContacts /></ProtectedRoute>} />
+                <Route path="/venue/:id/sellers" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SELLERS"><VenueSellers /></ProtectedRoute>} />
+                <Route path="/venue/:id/sellers/:sellerId" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SELLERS"><VenueSellers /></ProtectedRoute>} />
                 <Route path="/venue/:id/schedule" element={<ProtectedRoute requiredPermission="VIEW_VENUE_CALENDAR"><VenueSchedule /></ProtectedRoute>} />
                 <Route path="/venue/:id/settings" element={<ProtectedRoute requiredPermission="EDIT_VENUE_INFO"><VenueSettings /></ProtectedRoute>} />
                 <Route path="/venue/:id/website/faq" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SITES"><VenueWebsiteFaq /></ProtectedRoute>} />
@@ -175,8 +183,12 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/links" element={<HostVenueLinks />} />
                 <Route path="/espaco/:id/links" element={<VenueLinks />} />
                 <Route path="/espaco/:id/formulario" element={<ProposalForm />} />
+                <Route path="/formulario" element={<HostVenueBudget />} />
                 <Route path="/espaco/:id/regras" element={<PublicVenueRulesPage />} />
                 <Route path="/espaco/:id/parceiro" element={<PartnerForm />} />
+                <Route path="/espaco/:id/vendedor" element={<SellerPublicForm />} />
+                <Route path="/espaco/:id/painel-parceiro" element={<PartnerPortal />} />
+                <Route path="/espaco/:id/painel-vendedor" element={<SellerPortal />} />
                 <Route path="/espaco/:id/colaborador" element={<CrewForm />} />
                 <Route path="/venue/:id/form" element={<ProposalForm />} />
                 <Route path="/venue/:id/rules/view" element={<PublicVenueRulesPage />} />
@@ -190,17 +202,17 @@ const router = createBrowserRouter(createRoutesFromElements(
 ));
 
 const App = () => {
-  return (
-    <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-      <QueryClientProvider client={queryClient}>
-        <TooltipProvider>
-          <Toaster />
-          <Sonner />
-          <RouterProvider router={router} />
-        </TooltipProvider>
-      </QueryClientProvider>
-    </GoogleOAuthProvider>
+  const content = (
+    <QueryClientProvider client={queryClient}>
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <RouterProvider router={router} />
+      </TooltipProvider>
+    </QueryClientProvider>
   );
+  if (isPrivatePortalPath(window.location.pathname)) return content;
+  return <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>{content}</GoogleOAuthProvider>;
 };
 
 export default App;

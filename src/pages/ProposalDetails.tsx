@@ -1,6 +1,6 @@
 import { Link, useParams } from "react-router-dom";
 import { useProposalStore } from "@/store/proposalStore";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { notificationService } from "@/services/notification.service";
@@ -16,6 +16,10 @@ import { proposalTypeWithCategoryLabel } from "@/lib/event-category";
 import { proposalClientPath, proposalClientUrl } from "@/lib/proposal-public-url";
 import { useVenueShareHost } from "@/lib/use-venue-share-host";
 import { useVenueStore } from "@/store/venueStore";
+import { proposalService } from "@/services/proposal.service";
+import { ProposalReferralView } from "@/types/proposal";
+import { PartnerOriginSeal } from "@/components/proposal/PartnerOriginSeal";
+import { partnerRateLabel } from "@/lib/partner-origin";
 
 function ProposalDetailsSkeleton() {
   return (
@@ -86,6 +90,7 @@ export default function ProposalDetails() {
     useProposalStore();
   const { currentUserVenuePermission } = useUserVenuePermissionStore();
   const { toast } = useToast();
+  const [origin, setOrigin] = useState<ProposalReferralView | null>(null);
 
   useEffect(() => {
     if (!id) return;
@@ -102,6 +107,28 @@ export default function ProposalDetails() {
       setCurrentProposal(null);
     };
   }, [id, fetchProposalById, setCurrentProposal, queryClient]);
+
+  useEffect(() => {
+    const venueId = currentProposal?.venueId;
+    const proposalId = currentProposal?.id;
+    const allowed = currentUserVenuePermission?.venueId === venueId
+      && currentUserVenuePermission.permissions.split(",").some((permission) => permission.trim() === "VIEW_SELLER_ORIGIN" || permission.trim() === "VIEW_PARTNER_ORIGIN");
+    if (!allowed || !venueId || proposalId !== id) {
+      setOrigin(null);
+      return;
+    }
+    let active = true;
+    proposalService.getProposalReferral(venueId, proposalId)
+      .then((view) => {
+        if (active) setOrigin(view);
+      })
+      .catch(() => {
+        if (active) setOrigin(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id, currentProposal?.id, currentProposal?.venueId, currentUserVenuePermission]);
 
   const hasViewValuesPermission = () => {
     if (!currentUserVenuePermission?.permissions) return false;
@@ -194,6 +221,14 @@ export default function ProposalDetails() {
             Tarefas das datas deste evento
           </Link>
         )}
+      {permissions?.split(",").some((permission) => permission.trim() === "VIEW_SELLER_ORIGIN" || permission.trim() === "VIEW_PARTNER_ORIGIN") && origin?.referrer ? (
+        <div className="mb-3 flex max-w-full flex-wrap items-center gap-2">
+          <PartnerOriginSeal origin={origin.referrer} />
+          {partnerRateLabel(origin.rateBps) ? (
+            <span className="text-xs text-slate-600">{partnerRateLabel(origin.rateBps)}</span>
+          ) : null}
+        </div>
+      ) : null}
       <div className="w-full  mb-1">
         <CopyLinkButton
           className="w-full [&_svg]:mr-2"

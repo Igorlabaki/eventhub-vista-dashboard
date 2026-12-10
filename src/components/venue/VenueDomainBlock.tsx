@@ -12,6 +12,7 @@ const HOUSE_PATHS = [
   "/formulario",
   "/regras",
   "/parceiro",
+  "/vendedor",
   "/colaborador",
 ] as const;
 

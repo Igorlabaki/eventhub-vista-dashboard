@@ -1,4 +1,5 @@
 import { chosenServiceHours, SERVICE_HOURS_MESSAGE, serviceHourFieldError, stayEventHours } from "@/lib/event-duration";
+import { clearReferralAttempt, withReferralPayload } from "@/lib/referral-capture";
 import { proposalClientPath } from "@/lib/proposal-public-url";
 import { useNavigate } from "react-router-dom";
 import { useForm, FormProvider } from "react-hook-form";
@@ -224,8 +225,9 @@ export function ClientPerDayProposalForm({
         serviceHours,
         totalAmountInput: values.totalAmountInput,
       };
+      const payload = withReferralPayload(venueId, proposalData);
 
-      const response = await createProposalPerDay(proposalData);
+      const response = await createProposalPerDay(payload);
 
       const { title, message } = handleBackendSuccess(
         response,
@@ -235,6 +237,7 @@ export function ClientPerDayProposalForm({
         title,
         description: message,
       });
+      clearReferralAttempt(venueId);
 
       // Redirecionar para a página de visualização da proposta
       if (response?.data?.id) {

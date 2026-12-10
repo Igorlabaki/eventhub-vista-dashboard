@@ -182,7 +182,7 @@ describe("apresentacao publica do espaco", () => {
     expect(page).toContain("Serviços disponíveis");
     expect(page).toContain("Seu investimento");
     expect(page).toContain("Fazer orçamento");
-    expect(page).toContain("`/espaco/${house.name}/formulario`");
+    expect(page).toContain("`/espaco/${house.name}/formulario${location.search}`");
     expect(page.indexOf("Fazer orçamento")).toBeLessThan(page.indexOf("Conversar com nossa equipe"));
     expect(page).not.toContain("Alterar serviços");
     expect(page).not.toContain("Investimento total");

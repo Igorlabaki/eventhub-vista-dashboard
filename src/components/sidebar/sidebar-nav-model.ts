@@ -11,6 +11,7 @@ export interface SidebarNavItemModel {
   permission?: Permissions;
   opensExternalUrl?: boolean;
   opensDialog?: SidebarDialog;
+  matchesDescendants?: boolean;
 }
 
 export interface SidebarNavSectionModel {
@@ -28,6 +29,7 @@ export const venueSections: SidebarNavSectionModel[] = [
     items: [
       { title: "Visão Geral", path: "", permission: Permissions.VIEW_VENUE_INFO },
       { title: "Orçamentos", path: "/budgets", permission: Permissions.VIEW_VENUE_PROPOSALS },
+      { title: "Vendedores", path: "/sellers", permission: Permissions.VIEW_VENUE_SELLERS, matchesDescendants: true },
       { title: "Agenda", path: "/schedule", permission: Permissions.VIEW_VENUE_CALENDAR },
       { title: "Tarefas", path: "/tasks", permission: Permissions.VIEW_VENUE_TASKS },
       { title: "Eventos", path: "/events", permission: Permissions.VIEW_VENUE_EVENTS },
@@ -153,6 +155,12 @@ export function itemHref(base: string, path: string): string {
 export function internalItemHref(base: string, item: SidebarNavItemModel): string | null {
   if (item.opensExternalUrl || item.opensDialog) return null;
   return itemHref(base, item.path);
+}
+
+export function matchesInternalItem(base: string, item: SidebarNavItemModel, pathname: string): boolean {
+  const href = internalItemHref(base, item);
+  if (!href) return false;
+  return pathname === href || (item.matchesDescendants === true && pathname.startsWith(`${href}/`));
 }
 
 export interface PresentedNavItem {

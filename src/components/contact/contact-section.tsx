@@ -104,7 +104,7 @@ export function ContactSection({
               isLoading={isLoading}
               onCreateClick={onCreateClick}
               onEditClick={setSelectedContact}
-              onDeleteClick={(contact) => deleteContact(contact.id, venueId)}
+              onDeleteClick={async (contact) => { await deleteContact(contact.id, venueId); }}
             />
             {listFooter}
           </>
@@ -122,4 +122,4 @@ export function ContactSection({
       />
     </div>
   );
-} 
+}
