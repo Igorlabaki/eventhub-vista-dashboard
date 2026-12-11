@@ -1,4 +1,5 @@
 import { chosenServiceHours, sameDayEventHours, SERVICE_HOURS_MESSAGE, serviceHourFieldError } from "@/lib/event-duration";
+import { clearReferralAttempt, withReferralPayload } from "@/lib/referral-capture";
 import { venueTimeOptions as generateTimeOptions } from "@/lib/venue-time-options";
 import { useNavigate } from "react-router-dom";
 import { useForm, FormProvider } from "react-hook-form";
@@ -283,8 +284,9 @@ export function ClientPerPersonProposalForm({
         eventCategory: values.eventCategory,
         trafficSource: values.trafficSource,
       };
+      const payload = withReferralPayload(venueId, proposalData);
 
-      const response = await createProposalPerPerson(proposalData);
+      const response = await createProposalPerPerson(payload);
 
       const { title, message } = handleBackendSuccess(
         response,
@@ -294,6 +296,7 @@ export function ClientPerPersonProposalForm({
         title,
         description: message,
       });
+      clearReferralAttempt(venueId);
 
       // Redirecionar para a página de visualização da proposta
       if (response?.data?.id) {

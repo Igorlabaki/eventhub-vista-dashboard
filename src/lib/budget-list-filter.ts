@@ -21,6 +21,9 @@ export type BudgetListFilter = ListFilterSnapshot & {
   page: number;
   sortBy: BudgetSortKey;
   sortDir: "asc" | "desc";
+  partnerContactId: string;
+  sellerId?: string;
+  partnerName: string;
 };
 
 export function budgetListFilterDefaults(now = new Date()): BudgetListFilter {
@@ -41,6 +44,8 @@ export function budgetListFilterDefaults(now = new Date()): BudgetListFilter {
     page: 1,
     sortBy: "startDate",
     sortDir: "asc",
+    partnerContactId: "",
+    partnerName: "",
   };
 }
 

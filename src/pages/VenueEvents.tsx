@@ -25,6 +25,8 @@ import {
   type EventSortKey,
 } from "@/lib/event-list-filter";
 import { useListFilterState } from "@/hooks/useListFilterState";
+import { applyPartnerOrigin, clearPartnerOrigin, partnerContactQuery } from "@/lib/partner-origin";
+import { PartnerOriginChip } from "@/components/proposal/PartnerOriginSeal";
 
 const monthNames = [
   "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
@@ -49,6 +51,9 @@ export default function VenueEvents() {
     page,
     sortBy,
     sortDir,
+    partnerContactId,
+    sellerId,
+    partnerName,
   } = filter;
   const [selectedEvent, setSelectedEvent] = useState(null);
   const navigate = useNavigate();
@@ -59,6 +64,8 @@ export default function VenueEvents() {
   const { user } = useUserStore();
   const { currentUserVenuePermission } = useUserVenuePermissionStore();
   const showAmount = currentUserVenuePermission?.permissions?.includes("VIEW_AMOUNTS") ?? false;
+  const canSeeOrigin = currentUserVenuePermission?.permissions?.split(",").some((permission) => permission.trim() === "VIEW_SELLER_ORIGIN" || permission.trim() === "VIEW_PARTNER_ORIGIN") ?? false;
+  const originContactId = partnerContactQuery(canSeeOrigin, partnerContactId);
 
   const {
     events,
@@ -108,12 +115,14 @@ export default function VenueEvents() {
     sortDir,
     summary: true as const,
     minAmount: minAmountFilter,
+    partnerContactId: originContactId,
+    sellerId: partnerContactQuery(canSeeOrigin, sellerId ?? ""),
   });
 
   useEffect(() => {
     if (!selectedVenue?.id) return;
     fetchEvents(eventQuery());
-  }, [selectedVenue?.id, selectedMonth, selectedYear, selectedDay, searchTerm, page, sortBy, sortDir, minAmountFilter]);
+  }, [selectedVenue?.id, selectedMonth, selectedYear, selectedDay, searchTerm, page, sortBy, sortDir, minAmountFilter, originContactId]);
 
   useEffect(() => {
     if (!selectedVenue && venueIdParam && user?.id) {
@@ -218,6 +227,10 @@ export default function VenueEvents() {
         )}
       </div>
 
+      {canSeeOrigin && partnerName ? (
+        <PartnerOriginChip name={partnerName} onClear={() => setFilter((current) => clearPartnerOrigin(current))} />
+      ) : null}
+
       <div className="shrink-0">
         <ProposalListSummaryCards summary={eventListSummary} kind="events" showAmount={showAmount} />
       </div>
@@ -246,6 +259,8 @@ export default function VenueEvents() {
         onSort={changeSort}
         kind="events"
         showAmount={showAmount}
+        showOrigin={canSeeOrigin}
+        onFilterOrigin={(origin) => setFilter((current) => applyPartnerOrigin(current, origin))}
       />
       <ProposalListPager
         page={eventListPagination?.page ?? page}

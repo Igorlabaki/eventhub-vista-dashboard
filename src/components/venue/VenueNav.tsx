@@ -3,6 +3,7 @@ import { useEffect } from "react";
 import type { ElementType } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
+  BadgePercent,
   BarChart,
   Bell,
   Calendar,
@@ -35,6 +36,7 @@ import { useVenueShareHost } from "@/lib/use-venue-share-host";
 import {
   flatNavItems,
   internalItemHref,
+  matchesInternalItem,
   presentNavItems,
   venueSections,
   venueSettingsItem,
@@ -51,6 +53,7 @@ interface VenueNavProps {
 const venueIcons: Record<string, ElementType> = {
   "Visão Geral": LayoutDashboard,
   "Orçamentos": ClipboardList,
+  Vendedores: BadgePercent,
   Agenda: CalendarDays,
   Eventos: Calendar,
   "Notificações": Bell,
@@ -106,7 +109,7 @@ export function VenueNav({
       return permissions.includes(permission);
     }), permissions.includes(Permissions.VIEW_VENUE_CONFIG) ? venueSettingsItem : null);
 
-    const current = allowed.find((item) => internalItemHref(base, item) === location.pathname);
+    const current = allowed.find((item) => matchesInternalItem(base, item, location.pathname));
     if (!current) {
       const next = allowed
         .map((item) => internalItemHref(base, item))
@@ -132,7 +135,9 @@ export function VenueNav({
       settings={settings ? presentNavItems([settings], base, venueIcons)[0] : null}
       isCollapsed={isCollapsed}
       collapsedMode="always-open"
-      isActive={(href) => location.pathname === href}
+      isActive={(href) => flatNavItems(sections, settings).some((item) =>
+        internalItemHref(base, item) === href && matchesInternalItem(base, item, location.pathname),
+      )}
       onNavigate={onNavItemClick}
     />
   );

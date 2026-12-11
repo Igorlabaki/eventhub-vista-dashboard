@@ -5,6 +5,7 @@ import {
   publicVenueBudgetFormShareUrl,
   publicVenueCrewShareUrl,
   publicVenuePartnerShareUrl,
+  publicVenueSellerShareUrl,
   publicVenuePresentationPath,
   publicVenuePresentationShareUrl,
   venueIdForPublicForm,
@@ -35,8 +36,17 @@ describe("public venue presentation", () => {
     );
     expect(publicVenuePresentationShareUrl("AR756", "www.casa.com")).toBe("https://www.casa.com/apresentacao");
     expect(publicVenueBudgetFormShareUrl("AR756", "www.casa.com")).toBe("https://www.casa.com/formulario");
+    expect(publicVenueBudgetFormShareUrl("AR756", null, "casa-y")).toBe(
+      "https://event-hub-dashboard.vercel.app/espaco/AR756/formulario?indicacao=casa-y",
+    );
+    expect(publicVenueBudgetFormShareUrl("AR756", "www.casa.com", "casa-y")).toBe(
+      "https://www.casa.com/formulario?indicacao=casa-y",
+    );
     expect(publicVenuePartnerShareUrl("AR756", "www.casa.com")).toBe("https://www.casa.com/parceiro");
     expect(publicVenueCrewShareUrl("AR756", "www.casa.com")).toBe("https://www.casa.com/colaborador");
+    expect(publicVenueSellerShareUrl("AR756")).toBe("https://event-hub-dashboard.vercel.app/espaco/AR756/vendedor");
+    expect(publicVenueSellerShareUrl("Casa Norte")).toBe("https://event-hub-dashboard.vercel.app/espaco/Casa%20Norte/vendedor");
+    expect(publicVenueSellerShareUrl("AR756", "www.casa.com")).toBe("https://www.casa.com/vendedor");
   });
 
   it("mantem os cinco caminhos novos no nome e os enderecos velhos registrados", () => {
@@ -50,6 +60,16 @@ describe("public venue presentation", () => {
     expect(app).toContain('path="/venue/:id/partner-form"');
     expect(app).toContain('path="/venue/:id/crew-form"');
     const contacts = readFileSync("src/pages/VenueContacts.tsx", "utf8");
+    expect(app).toContain('path="/espaco/:id/vendedor"');
+    expect(readFileSync("src/lib/axios.ts", "utf8")).toContain("'/espaco/:id/vendedor'");
+    expect(readFileSync("src/hooks/useBootstrapUser.ts", "utf8")).toContain("'/espaco/:id/vendedor'");
+    expect(readFileSync("src/components/venue/VenueDomainBlock.tsx", "utf8")).toContain('"/vendedor"');
+    const sellers = readFileSync("src/pages/VenueSellers.tsx", "utf8");
+    expect(sellers).toContain("sellerCadastroShareUrl");
+    expect(sellers).toContain("Link para cadastro de vendedor");
+    expect(sellers).not.toContain("venue?.id === venueId && venue.name &&");
+    expect(sellers).toContain("canManage && <Button");
+    expect(readFileSync("src/lib/seller-list.ts", "utf8")).toContain("publicVenueSellerShareUrl");
     expect(contacts).toContain("publicVenuePartnerShareUrl");
     expect(contacts).toContain("publicVenueCrewShareUrl");
     expect(contacts).not.toContain("partner-form");

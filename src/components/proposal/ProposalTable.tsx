@@ -3,6 +3,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Proposal } from "@/types/proposal";
 import { wallClockDateBr } from "@/lib/wall-clock-datetime";
 import { ArrowUpDown } from "lucide-react";
+import { PartnerOrigin } from "@/lib/partner-origin";
+import { PartnerOriginSeal } from "@/components/proposal/PartnerOriginSeal";
 
 type SortKey = "startDate" | "totalAmount" | "status" | "createdAt";
 
@@ -17,6 +19,8 @@ interface ProposalTableProps {
   onSort: (sortBy: SortKey) => void;
   kind?: "budgets" | "events";
   showAmount?: boolean;
+  showOrigin?: boolean;
+  onFilterOrigin?: (origin: PartnerOrigin) => void;
 }
 
 const money = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -76,6 +80,8 @@ export function ProposalTable({
   onSort,
   kind = "budgets",
   showAmount = true,
+  showOrigin = false,
+  onFilterOrigin,
 }: ProposalTableProps) {
   const showStatus = kind === "budgets";
   const showCreated = kind === "budgets";
@@ -121,7 +127,12 @@ export function ProposalTable({
                 className="cursor-pointer hover:bg-gray-50"
                 onClick={() => handleProposalClick(proposal.id)}
               >
-                <TableCell className="max-w-[220px] font-medium">{proposal.completeClientName}</TableCell>
+                <TableCell className="max-w-[220px] font-medium">
+                  <span className="block truncate">{proposal.completeClientName}</span>
+                  {showOrigin && proposal.referrer ? (
+                    <PartnerOriginSeal origin={proposal.referrer} onFilter={onFilterOrigin} />
+                  ) : null}
+                </TableCell>
                 <TableCell>{wallClockDateBr(proposal.startDate)}</TableCell>
                 {showCreated && <TableCell>{createdAtLabel(proposal.createdAt)}</TableCell>}
                 {showAmount && <TableCell className="text-right">

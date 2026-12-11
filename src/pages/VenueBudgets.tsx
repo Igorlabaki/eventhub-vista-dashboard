@@ -34,6 +34,8 @@ import { Input } from "@/components/ui/input";
 import { publicVenueBudgetFormShareUrl } from "@/lib/public-venue-presentation";
 import { useVenueShareHost } from "@/lib/use-venue-share-host";
 import { formatWhatsapp } from "@/lib/whatsapp-mask";
+import { applyPartnerOrigin, clearPartnerOrigin, partnerContactQuery } from "@/lib/partner-origin";
+import { PartnerOriginChip } from "@/components/proposal/PartnerOriginSeal";
 
 const monthNames = [
   "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
@@ -63,6 +65,9 @@ export default function VenueBudgets() {
     page,
     sortBy,
     sortDir,
+    partnerContactId,
+    sellerId,
+    partnerName,
   } = filter;
   const [selectedProposal, setSelectedProposal] = useState(null);
   const [showForm, setShowForm] = useState(false);
@@ -103,6 +108,8 @@ export default function VenueBudgets() {
     if (!currentUserVenuePermission?.permissions) return false;
     return currentUserVenuePermission.permissions.includes("EDIT_VENUE_PROPOSALS");
   };
+  const canSeeOrigin = currentUserVenuePermission?.permissions?.split(",").some((permission) => permission.trim() === "VIEW_SELLER_ORIGIN" || permission.trim() === "VIEW_PARTNER_ORIGIN") ?? false;
+  const originContactId = partnerContactQuery(canSeeOrigin, partnerContactId);
 
   useEffect(() => {
     const proposalId = searchParams.get("id");
@@ -144,12 +151,14 @@ export default function VenueBudgets() {
     minAmount: minAmount ?? undefined,
     maxAmount: maxAmount ?? undefined,
     createdWithinDays: createdWithinDaysFilter,
+    partnerContactId: originContactId,
+    sellerId: partnerContactQuery(canSeeOrigin, sellerId ?? ""),
   });
 
   useEffect(() => {
     if (!selectedVenue?.id) return;
     fetchProposals(proposalQuery());
-  }, [selectedVenue?.id, selectedMonth, selectedYear, selectedDay, searchTerm, whatsappTerm, page, sortBy, sortDir, approvedFilter, minAmount, maxAmount, createdWithinDaysFilter]);
+  }, [selectedVenue?.id, selectedMonth, selectedYear, selectedDay, searchTerm, whatsappTerm, page, sortBy, sortDir, approvedFilter, minAmount, maxAmount, createdWithinDaysFilter, originContactId]);
 
   useEffect(() => {
     if (!selectedVenue && venueIdParam && user?.id) {
@@ -349,6 +358,10 @@ export default function VenueBudgets() {
         {amountError && <p className="mt-2 text-xs text-red-600">{amountError}</p>}
       </div>
 
+      {canSeeOrigin && partnerName ? (
+        <PartnerOriginChip name={partnerName} onClear={() => setFilter((current) => clearPartnerOrigin(current))} />
+      ) : null}
+
       <div className="shrink-0">
         <ProposalListSummaryCards summary={proposalListSummary} />
       </div>
@@ -375,6 +388,8 @@ export default function VenueBudgets() {
         sortBy={sortBy}
         sortDir={sortDir}
         onSort={changeSort}
+        showOrigin={canSeeOrigin}
+        onFilterOrigin={(origin) => setFilter((current) => applyPartnerOrigin(current, origin))}
       />
       <ProposalListPager
         page={proposalListPagination?.page ?? page}

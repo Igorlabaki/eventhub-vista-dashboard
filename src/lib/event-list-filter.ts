@@ -12,6 +12,9 @@ export type EventListFilter = ListFilterSnapshot & {
   page: number;
   sortBy: EventSortKey;
   sortDir: "asc" | "desc";
+  partnerContactId: string;
+  sellerId?: string;
+  partnerName: string;
 };
 
 export function eventListFilterDefaults(now = new Date()): EventListFilter {
@@ -25,6 +28,8 @@ export function eventListFilterDefaults(now = new Date()): EventListFilter {
     page: 1,
     sortBy: "startDate",
     sortDir: "asc",
+    partnerContactId: "",
+    partnerName: "",
   };
 }
 

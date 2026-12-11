@@ -6,6 +6,7 @@ import {
   UpdateProposalPerDayDTO,
   UpdateProposalPerPersonDTO,
   ListProposalParams,
+  ProposalReferralView,
   ProposalListResponse, 
   ProposalByIdResponse, 
   ProposalUpdateResponse, 
@@ -198,6 +199,8 @@ export const proposalService = {
     if (params.minAmount !== undefined) queryParams.append('minAmount', String(params.minAmount));
     if (params.maxAmount !== undefined) queryParams.append('maxAmount', String(params.maxAmount));
     if (params.createdWithinDays !== undefined) queryParams.append('createdWithinDays', String(params.createdWithinDays));
+    if (params.sellerId) queryParams.append('sellerId', params.sellerId);
+    if (params.partnerContactId) queryParams.append('partnerContactId', params.partnerContactId);
 
     const response = await api.get<ProposalListResponse>(`/proposal/list?${queryParams.toString()}`);
     return response.data;
@@ -248,6 +251,13 @@ export const proposalService = {
       message: string;
       data: { contactIds: string[] };
     }>(`/proposal/indications/${proposalId}`, { contactIds });
+    return response.data;
+  },
+
+  getProposalReferral: async (venueId: string, proposalId: string) => {
+    const response = await api.get<ProposalReferralView>(
+      `/venues/${encodeURIComponent(venueId)}/proposals/${encodeURIComponent(proposalId)}/referral`,
+    );
     return response.data;
   },
 

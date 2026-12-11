@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { PublicShareButton } from "@/components/venue/PublicShareButton";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { ArrowRight, Calendar, Check, CircleCheck, ClipboardList, Clock, HelpCircle, House, Info, MapPin } from "lucide-react";
 import { FaFacebook, FaGlobe, FaInstagram, FaTiktok, FaWhatsapp } from "react-icons/fa";
 import { ProposalTourVideo } from "@/components/proposal/ProposalTourVideo";
@@ -26,6 +26,7 @@ const sectionLeadClass = "mt-1 text-[15px] font-normal leading-[1.6] opacity-70"
 
 export default function VenuePresentation() {
   const { id } = useParams();
+  const location = useLocation();
   const [house, setHouse] = useState<VenuePresentation | null>(null);
   const [loading, setLoading] = useState(true);
   const [amenityIndex, setAmenityIndex] = useState<number | null>(null);
@@ -368,7 +369,7 @@ export default function VenuePresentation() {
               <p className="mt-4 text-xs">* Valores sujeitos a alteração até a confirmação da reserva.</p>
               <div className="mx-auto mt-6 flex w-fit flex-col items-stretch gap-3">
                 <Link
-                  to={`/espaco/${house.name}/formulario`}
+                  to={`/espaco/${house.name}/formulario${location.search}`}
                   className="inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-[15px] font-bold hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                   style={{ backgroundColor: cardText, color: cardStyle.backgroundColor }}
                 >

@@ -47,7 +47,11 @@ interface ContactFormProps {
   onCancel: () => void;
 }
 
-export function ContactForm({ contact, onSubmit, onCancel }: ContactFormProps) {
+export function ContactForm({
+  contact,
+  onSubmit,
+  onCancel,
+}: ContactFormProps) {
   const form = useForm<ContactFormValues>({
     resolver: zodResolver(contactFormSchema),
     defaultValues: {
@@ -369,4 +373,4 @@ export function ContactForm({ contact, onSubmit, onCancel }: ContactFormProps) {
       )}
     </FormLayout>
   );
-} 
+}
