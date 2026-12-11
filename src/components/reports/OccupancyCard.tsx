@@ -1,32 +1,33 @@
 import { useState } from "react";
 import { CalendarClock } from "lucide-react";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useReportOccupancy } from "@/hooks/venue/queries/venueReportBlocks";
 import { OccupancyKey } from "@/types/venue";
 import { ReportBlock } from "./ReportBlock";
 import { SeriesToggle } from "./SlidingSelection";
 import {
-  FULL_YEAR_LABEL,
   OCCUPANCY_VIEWS,
   bandLabel,
   formatHours,
-  monthOptionLabel,
   occupancyGrid,
   occupancySummary,
 } from "./report-blocks";
-
-const FULL_YEAR = "year";
 
 function cellColor(intensity: number, minutes: number): string {
   if (minutes <= 0) return "#f1f5f9";
   return `rgba(124, 58, 237, ${(0.15 + intensity * 0.85).toFixed(3)})`;
 }
 
-export function OccupancyCard({ venueId, year }: { venueId?: string; year: number }) {
+export function OccupancyCard({
+  venueId,
+  year,
+  month,
+}: {
+  venueId?: string;
+  year: number;
+  month: number | null;
+}) {
   const [view, setView] = useState<OccupancyKey>("total");
-  const [month, setMonth] = useState<string>(FULL_YEAR);
-  const monthNumber = month === FULL_YEAR ? undefined : Number(month);
-  const query = useReportOccupancy(venueId, year, monthNumber);
+  const query = useReportOccupancy(venueId, year, month ?? undefined);
   const data = query.data;
   const summary = data ? occupancySummary(data, view) : null;
   const grid = data ? occupancyGrid(data.cells, view, data.bandHours) : [];
@@ -50,19 +51,6 @@ export function OccupancyCard({ venueId, year }: { venueId?: string; year: numbe
             options={OCCUPANCY_VIEWS.map((option) => ({ value: option.key, label: option.label }))}
             onChange={setView}
           />
-          <Select value={month} onValueChange={setMonth}>
-            <SelectTrigger className="h-9 w-40 rounded-full text-sm" aria-label="Período da ocupação">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={FULL_YEAR}>{FULL_YEAR_LABEL}</SelectItem>
-              {Array.from({ length: 12 }, (_, index) => (
-                <SelectItem key={index + 1} value={String(index + 1)}>
-                  {monthOptionLabel(index + 1)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
         </>
       }
     >

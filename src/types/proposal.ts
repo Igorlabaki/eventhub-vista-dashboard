@@ -33,7 +33,9 @@ export enum TrafficSource {
   TIKTOK = "TIKTOK",
   OTHER = "OTHER",
   FRIEND = "FRIEND",
-  FACEBOOK = "FACEBOOK"
+  FACEBOOK = "FACEBOOK",
+  SELLER = "SELLER",
+  CHATGPT = "CHATGPT",
 }
 
 // Definição local do tipo History

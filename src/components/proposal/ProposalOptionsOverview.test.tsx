@@ -20,6 +20,20 @@ const proposal = {
   optionSet: { publishedRevision: 1, selectedOptionId: option.id },
 };
 
+it("mostra skeleton enquanto as opções publicadas ainda não chegaram", () => {
+  const markup = renderToStaticMarkup(
+    <MemoryRouter>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <ProposalOptionsOverview proposal={proposal} published canEdit showAmounts />
+      </QueryClientProvider>
+    </MemoryRouter>,
+  );
+  expect(markup).toContain("animate-pulse");
+  expect(markup).toContain("sr-only");
+  expect(markup).toContain("Opções do orçamento");
+  expect(markup).not.toContain("<p role=\"status\">Carregando opções…</p>");
+});
+
 it("destaca a escolha e aplica as permissões de edição e de valores", () => {
   const client = new QueryClient();
   client.setQueryData<PublishedOptions>(["published-proposal-options", "proposal"], {

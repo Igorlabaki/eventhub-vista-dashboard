@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { FilterList } from "@/components/filterList";
@@ -15,7 +16,6 @@ import { QuestionListSkeleton } from "@/components/question/question-list-skelet
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { Question } from "@/types/question";
 import { useQuestionStore } from "@/store/questionStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
@@ -53,18 +53,13 @@ export function QuestionList({
     try {
       const response = await deleteQuestion(questionId);
       const { title, message } = handleBackendSuccess(response, "Pergunta excluída com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
       setQuestionToDelete(null);
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir pergunta. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir pergunta. Tente novamente mais tarde." });
     }
   };
 

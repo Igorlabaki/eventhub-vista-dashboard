@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Button } from "@/components/ui/button";
 import { FormLayout } from "@/components/ui/form-layout";
 import { useForm } from "react-hook-form";
@@ -9,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { useVenueStore } from "@/store/venueStore";
 import { useUserStore } from "@/store/userStore";
 import { useToast } from "@/hooks/use-toast";
-import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
+import { handleBackendSuccess } from "@/lib/error-handler";
 import { useTextStore } from "@/store/textStore";
 import { Text } from "@/types/text";
 import { Plus, X, Edit2 } from "lucide-react";
@@ -63,11 +64,7 @@ export const EditVenueForm: FC<EditVenueFormProps> = ({ venue, onCancel }) => {
 
   const onSubmit = async (values: FormData) => {
     if (!user?.id) {
-      toast({
-        title: "Erro",
-        description: "Usuário não encontrado",
-        variant: "destructive",
-      });
+      notifyError(undefined, { title: "Erro", fallback: "Usuário não encontrado" });
       return;
     }
 
@@ -88,18 +85,10 @@ export const EditVenueForm: FC<EditVenueFormProps> = ({ venue, onCancel }) => {
 
       const response = await updateVenueInfo(updateData);
       const successResult = handleBackendSuccess(response, "Espaço atualizado com sucesso!");
-      toast({
-        title: successResult.title,
-        description: successResult.message,
-      });
+      notifySuccess({ title: successResult.title, description: successResult.message });
       onCancel();
     } catch (error) {
-      const errorResult = handleBackendError(error, "Erro ao atualizar espaço");
-      toast({
-        title: errorResult.title,
-        description: errorResult.message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Não foi possível atualizar o espaço. Tente novamente." });
     }
   };
 
@@ -133,17 +122,9 @@ export const EditVenueForm: FC<EditVenueFormProps> = ({ venue, onCancel }) => {
       setNewAmenity("");
       setIsAddingAmenity(false);
       
-      toast({
-        title: "Sucesso",
-        description: "Amenity adicionada com sucesso!",
-      });
+      notifySuccess({ title: "Sucesso", description: "Amenity adicionada com sucesso!" });
     } catch (error) {
-      const errorResult = handleBackendError(error, "Erro ao adicionar amenity");
-      toast({
-        title: errorResult.title,
-        description: errorResult.message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Não foi possível adicionar o item. Tente novamente." });
     }
   };
 
@@ -164,18 +145,10 @@ export const EditVenueForm: FC<EditVenueFormProps> = ({ venue, onCancel }) => {
         a.id === amenity.id ? { ...a, text: newText.trim() } : a
       ));
 
-      toast({
-        title: "Sucesso",
-        description: "Amenity atualizada com sucesso!",
-      });
+      notifySuccess({ title: "Sucesso", description: "Amenity atualizada com sucesso!" });
       setEditingAmenity(null);
     } catch (error) {
-      const errorResult = handleBackendError(error, "Erro ao atualizar amenity");
-      toast({
-        title: errorResult.title,
-        description: errorResult.message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Não foi possível atualizar o item. Tente novamente." });
     }
   };
 
@@ -186,17 +159,9 @@ export const EditVenueForm: FC<EditVenueFormProps> = ({ venue, onCancel }) => {
       // Atualizar o estado local
       setAmenities(prev => prev.filter(a => a.id !== amenityId));
 
-      toast({
-        title: "Sucesso",
-        description: "Amenity removida com sucesso!",
-      });
+      notifySuccess({ title: "Sucesso", description: "Amenity removida com sucesso!" });
     } catch (error) {
-      const errorResult = handleBackendError(error, "Erro ao remover amenity");
-      toast({
-        title: errorResult.title,
-        description: errorResult.message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Não foi possível remover o item. Tente novamente." });
     }
   };
 

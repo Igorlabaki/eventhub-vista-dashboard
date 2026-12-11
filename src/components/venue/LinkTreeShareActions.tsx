@@ -1,10 +1,10 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useEffect, useState } from "react";
 import { QrCode } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { toast } from "@/hooks/use-toast";
 import { publicVenueLinksShareUrl, shareHostOf } from "@/lib/public-venue-links";
 import { subscribeVenueShareHost } from "@/lib/use-venue-share-host";
@@ -22,9 +22,9 @@ export function VenueLinkShareActions({ url, label }: { url: string; label: stri
     const copyLink = async () => {
         try {
             await navigator.clipboard.writeText(url);
-            showSuccessToast({ title: "Link copiado", description: "O endereço está na área de transferência." });
-        } catch {
-            toast({ title: "Não foi possível copiar o link", variant: "destructive" });
+            notifySuccess({ title: "Link copiado", description: "O endereço está na área de transferência." });
+        } catch (error) {
+            notifyError(error, { fallback: "Não foi possível copiar o link. Tente novamente." });
         }
     };
 

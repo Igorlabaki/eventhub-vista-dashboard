@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { Check, Loader2, Search } from "lucide-react";
@@ -11,7 +12,6 @@ import { ProposalListPager } from "@/components/proposal/ProposalListPager";
 import { Button } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { Input } from "@/components/ui/input";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendError } from "@/lib/error-handler";
 import type { PartnerCategory } from "@/lib/partner-category";
@@ -92,8 +92,7 @@ export default function SendSuppliers() {
             if (!active) return;
             setSelected(confirmed);
             setSaveState("idle");
-            const { title, message } = handleBackendError(error, "Não foi possível salvar a indicação.");
-            toast({ title, description: message, variant: "destructive" });
+            notifyError(error, { fallback: "Não foi possível salvar a indicação." });
           },
         });
         setIndicationsReady(true);
@@ -165,13 +164,9 @@ export default function SendSuppliers() {
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(link);
-      showSuccessToast({ title: "Link copiado", description: "O link das indicações está na área de transferência." });
+      notifySuccess({ title: "Link copiado", description: "O link das indicações está na área de transferência." });
     } catch {
-      toast({
-        title: "Não foi possível copiar",
-        description: "Abra a página de indicações e copie o endereço manualmente.",
-        variant: "destructive",
-      });
+      notifyError(undefined, { title: "Não foi possível copiar", fallback: "Abra a página de indicações e copie o endereço manualmente." });
     }
   };
 

@@ -58,6 +58,11 @@ it("faixa vazia avisa a equipe e nao deixa enviar", () => {
   expect(html).toMatch(/<button[^>]*disabled/);
 });
 
+it("erro de rede do recálculo vira a frase de tentar de novo", () => {
+  const error = new AxiosError("Network Error", "ERR_NETWORK");
+  expect(recalculateFailureMessage(error)).toBe("Sem conexão. Verifique a internet e tente novamente.");
+});
+
 it("erro 400 do servidor vira o texto do alerta", () => {
   const error = new AxiosError(
     "fail",

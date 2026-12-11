@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import * as React from "react";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,6 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCreateUserPermissionMutations } from "@/hooks/permissions/mutation/create";
 import { useUpdateUserPermissionMutations } from "@/hooks/permissions/mutation/update";
-import { showSuccessToast } from "../ui/success-toast";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { useDeleteUserPermissionMutations } from "@/hooks/permissions/mutation/delete";
 import { useUserOrganizationPermissionStore } from "@/store/userOrganizationPermissionStore";
@@ -208,7 +208,7 @@ export function PermissionVenueManager({
           role, // Adicionado para garantir que a role seja enviada na atualização
         };
         await updateUserVenuePermission(updateData, organizationId || "");
-        showSuccessToast({
+        notifySuccess({
           title: "Permissão atualizada!",
           description:
             "As permissões do usuário foram atualizadas com sucesso.",
@@ -224,18 +224,14 @@ export function PermissionVenueManager({
           permissions: flatPermissions,
         };
         await createUserVenuePermission(createData);
-        showSuccessToast({
+        notifySuccess({
           title: "Permissão criada!",
           description: "As permissões do usuário foram criadas com sucesso.",
         });
       }
       onGoBack();
     } catch (error) {
-      toast({
-        title: "Erro",
-        description: "Ocorreu um erro ao salvar as permissões.",
-        variant: "destructive",
-      });
+      notifyError(error, { title: "Erro", fallback: "Ocorreu um erro ao salvar as permissões." });
     }
   };
 
@@ -245,17 +241,13 @@ export function PermissionVenueManager({
         userVenuePermissionId,
         organizationId || ""
       );
-      showSuccessToast({
+      notifySuccess({
         title: "Permissão removida!",
         description: "As permissões do usuário foram removidas com sucesso.",
       });
       onGoBack();
     } catch (error) {
-      toast({
-        title: "Erro",
-        description: "Ocorreu um erro ao remover as permissões.",
-        variant: "destructive",
-      });
+      notifyError(error, { title: "Erro", fallback: "Ocorreu um erro ao remover as permissões." });
     }
   };
 

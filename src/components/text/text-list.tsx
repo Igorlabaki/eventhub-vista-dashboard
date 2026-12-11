@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { FilterList } from "@/components/filterList"
@@ -15,7 +16,6 @@ import { TextListSkeleton } from "@/components/text/text-list-skeleton"
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog"
 import { Text } from "@/types/text"
 import { useTextStore } from "@/store/textStore"
-import { showSuccessToast } from "@/components/ui/success-toast"
 import { useToast } from "@/hooks/use-toast"
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler"
 
@@ -54,18 +54,13 @@ export function TextList({
     try {
       const response = await deleteText(textId);
       const { title, message } = handleBackendSuccess(response, "Texto excluído com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
       setTextToDelete(null);
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir texto. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir texto. Tente novamente mais tarde." });
     }
   };
 

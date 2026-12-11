@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import * as React from "react";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,7 +20,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import {
   organizationViewPermissions,
@@ -202,7 +202,7 @@ export function PermissionOrganizationManager({
         };
         await updateUserOrganizationPermission(updateData);
         await fetchUserOrganizations(organizationId);
-        showSuccessToast({
+        notifySuccess({
           title: "Permissão atualizada!",
           description:
             "As permissões do usuário foram atualizadas com sucesso.",
@@ -218,18 +218,14 @@ export function PermissionOrganizationManager({
         };
         await createUserOrganizationPermission(createData);
         await fetchUserOrganizations(organizationId);
-        showSuccessToast({
+        notifySuccess({
           title: "Permissão criada!",
           description: "As permissões do usuário foram criadas com sucesso.",
         });
       }
       onGoBack();
     } catch (error) {
-      toast({
-        title: "Erro",
-        description: "Ocorreu um erro ao salvar as permissões.",
-        variant: "destructive",
-      });
+      notifyError(error, { title: "Erro", fallback: "Ocorreu um erro ao salvar as permissões." });
     }
   };
 
@@ -238,17 +234,13 @@ export function PermissionOrganizationManager({
       await deleteUserOrganizationPermission(
         userOrganizationPermissionId || ""
       );
-      showSuccessToast({
+      notifySuccess({
         title: "Permissão removida!",
         description: "As permissões do usuário foram removidas com sucesso.",
       });
       onGoBack();
     } catch (error) {
-      toast({
-        title: "Erro",
-        description: "Ocorreu um erro ao remover as permissões.",
-        variant: "destructive",
-      });
+      notifyError(error, { title: "Erro", fallback: "Ocorreu um erro ao remover as permissões." });
     }
   };
 

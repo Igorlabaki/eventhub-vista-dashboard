@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import React, { useEffect, useState } from "react";
 import { proposalKeyMatches, usePublicProposalKey } from "@/lib/proposal-public-url";
 import { usePersonStore } from "@/store/personStore";
@@ -95,20 +96,9 @@ export default function WorkerListPage() {
     try {
       await deletePerson(workerToDelete.id);
       setWorkerList((prev) => prev.filter((g) => g.id !== workerToDelete.id));
-      toast({
-        title: "Colaborador removido",
-        description: `O colaborador "${workerToDelete.name}" foi removido com sucesso.`,  
-      });
+      notifySuccess({ title: "Colaborador removido", description: `O colaborador "${workerToDelete.name}" foi removido com sucesso.` });
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao remover colaborador."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao remover colaborador." });
     }
     setDeleteDialogOpen(false);
     setWorkerToDelete(null);
@@ -129,30 +119,15 @@ export default function WorkerListPage() {
         venueInfo: g.venueInfo ?? undefined,
       }));
       if (payload.length === 0) {
-        toast({
-          title: "Nada para salvar",
-          description: "Todos os colaboradores já estão cadastrados.",
-          variant: "destructive",
-        });
+        notifyError(undefined, { title: "Nada para salvar", fallback: "Todos os colaboradores já estão cadastrados." });
         setLoading(false);
         return;
       }
       const response = await createManyPersons(payload);
       setWorkerList(response.data.personList); // Atualiza localmente com o que veio do backend
-      toast({
-        title: "Sucesso",
-        description: "Lista salva com sucesso!",
-      });
+      notifySuccess({ title: "Sucesso", description: "Lista salva com sucesso!" });
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao salvar lista. Tente novamente mais tarde."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao salvar lista. Tente novamente mais tarde." });
     }
     setLoading(false);
   };

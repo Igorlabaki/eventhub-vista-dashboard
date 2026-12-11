@@ -12,25 +12,34 @@ import { useAnalysisYear } from "./useAnalysisYear";
 
 interface EventsReportProps {
   selectedYear: string;
+  selectedMonth: number | null;
 }
 
-export function EventsReport({ selectedYear }: EventsReportProps) {
+export function EventsReport({ selectedYear, selectedMonth }: EventsReportProps) {
   const { id: venueId } = useParams<{ id: string }>();
   const { monthlyEventsData, trafficEventsData, fetchEventsData, fetchEventsTraffic, monthlyBudgetsData, fetchBudgetsData } = useVenueReportsStore();
   const previousYear = String(Number(selectedYear) - 1);
   const previousEvents = useAnalysisYear(venueId, previousYear, true);
   const previousBudgets = useAnalysisYear(venueId, previousYear);
 
-  const fetchData = useCallback(async () => {
+  const fetchSeries = useCallback(async () => {
     if (!venueId) return;
     await fetchEventsData({ venueId, year: selectedYear, approved: true });
-    await fetchEventsTraffic({ venueId, year: selectedYear, approved: true });
     await fetchBudgetsData({ venueId, year: selectedYear, approved: false });
-  }, [venueId, selectedYear, fetchEventsData, fetchEventsTraffic, fetchBudgetsData]);
+  }, [venueId, selectedYear, fetchEventsData, fetchBudgetsData]);
+
+  const fetchTraffic = useCallback(async () => {
+    if (!venueId) return;
+    await fetchEventsTraffic({ venueId, year: selectedYear, approved: true, month: selectedMonth ?? undefined });
+  }, [venueId, selectedYear, selectedMonth, fetchEventsTraffic]);
 
   useEffect(() => {
-    fetchData();
-  }, [fetchData]);
+    fetchSeries();
+  }, [fetchSeries]);
+
+  useEffect(() => {
+    fetchTraffic();
+  }, [fetchTraffic]);
 
   const input: ReportInput = {
     kind: "eventos",
@@ -61,8 +70,11 @@ export function EventsReport({ selectedYear }: EventsReportProps) {
       count: alignMonths(previousEvents.analysisEventsByMonth, "count"),
       approved: alignMonths(previousEvents.analysisEventsByMonth, "count"),
       proposals: alignMonths(previousBudgets.analysisProposalByMonth, "count"),
+      amount: alignMonths(previousEvents.analysisEventsByMonth, "total"),
+      guests: alignMonths(previousEvents.analysisEventsByMonth, "guestNumber"),
     } : null,
     averageMonths: averageMonths(monthlyBudgetsData.averageByMonth, "approved"),
+    month: selectedMonth,
   };
 
   const year = Number(selectedYear);
@@ -70,13 +82,13 @@ export function EventsReport({ selectedYear }: EventsReportProps) {
   return (
     <div className="space-y-4">
       <ReportsChartCard kind="eventos" input={input} />
-      <OccupancyCard venueId={venueId} year={year} />
+      <OccupancyCard venueId={venueId} year={year} month={selectedMonth} />
       <div className="grid gap-4 lg:grid-cols-2">
-        <ServiceAdherenceCard venueId={venueId} year={year} />
-        <EventProfileCard venueId={venueId} year={year} />
+        <ServiceAdherenceCard venueId={venueId} year={year} month={selectedMonth} />
+        <EventProfileCard venueId={venueId} year={year} month={selectedMonth} />
       </div>
-      <VisitStudyCard venueId={venueId} year={year} />
-      <EventOriginCard venueId={venueId} year={year} />
+      <VisitStudyCard venueId={venueId} year={year} month={selectedMonth} />
+      <EventOriginCard venueId={venueId} year={year} month={selectedMonth} />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { api } from "@/lib/axios";
 
@@ -89,7 +90,12 @@ function Registry<T extends Entry>({
               )}
             </div>
           </form>
-          {query.isPending && <p role="status">Carregando cadastros…</p>}
+          {query.isPending && (
+            <div role="status" aria-busy="true" className="space-y-2">
+              <span className="sr-only">Carregando cadastros…</span>
+              {[0, 1, 2, 3, 4].map((item) => <Skeleton key={item} className="h-8 motion-reduce:animate-none" />)}
+            </div>
+          )}
           {query.isError && !denied && (
             <div role="alert" className="space-y-2">
               <p>Não foi possível carregar os cadastros.</p>

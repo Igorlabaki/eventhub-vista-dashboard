@@ -1,8 +1,8 @@
+import { notifySuccess } from "@/lib/user-feedback";
 import { useRef, useState } from "react";
 import { Share2 } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { cn } from "@/lib/utils";
 
 export function PublicShareButton({
@@ -33,7 +33,7 @@ export function PublicShareButton({
 
     try {
       await navigator.clipboard.writeText(url);
-      showSuccessToast({ title: "Link copiado", description: "O endereço está na área de transferência." });
+      notifySuccess({ title: "Link copiado", description: "O endereço está na área de transferência." });
     } catch {
       setManualUrl(url);
     }

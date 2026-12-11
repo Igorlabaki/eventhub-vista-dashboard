@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { optionMoney, optionPeriod } from "@/lib/published-proposal-option";
 import { proposalOptionsService, type ProposalOptionDraft } from "@/services/proposal-options.service";
 import { ProposalDateConflict, type ProposalDateDetails } from "./ProposalDateConflict";
@@ -53,7 +54,13 @@ export function ProposalOptionsOverview({ proposal, published, canEdit, showAmou
         )}
       </div>
 
-      {!published && canEdit && (draft.isPending ? <p role="status">Carregando rascunho…</p>
+      {!published && canEdit && (draft.isPending ? (
+        <div role="status" aria-busy="true" className="space-y-2">
+          <span className="sr-only">Carregando rascunho…</span>
+          <Skeleton className="h-20 rounded-lg motion-reduce:animate-none" />
+          <Skeleton className="h-20 rounded-lg motion-reduce:animate-none" />
+        </div>
+      )
         : draft.isError ? <Button type="button" variant="outline" onClick={() => void draft.refetch()}>Recarregar rascunho</Button>
         : <ul className="space-y-2">
           {draft.data?.options.map((option, index) => <li key={option.id} className="rounded-lg border p-4">
@@ -65,7 +72,13 @@ export function ProposalOptionsOverview({ proposal, published, canEdit, showAmou
           </li>)}
         </ul>)}
 
-      {published && (publication.isPending ? <p role="status">Carregando opções…</p>
+      {published && (publication.isPending ? (
+        <div role="status" aria-busy="true" className="space-y-2">
+          <span className="sr-only">Carregando opções…</span>
+          <Skeleton className="h-20 rounded-lg motion-reduce:animate-none" />
+          <Skeleton className="h-20 rounded-lg motion-reduce:animate-none" />
+        </div>
+      )
         : publication.isError || !publication.data?.options.length ? (
           <div role="alert" className="space-y-2">
             <p>Não foi possível carregar as opções publicadas.</p>

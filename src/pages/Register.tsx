@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -7,7 +8,6 @@ import { useToast } from "@/components/ui/use-toast";
 import { Separator } from "@/components/ui/separator";
 import { Calendar, EyeIcon, EyeOffIcon } from "lucide-react";
 import { authService } from "@/services/auth.service";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { GoogleLogin } from "@react-oauth/google";
 
@@ -34,11 +34,7 @@ export default function Register() {
 
     // Validação só no front
     if (formData.password !== formData.confirmPassword) {
-      toast({
-        title: "Erro",
-        description: "As senhas não correspondem",
-        variant: "destructive",
-      });
+      notifyError(undefined, { title: "Erro", fallback: "As senhas não correspondem" });
       return;
     }
 
@@ -50,7 +46,7 @@ export default function Register() {
         username: formData.username,
         password: formData.password,
       });
-      showSuccessToast({
+      notifySuccess({
         title: "Conta criada",
         description: "Sua conta foi criada com sucesso!",
       });
@@ -58,12 +54,7 @@ export default function Register() {
       queryClient.invalidateQueries({ queryKey: ["organizations"] });
       navigate("/dashboard");
     } catch (error) {
-      const apiError = error?.response?.data;
-      toast({
-        title: apiError?.title || "Erro ao registrar",
-        description: apiError?.message || "Tente novamente mais tarde.",
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Não foi possível criar a conta. Tente novamente." });
     } finally {
       setIsLoading(false);
     }
@@ -225,21 +216,13 @@ export default function Register() {
                       });
                       navigate("/dashboard");
                     } catch (error) {
-                      toast({
-                        title: "Erro ao fazer login com Google",
-                        description: "Tente novamente mais tarde.",
-                        variant: "destructive",
-                      });
+                      notifyError(error, { title: "Erro ao fazer login com Google", fallback: "Tente novamente mais tarde." });
                     } finally {
                       setIsLoading(false);
                     }
                   }}
                   onError={() => {
-                    toast({
-                      title: "Erro",
-                      description: "Falha ao fazer login com Google",
-                      variant: "destructive",
-                    });
+                    notifyError(undefined, { fallback: "Falha ao fazer login com Google. Tente novamente." });
                   }}
                   useOneTap
                 />

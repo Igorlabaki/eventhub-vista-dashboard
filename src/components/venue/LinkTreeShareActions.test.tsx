@@ -51,6 +51,9 @@ describe("compartilhamento de um link do espaço", () => {
         await copyButton.props.onClick();
 
         expect(showSuccessToast).not.toHaveBeenCalled();
-        expect(toast).toHaveBeenCalledWith({ title: "Não foi possível copiar o link", variant: "destructive" });
+        expect(toast).toHaveBeenCalledWith(expect.objectContaining({
+            description: "Permissão negada",
+            variant: "destructive",
+        }));
     });
 });

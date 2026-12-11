@@ -1,9 +1,23 @@
 import { useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { requiredServiceIds } from "@/lib/required-service-ids";
 import { NegotiatedPriceField } from "@/components/proposal/NegotiatedPriceField";
 import { serviceUnitLabel } from "@/lib/service-price-label";
 import { ServiceArtwork, ServiceMenu, ServicePricingType } from "@/types/service";
 import { cn } from "@/lib/utils";
+
+export function ServiceChoicesSkeleton() {
+  return (
+    <div role="status" aria-busy="true" className="mt-2 divide-y overflow-hidden rounded-lg border">
+      <span className="sr-only">Carregando serviços...</span>
+      {Array.from({ length: 4 }, (_, index) => (
+        <div key={index} className="px-3 py-2.5">
+          <Skeleton className="h-12 motion-reduce:animate-none" />
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export type DashboardServiceChoice = {
   id: string;

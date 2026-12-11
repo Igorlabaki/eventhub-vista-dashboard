@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ContarctPFFormPage } from "@/pages/ContarctPFForm";
 import { ContarctPjFormPage } from "@/pages/ContarctPjForm";
 import { proposalKeyMatches, publicContractKind, usePublicProposalKey } from "@/lib/proposal-public-url";
@@ -24,7 +25,12 @@ export function PublicContractPage() {
 
   const proposal = proposalKeyMatches(currentProposal, key) ? currentProposal : null;
   if (!ready) {
-    return <p className="p-8 text-center">Carregando contrato.</p>;
+    return (
+      <main role="status" aria-busy="true" className="mx-auto max-w-xl space-y-3 p-8">
+        <span className="sr-only">Carregando contrato.</span>
+        {[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-12 motion-reduce:animate-none" />)}
+      </main>
+    );
   }
   if (!proposal) {
     return <p className="p-8 text-center">Não foi possível carregar o contrato.</p>;

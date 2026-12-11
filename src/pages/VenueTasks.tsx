@@ -1,3 +1,4 @@
+import { notifySuccess } from "@/lib/user-feedback";
 import { useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -209,22 +210,7 @@ function Workspace({ b }: { b: Board }) {
         void useExpenseStore.getState().fetchExpenses(id);
       }
       const completed = body.action === "complete";
-      toast({
-        title: creating
-          ? "Tarefa criada"
-          : completed
-            ? "Tarefa concluída"
-            : "Tarefa atualizada",
-        description:
-          completed && a.money && body.answer === "LINKED" ? (
-            <a
-              className={link}
-              href={"/venue/" + id + "/tasks?task=" + result.data.id}
-            >
-              Consultar gastos e ver em Despesas
-            </a>
-          ) : undefined,
-      });
+      notifySuccess({ title: creating, description: completed });
       if (creating || completed || body.action === "archive") show();
       else show("detail", result.data.id);
     } catch (e) {

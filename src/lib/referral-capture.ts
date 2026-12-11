@@ -58,6 +58,10 @@ export function retainReferralVenue(venueId: string, storage: Storage = browserS
     stale.forEach((key) => storage.removeItem(key));
 }
 
+export function referralOriginLocked(search: string): boolean {
+    return referralCodeFromSearch(search) !== undefined;
+}
+
 export function withReferralPayload<T extends { trafficSource: string }>(
     venueId: string,
     data: T,
@@ -65,7 +69,8 @@ export function withReferralPayload<T extends { trafficSource: string }>(
 ): T & { referralCode?: string; submissionKey?: string } {
     const referralCode = referralCodeFromSearch(source.search);
     if (!referralCode) return data;
-    const fingerprint = referralFingerprint({ ...data, referralCode });
+    const referred = { ...data, trafficSource: "SELLER" };
+    const fingerprint = referralFingerprint({ ...referred, referralCode });
     const submissionKey = submissionKeyFor({
         venueId,
         code: referralCode,
@@ -73,7 +78,7 @@ export function withReferralPayload<T extends { trafficSource: string }>(
         storage: source.storage,
         random: source.random,
     });
-    return { ...data, referralCode, submissionKey };
+    return { ...referred, referralCode, submissionKey };
 }
 
 function canonicalReferralCode(value: string | null | undefined): string | undefined {

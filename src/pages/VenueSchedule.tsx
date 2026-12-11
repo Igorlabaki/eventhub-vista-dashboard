@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Component, useState, useEffect, useMemo, useCallback, useSyncExternalStore, type ReactNode } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -34,7 +35,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/use-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useVenueStore } from "@/store/venueStore";
 import { useUserStore } from "@/store/userStore";
 import { useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -208,12 +208,7 @@ function VenueScheduleContent() {
         if (!cancelled) {
           setGoogleCalendarStatus({ connected: false, loading: false });
           if (err.response?.status === 403) {
-            toast({
-              title: "Sem permissão",
-              description:
-                "Você não tem permissão para acessar o calendário. Solicite ao administrador.",
-              variant: "destructive",
-            });
+            notifyError(undefined, { title: "Sem permissão", fallback: "Você não tem permissão para acessar o calendário. Solicite ao administrador." });
           }
         }
       });
@@ -266,7 +261,7 @@ function VenueScheduleContent() {
         response,
         isEditing ? "Data atualizada com sucesso!" : "Data criada com sucesso!"
       );
-      showSuccessToast({ title, description: message });
+      notifySuccess({ title, description: message });
       await fetchSchedule();
       setShowForm(false);
       setIsEditing(false);
@@ -282,13 +277,9 @@ function VenueScheduleContent() {
         venueId: selectedVenue.id,
       });
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        isEditing
+      notifyError(error, { fallback: isEditing
           ? "Erro ao atualizar data. Tente novamente mais tarde."
-          : "Erro ao criar data. Tente novamente mais tarde."
-      );
-      toast({ title, description: message, variant: "destructive" });
+          : "Erro ao criar data. Tente novamente mais tarde." });
     }
   }
 
@@ -326,7 +317,7 @@ function VenueScheduleContent() {
                   },
                   "Data excluída com sucesso!"
                 );
-                showSuccessToast({ title, description: message });
+                notifySuccess({ title, description: message });
                 await fetchSchedule();
                 setSelectedEvent(null);
                 setShowForm(false);
@@ -342,11 +333,7 @@ function VenueScheduleContent() {
                   venueId: selectedVenue.id,
                 });
               } catch (error: unknown) {
-                const { title, message } = handleBackendError(
-                  error,
-                  "Erro ao excluir data. Tente novamente mais tarde."
-                );
-                toast({ title, description: message, variant: "destructive" });
+                notifyError(error, { fallback: "Erro ao excluir data. Tente novamente mais tarde." });
               } finally {
                 setIsDeleting(false);
               }
@@ -448,14 +435,7 @@ function VenueScheduleContent() {
       const url = await googleCalendarIntegrationService.getConnectUrl(organizationId);
       window.location.href = url;
     } catch (error) {
-      const forbidden = (error as { response?: { status?: number } })?.response?.status === 403;
-      toast({
-        title: forbidden ? "Sem permissão" : "Erro",
-        description: forbidden
-          ? "Você não tem permissão para acessar o calendário. Solicite ao administrador."
-          : "Não foi possível abrir a conexão com Google Calendar.",
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Não foi possível abrir a conexão com Google Calendar." });
       setIsConnectingGoogle(false);
     }
   }

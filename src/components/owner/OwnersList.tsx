@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Search, Plus, Edit, Trash2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -17,7 +18,6 @@ import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { EmptyState } from "@/components/EmptyState";
 import { VenueSelectionDialog } from "./VenueSelectionDialog";
 import { useVenueStore } from "@/store/venueStore";
-import { showSuccessToast } from "../ui/success-toast";
 import { useOwnerStore } from "@/store/ownerStore";
 import { useUserStore } from "@/store/userStore";
 import { useUserOrganizationPermissionStore } from "@/store/userOrganizationPermissionStore";
@@ -68,16 +68,12 @@ export function OwnersList({
     try {
       await deleteOwner(ownerToDelete.id);
       
-      showSuccessToast({
+      notifySuccess({
         title: "Proprietário excluído",
         description: "O proprietário foi excluído com sucesso.",
       });
     } catch (error) {
-      toast({
-        title: "Erro",
-        description: "Ocorreu um erro ao excluir o proprietário.",
-        variant: "destructive",
-      });
+      notifyError(error, { title: "Erro", fallback: "Ocorreu um erro ao excluir o proprietário." });
     } finally {
       setOwnerToDelete(null);
     }

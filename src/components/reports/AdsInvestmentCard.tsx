@@ -3,7 +3,7 @@ import { useReportAds } from "@/hooks/venue/queries/venueReportBlocks";
 import { formatCurrency } from "@/lib/utils";
 import { AdsReportTotals } from "@/types/venue";
 import { ReportBlock } from "./ReportBlock";
-import { NO_VALUE_LABEL, adsChannelLabel, formatRoas } from "./report-blocks";
+import { NO_VALUE_LABEL, adsChannelLabel, formatRoas, reportSpanLabel } from "./report-blocks";
 
 const ADS_EMPTY_LABEL = "Nenhum investimento em anúncios neste ano. Cadastre as despesas de Publicidade com o canal para ver o retorno por rede.";
 
@@ -26,15 +26,16 @@ function MetricCells({ row }: { row: AdsReportTotals }) {
   );
 }
 
-export function AdsInvestmentCard({ venueId, year }: { venueId?: string; year: number }) {
-  const query = useReportAds(venueId, year);
+export function AdsInvestmentCard({ venueId, year, month }: { venueId?: string; year: number; month: number | null }) {
+  const query = useReportAds(venueId, year, month ?? undefined);
+  const span = reportSpanLabel(year, month);
   const data = query.data;
 
   return (
     <ReportBlock
       icon={Megaphone}
       title="Investimento em anúncios"
-      subtitle={`Despesas de Publicidade por canal e retorno dos orçamentos criados em ${year}`}
+      subtitle={`Despesas de Publicidade por canal e retorno dos orçamentos criados em ${span}`}
       isLoading={query.isPending}
       error={query.error}
       onRetry={() => query.refetch()}

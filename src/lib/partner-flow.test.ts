@@ -96,7 +96,7 @@ describe("jornada integrada do parceiro", () => {
         expect(denied).not.toContain("R$");
 
         const portal = readFileSync(resolve(__dirname, "../pages/PartnerPortal.tsx"), "utf8");
-        expect(portal).toContain("showSuccessToast");
+        expect(portal).toContain("notifySuccess");
         expect(portal).toContain("Link copiado");
         expect(portal).toContain("pageshow");
         expect(portal).toContain("persisted");

@@ -1,9 +1,9 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Document } from "@/types/document";
 import { DocumentList } from "./document-list";
 import { DocumentListSkeleton } from "./document-list-skeleton";
 import { DocumentForm } from "./document-form";
 import { useDocumentStore } from "@/store/documentStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
@@ -61,21 +61,13 @@ export function DocumentSection({
         response,
         "Documento salvo com sucesso!"
       );
-      showSuccessToast({ title, description: message });
+      notifySuccess({ title, description: message });
 
       await fetchDocuments({ proposalId });
       setSelectedDocument(undefined);
       onCancelCreate();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao salvar documento."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao salvar documento." });
     }
   };
 
@@ -95,21 +87,13 @@ export function DocumentSection({
         response,
         "Documento atualizado com sucesso!"
       );
-      showSuccessToast({ title, description: message });
+      notifySuccess({ title, description: message });
 
       await fetchDocuments({ proposalId });
       setSelectedDocument(undefined);
       onCancelCreate();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao atualizar documento."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao atualizar documento." });
     }
   };
 
@@ -119,20 +103,12 @@ export function DocumentSection({
       await fetchDocuments({ proposalId });
       setSelectedDocument(undefined);
       onCancelCreate();
-      showSuccessToast({
+      notifySuccess({
         title: "Sucesso",
         description: "Documento excluído com sucesso!",
       });
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao excluir documento. Tente novamente mais tarde."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir documento. Tente novamente mais tarde." });
     }
   };
 

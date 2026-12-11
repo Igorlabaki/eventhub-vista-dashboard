@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
     clearReferralAttempt,
     referralCodeFromSearch,
+    referralOriginLocked,
     retainReferralVenue,
     submissionKeyFor,
     withReferralPayload,
@@ -36,13 +37,31 @@ describe("codigo no formulario", () => {
         const person = withReferralPayload("Y", { ...draft, type: "EVENT" as const }, source);
         const day = withReferralPayload("Y", { ...draft, type: "OVERNIGHT" as const }, source);
         const production = withReferralPayload("Y", { ...draft, type: "PRODUCTION" as const }, source);
-        expect(person).toMatchObject({ referralCode: "casa-y", submissionKey: "k1", trafficSource: "INSTAGRAM", totalAmountInput: "150" });
+        expect(person).toMatchObject({ referralCode: "casa-y", submissionKey: "k1", trafficSource: "SELLER", totalAmountInput: "150" });
         expect(day.referralCode).toBe("casa-y");
         expect(production.referralCode).toBe("casa-y");
-        expect(day.trafficSource).toBe("INSTAGRAM");
+        expect(day.trafficSource).toBe("SELLER");
+        expect(referralOriginLocked("?indicacao=casa-y")).toBe(true);
+        expect(referralOriginLocked("?indicacao=casa-a&indicacao=casa-b")).toBe(false);
+        expect(referralOriginLocked("")).toBe(false);
         expect(readFileSync("src/App.tsx", "utf8")).toContain('path="/venue/:id/form"');
-        expect(readFileSync("src/components/proposal/forms/ClientPerDayProposalForm.tsx", "utf8")).toContain("withReferralPayload");
-        expect(readFileSync("src/components/proposal/forms/ClientPerPersonProposalForm.tsx", "utf8")).toContain("withReferralPayload");
+        for (const form of ["ClientPerDayProposalForm.tsx", "ClientPerPersonProposalForm.tsx"]) {
+            const source = readFileSync(`src/components/proposal/forms/${form}`, "utf8");
+            expect(source).toContain("withReferralPayload");
+            expect(source).toContain("referralOriginLocked");
+            expect(source).toContain("disabled={originLocked}");
+            expect(source).toContain("LOCKED_REFERRAL_OPTION");
+            expect(source).not.toContain("Vendedor");
+        }
+        const options = readFileSync("src/components/proposal/forms/constants.ts", "utf8");
+        expect(options).toContain('{ label: "ChatGPT", value: "CHATGPT" }');
+        expect(options).toContain('{ label: "Vendedor", value: "SELLER" }');
+        expect(options.indexOf("PANEL_TRAFFIC_SOURCE_OPTIONS")).toBeGreaterThan(options.indexOf("ChatGPT"));
+        expect(readFileSync("src/pages/ProposalDetails.tsx", "utf8")).toContain("trafficSourceLabel");
+        expect(readFileSync("src/components/proposal/forms/PerPersonProposalForm.tsx", "utf8")).toContain("PANEL_TRAFFIC_SOURCE_OPTIONS");
+        for (const form of ["PerDayProposalForm.tsx", "PerPersonProposalForm.tsx"]) {
+            expect(readFileSync(`src/components/proposal/forms/${form}`, "utf8")).not.toContain("referralOriginLocked");
+        }
     });
 
     it("C07 query ambigua nao atribui, o reload reusa a chave e outro espaco nao herda", () => {

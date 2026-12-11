@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -24,7 +25,6 @@ import { useVenueStore } from "@/store/venueStore";
 import { useOwnerStore } from "@/store/ownerStore";
 import { FormLayout } from "@/components/ui/form-layout";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useState, useEffect } from "react";
 import { NumericFormat } from "react-number-format";
 import { useUserStore } from "@/store/userStore";
@@ -293,21 +293,13 @@ export function CreateVenueForm({
         response,
         "Espaço criado com sucesso!"
       );
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message,
       });
       onSuccess?.();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao criar espaço. Tente novamente mais tarde."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao criar espaço. Tente novamente mais tarde." });
     }
   };
 
@@ -320,21 +312,13 @@ export function CreateVenueForm({
         response,
         "Espaço excluído com sucesso!"
       );
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message,
       });
       onSuccess?.();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao excluir espaço. Tente novamente mais tarde."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir espaço. Tente novamente mais tarde." });
     } finally {
       setIsDeleting(false);
     }

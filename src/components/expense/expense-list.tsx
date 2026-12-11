@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import {Link} from "react-router-dom"
 import * as React from "react"
 import { cn } from "@/lib/utils"
@@ -19,7 +20,6 @@ import { expenseChannelLabel } from "@/components/expense/expense-traffic-source
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
 import { useExpenseStore } from "@/store/expenseStore"
-import { showSuccessToast } from "@/components/ui/success-toast"
 import { useToast } from "@/hooks/use-toast"
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler"
 import { formatCurrency } from "@/lib/utils"
@@ -60,18 +60,13 @@ export function ExpenseList({
     try {
       const response = await deleteExpense(expenseId, venueId);
       const { title, message } = handleBackendSuccess(response, "Despesa excluída com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
       setExpenseToDelete(null);
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir despesa. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir despesa. Tente novamente mais tarde." });
     }
   };
 

@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState, useEffect } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -7,7 +8,6 @@ import { ExpenseForm } from "@/components/expense/expense-form";
 import { ExpenseList } from "@/components/expense/expense-list";
 import { Expense, CreateExpenseParams, ExpenseType, ExpenseCategory, CreateExpenseDTO, UpdateExpenseDTO } from "@/types/expense";
 import { useExpenseStore } from "@/store/expenseStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
@@ -68,14 +68,14 @@ export default function VenueExpenses() {
       if (selectedExpense) {
         response = await updateExpense(selectedExpense.id, payload as UpdateExpenseDTO);
         const { title, message } = handleBackendSuccess(response, "Despesa atualizada com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
       } else {
         response = await createExpense(payload);
         const { title, message } = handleBackendSuccess(response, "Despesa criada com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
@@ -83,12 +83,7 @@ export default function VenueExpenses() {
       setSelectedExpense(null);
       setIsCreatingExpense(false);
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao salvar despesa. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao salvar despesa. Tente novamente mais tarde." });
     }
   };
 

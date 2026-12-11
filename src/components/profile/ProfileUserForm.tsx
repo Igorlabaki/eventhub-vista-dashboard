@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import {
@@ -12,7 +13,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useForm } from "react-hook-form";
 import { useToast } from "@/components/ui/use-toast";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useUserStore } from "@/store/userStore";
 import { AsyncActionButton } from "@/components/AsyncActionButton";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
@@ -50,17 +50,12 @@ export function ProfileUserForm() {
         username: values.username,
       });
       const { title, message } = handleBackendSuccess(response, "Perfil atualizado com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao atualizar perfil. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao atualizar perfil. Tente novamente mais tarde." });
     }
   };
 

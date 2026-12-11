@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Link, useParams } from "react-router-dom";
 import { useProposalStore } from "@/store/proposalStore";
 import { useEffect, useState } from "react";
@@ -7,11 +8,10 @@ import { notificationService } from "@/services/notification.service";
 import { ProposalOptionsOverview } from "@/components/proposal/ProposalOptionsOverview";
 import { ProposalServicesSummary } from "@/components/proposal/ProposalServicesSummary";
 import { ApprovedServiceSheet } from "@/components/proposal/ApprovedServiceSheet";
-import { ServiceRevisionEditor } from "@/components/proposal/ServiceRevisionEditor";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { useToast } from "@/hooks/use-toast";
-import { showSuccessToast } from "@/components/ui/success-toast";
+import { trafficSourceLabel } from "@/components/proposal/forms/constants";
 import { proposalTypeWithCategoryLabel } from "@/lib/event-category";
 import { proposalClientPath, proposalClientUrl } from "@/lib/proposal-public-url";
 import { useVenueShareHost } from "@/lib/use-venue-share-host";
@@ -156,16 +156,12 @@ export default function ProposalDetails() {
       : proposalClientUrl(proposalLink, undefined, undefined, shareHost);
           try {
         await navigator.clipboard.writeText(link);
-        showSuccessToast({
+        notifySuccess({
           title: "Link copiado!",
           description: "O link foi copiado para a área de transferência.",
         });
     } catch (error) {
-      toast({
-        title: "Erro ao copiar",
-        description: "Não foi possível copiar o link. Tente novamente.",
-        variant: "destructive",
-      });
+      notifyError(error, { title: "Erro ao copiar", fallback: "Não foi possível copiar o link. Tente novamente." });
     }
   };
 
@@ -243,14 +239,6 @@ export default function ProposalDetails() {
             canEdit={canEditOptions} showAmounts={Boolean(permissions?.includes("VIEW_AMOUNTS"))} description={description} />
         ) : <ProposalServicesSummary hasViewValuesPermission={hasViewValuesPermission()} canEditOptions={canEditOptions} />}
         <ApprovedServiceSheet proposal={currentProposal} />
-        {canEditOptions && <ServiceRevisionEditor key={currentProposal.id} proposal={currentProposal}
-          publicPath={proposalClientPath({
-            proposalId: currentProposal.id,
-            publicCode: currentProposal.publicCode,
-            venueName: selectedVenue?.id === currentProposal.venueId ? selectedVenue.name : undefined,
-            clientName: currentProposal.completeClientName,
-          })} />}
-
         {/* Informações Pessoais */}
         {hasViewPersonalInfoPermission() && (
           <div className=" rounded-xl p-6  bg-white shadow-md w-full  mx-auto">
@@ -285,7 +273,7 @@ export default function ProposalDetails() {
               <div className="w-full flex justify-between">
                 <span className="text-gray-500">Por onde nos conheceu:</span>{" "}
                 <span className="font-semibold text-gray-600">
-                  {trafficSource || "-"}
+                  {trafficSourceLabel(trafficSource)}
                 </span>
               </div>
               <div className="w-full flex justify-between">

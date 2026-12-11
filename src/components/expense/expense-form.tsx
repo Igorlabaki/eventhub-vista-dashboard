@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { expenseCategoryOptions } from "./expense-categories";
 import * as React from "react";
 import { useForm } from "react-hook-form";
@@ -5,7 +6,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useState } from "react";
 import { useExpenseStore } from "@/store/expenseStore";
 import { useToast } from "@/hooks/use-toast";
@@ -171,21 +171,13 @@ export function ExpenseForm({
         response,
         "Despesa excluída com sucesso!"
       );
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message,
       });
       onCancel();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao excluir despesa. Tente novamente mais tarde."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir despesa. Tente novamente mais tarde." });
     } finally {
       setIsDeleting(false);
     }
@@ -201,11 +193,7 @@ export function ExpenseForm({
       });
     } catch (error) {
       console.error('Erro ao submeter formulário:', error);
-      toast({
-        title: "Erro",
-        description: "Ocorreu um erro ao salvar a despesa. Por favor, tente novamente.",
-        variant: "destructive",
-      });
+      notifyError(error, { title: "Erro", fallback: "Ocorreu um erro ao salvar a despesa. Por favor, tente novamente." });
     } finally {
       setIsSubmitting(false);
     }

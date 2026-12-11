@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "@/components/ui/use-toast";
@@ -12,11 +13,7 @@ export function GoogleCalendarRedirectHandler() {
   useEffect(() => {
     const status = searchParams.get("google_calendar");
     if (status === "connected") {
-      toast({
-        title: "Google Calendar conectado",
-        description:
-          "Seus eventos serão sincronizados com o Google Calendar.",
-      });
+      notifySuccess({ title: "Google Calendar conectado", description: "Seus eventos serão sincronizados com o Google Calendar." });
       setSearchParams((prev) => {
         const next = new URLSearchParams(prev);
         next.delete("google_calendar");
@@ -27,7 +24,7 @@ export function GoogleCalendarRedirectHandler() {
     if (status === "error") {
       const msg =
         searchParams.get("message") ?? "Erro ao conectar Google Calendar.";
-      toast({ title: "Erro", description: msg, variant: "destructive" });
+      notifyError(undefined, { fallback: "Não foi possível concluir. Tente novamente." });
       setSearchParams((prev) => {
         const next = new URLSearchParams(prev);
         next.delete("google_calendar");

@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState } from "react";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
@@ -5,7 +6,6 @@ import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { useGoalStore } from "@/store/goalStore";
 import { toast } from "@/components/ui/use-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { GoalList } from "@/components/goal/GoalList";
 import { GoalListSkeleton } from "@/components/goal/GoalListSkeleton";
 
@@ -63,7 +63,7 @@ export function GoalsTab({ goals, isLoading, monthLabels, showForm, setShowForm,
       try {
         const response = await deleteGoal(goalToDelete.id);
         const { title, message } = handleBackendSuccess(response, "Meta excluída com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
@@ -72,12 +72,7 @@ export function GoalsTab({ goals, isLoading, monthLabels, showForm, setShowForm,
         setSelectedGoal(null);
         setShowForm(false);
       } catch (error: unknown) {
-        const { title, message } = handleBackendError(error, "Erro ao excluir meta. Tente novamente mais tarde.");
-        toast({ 
-          title,
-          description: message,
-          variant: "destructive" 
-        });
+        notifyError(error, { fallback: "Erro ao excluir meta. Tente novamente mais tarde." });
       }
     }
   };

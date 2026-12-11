@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -14,7 +15,6 @@ import {
 } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useToast } from "@/components/ui/use-toast";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { api } from "@/lib/axios";
 import { useState } from "react";
 import { Calendar } from "lucide-react";
@@ -51,11 +51,7 @@ export default function ResetPassword() {
 
   const onSubmit = async (values: ResetPasswordFormValues) => {
     if (!token) {
-      toast({
-        title: "Token inválido",
-        description: "O link de redefinição está inválido ou expirado.",
-        variant: "destructive",
-      });
+      notifyError(undefined, { title: "Token inválido", fallback: "O link de redefinição está inválido ou expirado." });
       return;
     }
     setIsLoading(true);
@@ -65,18 +61,13 @@ export default function ResetPassword() {
         newPassword: values.newPassword,
         confirmPassword: values.confirmPassword,
       });
-      showSuccessToast({
+      notifySuccess({
         description:
           "Senha redefinida com sucesso! Faça login com sua nova senha.",
       });
       navigate("/login");
     } catch (error) {
-      toast({
-        title: "Erro ao redefinir senha",
-        description:
-          error?.response?.data?.message || "Tente novamente mais tarde.",
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Tente novamente mais tarde." });
     } finally {
       setIsLoading(false);
     }

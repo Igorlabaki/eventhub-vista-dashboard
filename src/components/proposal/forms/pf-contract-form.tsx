@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { SelectContent, SelectItem, SelectValue } from '@/components/ui/select'
 import { SelectTrigger } from '@/components/ui/select'
 import { FormMessage } from '@/components/ui/form'
@@ -13,7 +14,6 @@ import { useProposalStore } from '@/store/proposalStore'
 import { useVenueStore } from '@/store/venueStore'
 import React, { useState } from 'react'
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
-import { showSuccessToast } from '@/components/ui/success-toast'
 import { useForm } from 'react-hook-form'
 import { Select } from '@/components/ui/select'
 import InputMask from 'react-input-mask';
@@ -75,17 +75,12 @@ export default function PFContractForm() {
     
           const response = await updateProposalPersonalInfo(dataToUpdate);
           const { title, message } = handleBackendSuccess(response, "Dados pessoais atualizados com sucesso!");
-          showSuccessToast({
+          notifySuccess({
             title,
             description: message
           });
         } catch (error: unknown) {
-          const { title, message } = handleBackendError(error, "Erro ao atualizar dados pessoais. Tente novamente mais tarde.");
-          toast({
-            title,
-            description: message,
-            variant: "destructive",
-          });
+          notifyError(error, { fallback: "Erro ao atualizar dados pessoais. Tente novamente mais tarde." });
         }
       };
 
@@ -191,10 +186,14 @@ export default function PFContractForm() {
                     currentProposal,
                     selectedVenue,
                     formValues: form.getValues(),
-                    toast: (args) => toast({
-                      ...args,
-                      variant: args.variant as 'default' | 'destructive'
-                    }),
+                    toast: (args) => {
+                      const description = typeof args.description === "string" ? args.description : undefined;
+                      if (args.variant === "destructive") {
+                        notifyError(undefined, { title: typeof args.title === "string" ? args.title : undefined, fallback: description ?? "Não foi possível gerar o contrato. Tente novamente." });
+                        return;
+                      }
+                      notifySuccess({ title: typeof args.title === "string" ? args.title : undefined, description: description ?? "Contrato gerado." });
+                    },
                     paymentInfo: {
                       amount: currentProposal?.totalAmount || 0,
                       dueDate: form.getValues().paymentInfo.dueDate,

@@ -1,8 +1,8 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { ReactNode } from "react";
 import { Contact, ContactType, PartnerCategory } from "@/types/contact";
 
 import { useContactStore } from "@/store/contactStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
@@ -60,7 +60,7 @@ export function ContactSection({
           venueId,
         }, extra?.file);
         const { title, message } = handleBackendSuccess(response, "Contato atualizado com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
@@ -71,7 +71,7 @@ export function ContactSection({
           venueId,
         }, extra?.file);
         const { title, message } = handleBackendSuccess(response, "Contato criado com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
@@ -79,12 +79,7 @@ export function ContactSection({
       setSelectedContact(undefined);
       onCancelCreate();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao salvar contato. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao salvar contato. Tente novamente mais tarde." });
     }
   };
 

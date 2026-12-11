@@ -410,9 +410,23 @@ export default function VenueBudgets() {
 
   if (!selectedVenue) {
     return (
-      <div className="py-16 text-center text-gray-500">
-        Carregando informações do espaço...
-      </div>
+      <DashboardLayout title="Orçamentos" subtitle="Gerencie seus orçamentos">
+        <div role="status" aria-busy="true">
+          <span className="sr-only">Carregando informações do espaço...</span>
+          <ProposalTable
+            proposals={proposals}
+            isLoading
+            monthNames={monthNames}
+            selectedMonth={selectedMonth}
+            selectedYear={selectedYear}
+            sortBy={sortBy}
+            sortDir={sortDir}
+            onSort={changeSort}
+            showOrigin={canSeeOrigin}
+            onFilterOrigin={(origin) => setFilter((current) => applyPartnerOrigin(current, origin))}
+          />
+        </div>
+      </DashboardLayout>
     );
   }
 

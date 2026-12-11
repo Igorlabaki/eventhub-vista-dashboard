@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -7,7 +8,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { FormLayout } from "@/components/ui/form-layout";
 import { useOrganizationStore } from "@/store/organizationStore";
 import { useToast } from "@/components/ui/use-toast";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
 import { useState } from "react";
 import PhoneInput from "react-phone-input-2";
@@ -82,7 +82,7 @@ export function OrganizationCreateForm({ userId, onSuccess, onCancel }: Organiza
         logoFile: values.logoFile,
       });
       const { title, message } = handleBackendSuccess(response, "Organização criada com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
@@ -90,12 +90,7 @@ export function OrganizationCreateForm({ userId, onSuccess, onCancel }: Organiza
       if (onSuccess) onSuccess();
       onCancel();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao criar organização. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao criar organização. Tente novamente mais tarde." });
     } finally {
       setIsSubmitting(false);
     }

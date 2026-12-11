@@ -3,6 +3,7 @@ import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { useReportEventOrigin } from "@/hooks/venue/queries/venueReportBlocks";
 import { EventOriginData, EventOriginPlace } from "@/types/venue";
 import { ReportBlock } from "./ReportBlock";
+import { reportSpanLabel } from "./report-blocks";
 
 const SLICE_COLORS = ["#6d5ef5", "#E94F4A", "#3ED6C5", "#3A6DF0", "#A259F7", "#FFD600", "#F75C9C", "#f59e0b"];
 const TOP_NEIGHBORHOODS = 5;
@@ -33,22 +34,25 @@ export function originCardRetry(refetch: () => unknown) {
 
 export function EventOriginView({
   year,
+  month = null,
   data,
   isLoading,
   error,
   onRetry,
 }: {
   year: number;
+  month?: number | null;
   data?: EventOriginData;
   isLoading: boolean;
   error: unknown;
   onRetry: () => void;
 }) {
+  const span = reportSpanLabel(year, month);
   return (
     <ReportBlock
       icon={MapPin}
       title="De onde vem os eventos"
-      subtitle={data ? `${data.events} ${data.events === 1 ? "evento aprovado" : "eventos aprovados"} em ${year}` : `Eventos aprovados em ${year}`}
+      subtitle={data ? `${data.events} ${data.events === 1 ? "evento aprovado" : "eventos aprovados"} em ${span}` : `Eventos aprovados em ${span}`}
       isLoading={isLoading}
       error={error}
       onRetry={onRetry}
@@ -127,11 +131,12 @@ function OriginDonut({ title, places }: { title: string; places: EventOriginPlac
   );
 }
 
-export function EventOriginCard({ venueId, year }: { venueId?: string; year: number }) {
-  const query = useReportEventOrigin(venueId, year);
+export function EventOriginCard({ venueId, year, month }: { venueId?: string; year: number; month: number | null }) {
+  const query = useReportEventOrigin(venueId, year, month ?? undefined);
   return (
     <EventOriginView
       year={year}
+      month={month}
       data={query.data}
       isLoading={query.isPending}
       error={query.error}

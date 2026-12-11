@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { consumePortalSecret, takePortalFragment } from "@/lib/partner-portal-fragment";
 import { openPartnerSession, PortalProjection, readPartnerPortal } from "@/services/partner-portal.service";
+import { Skeleton } from "@/components/ui/skeleton";
 import { PartnerPortalDenied, PartnerPortalView } from "@/pages/PartnerPortal";
 
 export default function SellerPortal() {
@@ -101,7 +102,12 @@ export default function SellerPortal() {
     }
   }
 
-  if (pending) return <PartnerPortalDenied message="Carregando painel do vendedor…" />;
+  if (pending) return (
+    <main role="status" aria-busy="true" className="min-h-screen space-y-3 p-6">
+      <span className="sr-only">Carregando painel do vendedor…</span>
+      {[0, 1, 2].map((item) => <Skeleton key={item} className="h-24 rounded-xl motion-reduce:animate-none" />)}
+    </main>
+  );
   if (!projection) return <PartnerPortalDenied message="Acesso indisponível. Peça um novo link ao espaço." />;
   return <PartnerPortalView projection={projection} onNext={() => void loadNext()} loadingMore={loadingMore} />;
 }

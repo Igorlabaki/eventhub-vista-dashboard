@@ -64,6 +64,12 @@ export function periodLabel(period: { year: number; month: number | null }): str
   return `${monthOptionLabel(period.month)} de ${period.year}`;
 }
 
+/** Ano, ou "Março de 2026" quando um mes esta marcado. */
+export function reportSpanLabel(year: number, month: number | null): string {
+  if (month === null) return String(year);
+  return periodLabel({ year, month });
+}
+
 export function coverageLabel(linesWithAmount: number, linesTotal: number): string {
   if (linesWithAmount === 0) return "sem valor registrado";
   return `valor registrado em ${linesWithAmount} de ${linesTotal} ${linesTotal === 1 ? "linha" : "linhas"}`;

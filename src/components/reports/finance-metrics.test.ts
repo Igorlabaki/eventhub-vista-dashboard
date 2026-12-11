@@ -25,6 +25,21 @@ function input(overrides: Partial<FinanceInput> = {}): FinanceInput {
 }
 
 describe("financeiro no formato de orcamentos", () => {
+  it("marco usa a receita do indice 2 e a esporadica ja filtrada", () => {
+    const model = buildFinanceModel(input({
+      month: 3,
+      revenueMonths: [20, 10, 80, 0, 0, 0, 0, 0, 0, 0, 0, 30],
+      sporadicTotal: 5,
+      previous: { revenue: 40, expenses: 12 },
+    }));
+
+    expect(model.kpis[0].value).toBe(money(80));
+    expect(model.kpis[1].value).toBe(money(15));
+    expect(model.kpis[0].delta.text).toContain("2025");
+    expect(model.chartSubtitle).toBe("Receita e despesa recorrente em Março de 2026");
+    expect(model.revenueMonths).toHaveLength(12);
+  });
+
   it("monta receita, despesa, liquido e margem com a variacao do ano anterior", () => {
     const model = buildFinanceModel(input());
 

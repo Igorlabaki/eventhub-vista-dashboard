@@ -17,6 +17,8 @@ export const TRAFFIC_SOURCES = [
   { name: "Outros", key: "other", color: "#3A6DF0", social: false },
   { name: "Google", key: "google", color: "#A259F7", social: false },
   { name: "Amigos", key: "friend", color: "#FFD600", social: false },
+  { name: "Vendedor", key: "seller", color: "#0F766E", social: false },
+  { name: "ChatGPT", key: "chatgpt", color: "#111827", social: false },
   { name: "Airbnb", key: "airbnb", color: "#F75C9C", social: false },
   { name: "Facebook", key: "facebook", color: "#3B5998", social: true },
 ] as const;
@@ -65,6 +67,8 @@ export interface PreviousMonths {
   count: number[];
   approved: number[];
   proposals: number[];
+  amount?: number[];
+  guests?: number[];
 }
 
 export interface AverageMonths {
@@ -87,6 +91,8 @@ export interface ReportInput {
   categories?: EventCategoryCount[];
   previousMonths?: PreviousMonths | null;
   averageMonths?: AverageMonths | null;
+  /** 1–12 recorta os KPIs; ausente ou null mantem o ano. A serie de doze meses fica. */
+  month?: number | null;
 }
 
 export interface ReportDelta {
@@ -249,15 +255,32 @@ export function buildReportModel(input: ReportInput): ReportModel {
   const approvedMonths = pad(input.approvedMonths);
   const proposalMonths = pad(input.proposalMonths);
   const noun = input.kind === "orcamentos" ? "orçamentos" : "eventos";
-  const currentRate = rate(input.current.approved, input.current.proposals);
-  const previousRate = input.previous ? rate(input.previous.approved, input.previous.proposals) : 0;
-  const points = input.previous && input.previous.proposals > 0
+  const monthIndex = input.month ? input.month - 1 : -1;
+  const picked = (series: number[], fallback: number) => (monthIndex < 0 ? fallback : series[monthIndex] || 0);
+  const count = picked(countMonths, input.current.count);
+  const amount = picked(amountMonths, input.current.amount);
+  const guests = picked(guestMonths, input.current.guests);
+  const approved = picked(approvedMonths, input.current.approved);
+  const proposals = picked(proposalMonths, input.current.proposals);
+  const previousCount = monthIndex < 0 ? input.previous?.count ?? null : (input.previousMonths ? pad(input.previousMonths.count)[monthIndex] || 0 : null);
+  const previousAmount = monthIndex < 0
+    ? input.previous?.amount ?? null
+    : (input.previousMonths?.amount ? pad(input.previousMonths.amount)[monthIndex] || 0 : null);
+  const previousGuests = monthIndex < 0
+    ? input.previous?.guests ?? null
+    : (input.previousMonths?.guests ? pad(input.previousMonths.guests)[monthIndex] || 0 : null);
+  const previousApproved = monthIndex < 0 ? input.previous?.approved ?? null : (input.previousMonths ? pad(input.previousMonths.approved)[monthIndex] || 0 : null);
+  const previousProposals = monthIndex < 0 ? input.previous?.proposals ?? null : (input.previousMonths ? pad(input.previousMonths.proposals)[monthIndex] || 0 : null);
+  const currentRate = rate(approved, proposals);
+  const previousRate = previousApproved !== null && previousProposals !== null ? rate(previousApproved, previousProposals) : 0;
+  const points = previousProposals !== null && previousProposals > 0
     ? Math.round((currentRate - previousRate) * 10) / 10
     : null;
-  const currentPeople = rawAverage(input.current.guests, input.current.count);
-  const previousPeople = input.previous ? rawAverage(input.previous.guests, input.previous.count) : null;
-  const currentTicket = rawAverage(input.current.amount, input.current.count);
-  const previousTicket = input.previous ? rawAverage(input.previous.amount, input.previous.count) : null;
+  const currentPeople = rawAverage(guests, count);
+  const previousPeople = previousGuests !== null && previousCount !== null ? rawAverage(previousGuests, previousCount) : null;
+  const currentTicket = rawAverage(amount, count);
+  const previousTicket = previousAmount !== null && previousCount !== null ? rawAverage(previousAmount, previousCount) : null;
+  const periodName = monthIndex < 0 ? input.year : `${MONTH_NAMES[monthIndex]} de ${input.year}`;
 
   const totalClicks = input.traffic.reduce((sum, source) => {
     const known = TRAFFIC_SOURCES.some((item) => item.key.toLowerCase() === source.name.toLowerCase());
@@ -274,9 +297,11 @@ export function buildReportModel(input: ReportInput): ReportModel {
 
   const monthTotal = countMonths.reduce((sum, value) => sum + value, 0);
   let bestIndex = -1;
-  countMonths.forEach((value, index) => {
-    if (value > 0 && (bestIndex === -1 || value >= countMonths[bestIndex])) bestIndex = index;
-  });
+  if (monthIndex < 0) {
+    countMonths.forEach((value, index) => {
+      if (value > 0 && (bestIndex === -1 || value >= countMonths[bestIndex])) bestIndex = index;
+    });
+  }
 
   const top = traffic.find((item) => item.value > 0) ?? null;
   const social = [...traffic].filter((item) => item.social && item.value > 0).sort((a, b) => b.value - a.value)[0] ?? null;
@@ -292,10 +317,10 @@ export function buildReportModel(input: ReportInput): ReportModel {
       {
         key: "count",
         label: input.kind === "orcamentos" ? "Total de orçamentos" : "Total de eventos",
-        value: String(input.current.count),
+        value: String(count),
         spark: countMonths,
         color: "#7c3aed",
-        delta: percentText(percentDelta(input.current.count, input.previous ? input.previous.count : null), input.previousYear, "full"),
+        delta: percentText(percentDelta(count, previousCount), input.previousYear, "full"),
       },
       {
         key: "conversion",
@@ -323,10 +348,10 @@ export function buildReportModel(input: ReportInput): ReportModel {
       },
     ],
     chartTitle: input.kind === "orcamentos" ? "Orçamentos por mês" : "Eventos por mês",
-    chartSubtitle: `Evolução mensal de ${noun} em ${input.year}`,
+    chartSubtitle: monthIndex < 0 ? `Evolução mensal de ${noun} em ${input.year}` : periodName,
     quantityToggle: input.kind === "orcamentos" ? "Orçamentos" : "Eventos",
     leadsSubtitle: `Canais de entrada dos ${noun}`,
-    insightsSubtitle: `Destaques de ${input.year}`,
+    insightsSubtitle: `Destaques de ${periodName}`,
     quantitySeries: countMonths,
     conversionSeries: proposalMonths.map((proposals, index) => rate(approvedMonths[index], proposals)),
     previousLabel: input.previousYear,
@@ -338,7 +363,7 @@ export function buildReportModel(input: ReportInput): ReportModel {
     categories,
     categoriesTotal: categories.reduce((sum, slice) => sum + slice.value, 0),
     categoriesNoun: noun,
-    categoriesSubtitle: `${input.kind === "orcamentos" ? "Orçamentos" : "Eventos"} de ${input.year} por categoria do evento`,
+    categoriesSubtitle: `${input.kind === "orcamentos" ? "Orçamentos" : "Eventos"} de ${periodName} por categoria do evento`,
     bestMonth: bestIndex >= 0 ? MONTH_NAMES[bestIndex] : null,
     participationLabel: bestIndex >= 0 ? `Participação de ${MONTH_NAMES[bestIndex].toLowerCase()}` : "Participação do mês",
     participation: bestIndex >= 0 && monthTotal > 0 ? `${Math.round((countMonths[bestIndex] / monthTotal) * 100)}%` : null,

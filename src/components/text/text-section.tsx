@@ -1,9 +1,9 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Text } from "@/types/text";
 import { TextList } from "./text-list";
 import { TextListSkeleton } from "./text-list-skeleton";
 import { TextForm } from "./text-form";
 import { useTextStore } from "@/store/textStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
@@ -66,7 +66,7 @@ export function TextSection({
           });
         }
         const { title, message } = handleBackendSuccess(response, "Texto atualizado com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
@@ -89,7 +89,7 @@ export function TextSection({
           });
         }
         const { title, message } = handleBackendSuccess(response, "Texto criado com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
@@ -97,12 +97,7 @@ export function TextSection({
       setSelectedText(undefined);
       onCancelCreate();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao salvar texto. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao salvar texto. Tente novamente mais tarde." });
     }
   };
 

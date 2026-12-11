@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -9,7 +10,6 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useEffect, useState } from "react";
 import { useContactStore } from "@/store/contactStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import PhoneInput from "react-phone-input-2";
@@ -43,12 +43,14 @@ type ContactFormValues = z.infer<typeof contactFormSchema>;
 
 interface ContactFormProps {
   contact?: Contact | null;
+  lockType?: ContactType;
   onSubmit: (data: ContactFormValues, extra?: { file?: File; removeLogo?: boolean }) => Promise<void>;
   onCancel: () => void;
 }
 
 export function ContactForm({
   contact,
+  lockType,
   onSubmit,
   onCancel,
 }: ContactFormProps) {
@@ -59,7 +61,7 @@ export function ContactForm({
       role: contact?.role || "",
       whatsapp: contact?.whatsapp || "",
       email: contact?.email || undefined,
-      type: contact?.type || ContactType.TEAM_MEMBER,
+      type: lockType || contact?.type || ContactType.TEAM_MEMBER,
       category: contact?.category || undefined,
       instagramUrl: contact?.instagramUrl || "",
       facebookUrl: contact?.facebookUrl || "",
@@ -81,7 +83,7 @@ export function ContactForm({
       role: contact?.role || "",
       whatsapp: contact?.whatsapp || "",
       email: contact?.email || "",
-      type: contact?.type || ContactType.TEAM_MEMBER,
+      type: lockType || contact?.type || ContactType.TEAM_MEMBER,
       category: contact?.category || undefined,
       instagramUrl: contact?.instagramUrl || "",
       facebookUrl: contact?.facebookUrl || "",
@@ -91,7 +93,7 @@ export function ContactForm({
     });
     setLogoFile(null);
     setRemoveLogo(false);
-  }, [contact, form]);
+  }, [contact, form, lockType]);
 
   const handleDelete = async () => {
     if (!contact) return;
@@ -99,24 +101,22 @@ export function ContactForm({
     try {
       const response = await deleteContact(contact.id, contact.venueId);
       const { title, message } = handleBackendSuccess(response, "Contato excluído com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
       onCancel();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir contato. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir contato. Tente novamente mais tarde." });
     } finally {
       setIsDeleting(false);
     }
   };
 
-  const contactType = form.watch("type");
+  const contactType = lockType || form.watch("type");
+  useEffect(() => {
+    if (lockType) form.setValue("type", lockType);
+  }, [form, lockType]);
 
   const handleSubmit = async (data: ContactFormValues) => {
     const submission = supplierContactWrite(data, logoFile, removeLogo);
@@ -128,7 +128,7 @@ export function ContactForm({
       role: "",
       whatsapp: "",
       email: "",
-      type: ContactType.TEAM_MEMBER,
+      type: lockType || ContactType.TEAM_MEMBER,
       category: undefined,
       instagramUrl: "",
       facebookUrl: "",
@@ -150,7 +150,7 @@ export function ContactForm({
       entityType="contato"
       isDeleting={isDeleting}
     >
-      <FormField
+      {!lockType && <FormField
         control={form.control}
         name="type"
         render={({ field }) => (
@@ -178,7 +178,7 @@ export function ContactForm({
             <FormMessage />
           </FormItem>
         )}
-      />
+      />}
       {contactType === ContactType.SUPPLIER && (
         <>
         <FormField
@@ -231,7 +231,7 @@ export function ContactForm({
             onChange={(event) => {
               const next = event.target.files?.[0] ?? null;
               if (next && !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(next.type)) {
-                toast({ title: "Logo", description: "A logo precisa ser uma imagem", variant: "destructive" });
+                notifyError(undefined, { title: "Logo", fallback: "A logo precisa ser uma imagem" });
                 event.target.value = "";
                 return;
               }

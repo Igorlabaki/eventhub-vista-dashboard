@@ -1,3 +1,4 @@
+import { notifySuccess } from "@/lib/user-feedback";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -14,7 +15,6 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { FormLayout } from "@/components/ui/form-layout";
 import { useAttachmentStore } from "@/store/attachmentStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 
 const formSchema = z.object({
   title: z.string().min(1, "Título é obrigatório"),
@@ -74,7 +74,7 @@ export function AttachmentForm({
             venueId: values.venueId,
           },
         });
-        showSuccessToast({
+        notifySuccess({
           title: "Anexo atualizado",
           description: "O anexo foi atualizado com sucesso.",
         });
@@ -85,7 +85,7 @@ export function AttachmentForm({
           organizationId,
           venueId: values.venueId || undefined,
         });
-        showSuccessToast({
+        notifySuccess({
           title: "Anexo criado",
           description: "O anexo foi criado com sucesso.",
         });
@@ -100,7 +100,7 @@ export function AttachmentForm({
     if (!initialData?.id) return;
     try {
       await deleteAttachment(initialData.id);
-      showSuccessToast({
+      notifySuccess({
         title: "Anexo excluído",
         description: "O anexo foi excluído com sucesso.",
       });

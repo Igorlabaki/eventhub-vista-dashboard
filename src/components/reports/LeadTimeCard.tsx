@@ -9,11 +9,13 @@ import {
   categoryFilterParam,
   formatDays,
   formatRate,
+  reportSpanLabel,
 } from "./report-blocks";
 
-export function LeadTimeCard({ venueId, year }: { venueId?: string; year: number }) {
+export function LeadTimeCard({ venueId, year, month }: { venueId?: string; year: number; month: number | null }) {
   const [category, setCategory] = useState<CategoryFilterValue>(ALL_CATEGORIES);
-  const query = useReportLeadTime(venueId, year, categoryFilterParam(category));
+  const query = useReportLeadTime(venueId, year, categoryFilterParam(category), month ?? undefined);
+  const span = reportSpanLabel(year, month);
   const data = query.data;
   const maxTotal = data ? Math.max(...data.buckets.map((bucket) => bucket.total), 0) : 0;
 
@@ -21,7 +23,7 @@ export function LeadTimeCard({ venueId, year }: { venueId?: string; year: number
     <ReportBlock
       icon={Hourglass}
       title="Antecedência dos pedidos"
-      subtitle={`Dias entre o pedido e a data do evento · orçamentos criados em ${year}`}
+      subtitle={`Dias entre o pedido e a data do evento · orçamentos criados em ${span}`}
       isLoading={query.isPending}
       error={query.error}
       onRetry={() => query.refetch()}

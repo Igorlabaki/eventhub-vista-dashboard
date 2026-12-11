@@ -15,9 +15,8 @@ import { FaTiktok, FaInstagram, FaFacebook } from "react-icons/fa";
 import { FormLayout } from "@/components/ui/form-layout";
 import { emailService } from "@/services/emailService";
 import { useUserStore } from "@/store/userStore";
-import { toast } from "sonner";
 import { CreateEmailConfigWithFileDTO, UpdateEmailConfigWithFileDTO } from "@/services/emailConfig.service";
-import { showSuccessToast } from "../ui/success-toast";
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { Permissions } from "@/types/permissions";
 import { PhotoPicker, PickedVenuePhoto } from "@/components/venue-photo/PhotoPicker";
@@ -63,15 +62,11 @@ export function EmailTab({
     }
   }, [currentEmailConfig]);
 
-  const { toast } = useToast();
-
-  // Função para enviar o e-mail
   const handleSend = async () => {
     if (!proposal || !user || !selectedVenue) {
-      toast({
+      notifyError(undefined, {
         title: "Dados necessários não encontrados",
-        description: "Verifique as informações do cliente e do espaço.",
-        variant: "destructive",
+        fallback: "Verifique as informações do cliente e do espaço.",
       });
       return;
     }
@@ -88,16 +83,15 @@ export function EmailTab({
         username: user.username || "",
         venueId: selectedVenue.id,
       });
-      showSuccessToast({
+      notifySuccess({
         title: "E-mail enviado com sucesso!",
         description: "O orçamento foi enviado para o cliente por e-mail.",
         duration: 3000,
       });
     } catch (error) {
-      toast({
+      notifyError(error, {
         title: "Erro ao enviar e-mail",
-        description: "Ocorreu um erro ao enviar o e-mail.",
-        variant: "destructive",
+        fallback: "Não foi possível enviar o e-mail. Tente novamente.",
       });
     } finally {
       setIsSending(false);

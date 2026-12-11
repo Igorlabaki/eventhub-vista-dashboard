@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import jsPDF from "jspdf";
 import extenso from "extenso";
 import { format } from "date-fns";
@@ -122,11 +123,7 @@ export function generateContractPdf({
 
   try {
     if (!contract) {
-      toast({
-        title: "Erro",
-        description: "Contrato não encontrado.",
-        variant: "destructive",
-      });
+      notifyError(undefined, { title: "Erro", fallback: "Contrato não encontrado." });
       return;
     }
 
@@ -262,15 +259,8 @@ export function generateContractPdf({
     document.body.removeChild(link);
     URL.revokeObjectURL(pdfUrl);
     
-    toast({
-      title: "Sucesso!",
-      description: "Contrato gerado para download.",
-    });
+    notifySuccess({ title: "Sucesso!", description: "Contrato gerado para download." });
   } catch (error) {
-    toast({
-      title: "Erro",
-      description: "Erro ao gerar contrato. Verifique se todos os valores monetários estão corretos.",
-      variant: "destructive",
-    });
+    notifyError(error, { title: "Erro", fallback: "Erro ao gerar contrato. Verifique se todos os valores monetários estão corretos." });
   }
 }

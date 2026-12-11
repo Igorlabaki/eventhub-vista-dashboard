@@ -1,9 +1,9 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Clause } from "@/types/clause";
 import { ClauseList } from "./clause-list";
 import { ClauseListSkeleton } from "./clause-list-skeleton";
 import { ClauseForm } from "./clause-form";
 import { useClauseStore } from "@/store/clauseStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
@@ -55,7 +55,7 @@ export function ClauseSection({
           },
         });
         const { title, message } = handleBackendSuccess(response, "Cláusula atualizada com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
@@ -66,7 +66,7 @@ export function ClauseSection({
           organizationId,
         });
         const { title, message } = handleBackendSuccess(response, "Cláusula criada com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
@@ -74,12 +74,7 @@ export function ClauseSection({
       setSelectedClause(undefined);
       onCancelCreate();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao salvar cláusula. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao salvar cláusula. Tente novamente mais tarde." });
     }
   };
 

@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ServiceArtworkGallery } from "@/components/service/ServiceArtworkGallery";
 import { proposalServiceRevisionService } from "@/services/proposal-service-revision.service";
 import { handleBackendError } from "@/lib/error-handler";
@@ -23,7 +24,13 @@ export function PublicServiceRevision({ proposalKey, revisionId, proposalPath }:
   return <main className="mx-auto max-w-3xl space-y-4 px-4 py-10">
     <a href={proposalPath} className="text-sm underline">Voltar ao orçamento</a>
     <h1 className="text-xl font-semibold">Revisão dos serviços do evento</h1>
-    {revision.isPending && <p role="status">Carregando revisão…</p>}
+    {revision.isPending && (
+      <div role="status" aria-busy="true" className="space-y-2">
+        <span className="sr-only">Carregando revisão…</span>
+        <Skeleton className="h-16 motion-reduce:animate-none" />
+        <Skeleton className="h-24 motion-reduce:animate-none" />
+      </div>
+    )}
     {revision.isError && <p role="alert">{handleBackendError(revision.error, "Revisão indisponível.").message}</p>}
     {data && <>
       <dl className="grid grid-cols-2 gap-3 rounded-lg border p-4">

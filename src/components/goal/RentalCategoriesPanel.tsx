@@ -1,9 +1,10 @@
+import { notifyError } from "@/lib/user-feedback";
 import { FormEvent, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { handleBackendError } from "@/lib/error-handler";
 import {
   RENTAL_UNIT_LABELS, rentalCatalogKey, rentalCategoriesService,
   RentalCategory, RentalDraft, RentalRule, RentalUnit,
@@ -41,27 +42,24 @@ export function RentalCategoriesPanel({ venueId, canEdit, onOpenCurrent }: { ven
   const [selectedId, select] = useState<string>();
   const [editor, setEditor] = useState<Editor | null>(null);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
   const categories = query.data?.categories.filter((item) => !item.archivedAt) ?? [];
   const selected = categories.find((item) => item.id === selectedId) ?? categories[0];
   const linked = categories.some((item) => item.usesCurrentPricing);
 
-  useEffect(() => { select(undefined); setEditor(null); setError(""); }, [venueId]);
+  useEffect(() => { select(undefined); setEditor(null); }, [venueId]);
 
   function open(next: Editor) {
-    setError("");
     setEditor(next);
   }
 
   async function save(run: () => Promise<void>) {
     setSaving(true);
-    setError("");
     try {
       await run();
       await client.invalidateQueries({ queryKey });
       setEditor(null);
     } catch (cause) {
-      setError(handleBackendError(cause, "Confira os dados e tente novamente.").message);
+      notifyError(cause, { fallback: "Confira os dados e tente novamente." });
     } finally {
       setSaving(false);
     }
@@ -91,7 +89,12 @@ export function RentalCategoriesPanel({ venueId, canEdit, onOpenCurrent }: { ven
     void save(() => rentalCategoriesService.update(venueId, selected.id, { version: selected.version, rules }).then(() => {}));
   }
 
-  if (query.isPending) return <p role="status">Carregando categorias…</p>;
+  if (query.isPending) return (
+    <div role="status" aria-busy="true" className="space-y-3">
+      <span className="sr-only">Carregando categorias…</span>
+      {[0, 1, 2].map((item) => <Skeleton key={item} className="h-16 motion-reduce:animate-none" />)}
+    </div>
+  );
   if (query.isError) {
     return <div className="space-y-3" role="alert">
       <p>Não foi possível carregar as categorias.</p>
@@ -103,7 +106,6 @@ export function RentalCategoriesPanel({ venueId, canEdit, onOpenCurrent }: { ven
   const categoryTitle = editor?.kind === "category" ? (editor.category ? `Editar ${editor.category.name}` : "Nova categoria") : "";
 
   return <section className="space-y-4">
-    {error && !editor && <p className="text-sm text-destructive" role="alert">{error}</p>}
     <div className="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
       <nav aria-label="Categorias de locação" className="space-y-2 rounded-xl border bg-card p-4">
         <h2 className="text-sm font-semibold">Categorias de locação</h2>
@@ -172,7 +174,6 @@ export function RentalCategoriesPanel({ venueId, canEdit, onOpenCurrent }: { ven
       <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogTitle>{editor?.kind === "category" ? categoryTitle : editor?.kind === "rule" ? "Regra de preço" : "Arquivar categoria"}</DialogTitle>
         <DialogDescription>{editor?.kind === "category" ? "Configure a locação oferecida pelo espaço." : selected?.name}</DialogDescription>
-        {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
         {editor?.kind === "category" && (() => {
           const { draft } = editor;
           const edit = (fields: Partial<RentalDraft>) => setEditor({ ...editor, draft: { ...draft, ...fields } });

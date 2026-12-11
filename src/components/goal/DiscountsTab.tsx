@@ -1,10 +1,10 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState } from "react";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { DiscountForm } from "@/components/goal/discount-form";
 import { DiscountList } from "@/components/goal/discount-list";
 import { useSeasonalFeeStore } from "@/store/seasonalFeeStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 
@@ -38,7 +38,7 @@ export function DiscountsTab({ discounts, isLoading, traduzirDiasSemana, showFor
     try {
       const response = await deleteSeasonalFee(discountToDelete.id, discountToDelete.type as "DISCOUNT");
       const { title, message } = handleBackendSuccess(response, "Desconto excluído com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
@@ -46,12 +46,7 @@ export function DiscountsTab({ discounts, isLoading, traduzirDiasSemana, showFor
       setSelectedDiscount(null);
       setShowForm(false);
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir desconto. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir desconto. Tente novamente mais tarde." });
     }
   };
 

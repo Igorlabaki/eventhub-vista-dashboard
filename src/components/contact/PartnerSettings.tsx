@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import {
     getPartner,
@@ -51,7 +52,12 @@ export function PartnerSettingsView({
             <p className="text-sm text-muted-foreground">
                 O parceiro abre o próprio link. Esta ficha não entra na conta dele.
             </p>
-            {loading ? <p className="text-sm">Carregando comissão...</p> : null}
+            {loading ? (
+                <div role="status" aria-busy="true" className="space-y-2">
+                    <span className="sr-only">Carregando comissão...</span>
+                    {[0, 1, 2].map((item) => <Skeleton key={item} className="h-8 motion-reduce:animate-none" />)}
+                </div>
+            ) : null}
             {!loading ? (
                 <>
                     <label className="flex items-center gap-2 text-sm">

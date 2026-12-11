@@ -372,6 +372,7 @@ export interface GetVenueTrafficCountParams {
   venueId: string;
   year: string;
   approved?: boolean;
+  month?: number;
 }
 
 export interface VenueAnalysisByMonthResponse {

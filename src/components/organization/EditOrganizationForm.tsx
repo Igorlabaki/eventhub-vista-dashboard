@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -5,7 +6,6 @@ import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/comp
 import { Input } from "@/components/ui/input";
 import { FormLayout } from "@/components/ui/form-layout";
 import { useOrganizationStore } from "@/store/organizationStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
 import { useToast } from "@/hooks/use-toast";
 import { useState, useEffect } from "react";
@@ -95,19 +95,14 @@ export function EditOrganizationForm({
 
       const response = await updateOrganizationById(payload);
       const { title, message } = handleBackendSuccess(response, "Organização atualizada com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
       if (onSuccess) onSuccess();
       onCancel();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao atualizar organização. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao atualizar organização. Tente novamente mais tarde." });
     } finally {
       setIsSubmitting(false);
     }
@@ -118,19 +113,14 @@ export function EditOrganizationForm({
     try {
       const response = await deleteOrganization(organization.id);
       const { title, message } = handleBackendSuccess(response, "Organização excluída com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
       if (onSuccess) onSuccess();
       navigate ("/dashboard");
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir organização. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir organização. Tente novamente mais tarde." });
     } finally {
       setIsDeleting(false);
     }

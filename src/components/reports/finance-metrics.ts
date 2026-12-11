@@ -23,6 +23,8 @@ export interface FinanceInput {
   sporadicTotal: number;
   composition: FinanceItem[];
   previous: { revenue: number; expenses: number } | null;
+  /** 1–12 usa a receita desse indice e a despesa do mes (recorrente mensal + esporadica ja filtrada). */
+  month?: number | null;
 }
 
 export interface FinanceModel {
@@ -104,14 +106,21 @@ function marginLabel(value: number | null): string {
 export function buildFinanceModel(input: FinanceInput): FinanceModel {
   const revenueMonths = pad(input.revenueMonths);
   const recurringMonthly = input.recurringMonthly || 0;
+  const monthIndex = input.month ? input.month - 1 : -1;
+  const revenue = monthIndex < 0 ? input.revenue : revenueMonths[monthIndex] || 0;
+  const expenses = monthIndex < 0
+    ? (input.recurringAnnual || 0) + (input.sporadicTotal || 0)
+    : recurringMonthly + (input.sporadicTotal || 0);
+  const periodLabel = monthIndex < 0
+    ? input.year
+    : `${["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"][monthIndex]} de ${input.year}`;
   const expenseMonths = REPORT_MONTHS.map(() => recurringMonthly);
-  const marginMonths = revenueMonths.map((revenue) => {
-    if (revenue <= 0) return 0;
-    return ((revenue - recurringMonthly) / revenue) * 100;
+  const marginMonths = revenueMonths.map((monthRevenue) => {
+    if (monthRevenue <= 0) return 0;
+    return ((monthRevenue - recurringMonthly) / monthRevenue) * 100;
   });
-  const expenses = (input.recurringAnnual || 0) + (input.sporadicTotal || 0);
-  const net = input.revenue - expenses;
-  const margin = marginOf(input.revenue, expenses);
+  const net = revenue - expenses;
+  const margin = marginOf(revenue, expenses);
   const previousMargin = input.previous ? marginOf(input.previous.revenue, input.previous.expenses) : null;
   const points = margin !== null && previousMargin !== null
     ? Math.round((margin - previousMargin) * 10) / 10
@@ -135,10 +144,10 @@ export function buildFinanceModel(input: FinanceInput): FinanceModel {
       {
         key: "revenue",
         label: "Receita bruta",
-        value: money(input.revenue),
+        value: money(revenue),
         spark: revenueMonths,
         color: "#7c3aed",
-        delta: percentText(percentDelta(input.revenue, input.previous ? input.previous.revenue : null), input.previousYear, "full"),
+        delta: percentText(percentDelta(revenue, input.previous ? input.previous.revenue : null), input.previousYear, "full"),
       },
       {
         key: "expenses",
@@ -152,7 +161,7 @@ export function buildFinanceModel(input: FinanceInput): FinanceModel {
         key: "net",
         label: "Receita líquida",
         value: money(net),
-        spark: revenueMonths.map((revenue) => revenue - recurringMonthly),
+        spark: revenueMonths.map((monthRevenue) => monthRevenue - recurringMonthly),
         color: "#7c3aed",
         delta: percentText(percentDelta(net, previousNet), input.previousYear, "short"),
       },
@@ -166,10 +175,10 @@ export function buildFinanceModel(input: FinanceInput): FinanceModel {
       },
     ],
     chartTitle: "Receita x despesa",
-    chartSubtitle: `Receita e despesa recorrente em ${input.year}`,
-    marginSubtitle: `Margem mensal sobre a receita em ${input.year}`,
-    compositionSubtitle: `Despesas de ${input.year}`,
-    insightsSubtitle: `Destaques de ${input.year}`,
+    chartSubtitle: `Receita e despesa recorrente em ${periodLabel}`,
+    marginSubtitle: `Margem mensal sobre a receita em ${periodLabel}`,
+    compositionSubtitle: `Despesas de ${periodLabel}`,
+    insightsSubtitle: `Destaques de ${periodLabel}`,
     revenueMonths,
     expenseMonths,
     marginMonths,

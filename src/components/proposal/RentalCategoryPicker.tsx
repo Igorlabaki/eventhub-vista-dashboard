@@ -1,5 +1,6 @@
 import { ReactNode, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useRentalChoices } from "@/hooks/venue/queries/rentalCategories";
 import { RENTAL_UNIT_LABELS, RentalChoice } from "@/services/rental-categories.service";
 
@@ -11,7 +12,12 @@ export function RentalCategoryPicker({ venueId, isPublic = false, children }: {
   const id = useId();
   const choices = useRentalChoices(venueId, isPublic);
   const [selectedId, setSelectedId] = useState<string>();
-  if (choices.isPending) return <p role="status">Carregando opções de locação…</p>;
+  if (choices.isPending) return (
+    <div role="status" aria-busy="true" className="space-y-2">
+      <span className="sr-only">Carregando opções de locação…</span>
+      {[0, 1, 2].map((item) => <Skeleton key={item} className="h-10 motion-reduce:animate-none" />)}
+    </div>
+  );
   if (choices.isError) return <div className="space-y-2" role="alert">
     <p>Não foi possível carregar as opções de locação.</p>
     <Button type="button" variant="outline" onClick={() => void choices.refetch()}>Tentar novamente</Button>

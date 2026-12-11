@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState, useEffect } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,6 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { ItemListVenueResponse, Venue } from "@/types/venue";
-import { showSuccessToast } from "../ui/success-toast";
 import { useOwnerStore } from "@/store/ownerStore";
 
 interface VenueSelectionDialogProps {
@@ -57,17 +57,13 @@ export function VenueSelectionDialog({
       await fetchOrganizationOwners(organizationId);
       
       onOpenChange(false);
-      showSuccessToast({
+      notifySuccess({
         title: "Espaços atualizados",
         description:
           "Os espaços do proprietário foram atualizados com sucesso.",
       });
     } catch (error) {
-      toast({
-        title: "Erro",
-        description: "Ocorreu um erro ao atualizar os espaços.",
-        variant: "destructive",
-      });
+      notifyError(error, { title: "Erro", fallback: "Ocorreu um erro ao atualizar os espaços." });
     }
   };
 

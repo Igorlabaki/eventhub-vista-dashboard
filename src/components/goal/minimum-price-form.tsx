@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -7,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
 import { FormLayout } from "@/components/ui/form-layout";
 import { useToast } from "@/hooks/use-toast";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
 import { MinimumPricePeriod } from "@/types/minimumPricePeriod";
 import { useMinimumPricePeriodStore } from "@/store/minimumPricePeriodStore";
@@ -80,11 +80,10 @@ export function MinimumPriceForm({ period, venueId, onCancel, onDelete }: Minimu
         response,
         period ? "Faixa atualizada com sucesso!" : "Faixa criada com sucesso!",
       );
-      showSuccessToast({ title, description: message });
+      notifySuccess({ title, description: message });
       onCancel();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao salvar a faixa. Tente novamente.");
-      toast({ title, description: message, variant: "destructive" });
+      notifyError(error, { fallback: "Erro ao salvar a faixa. Tente novamente." });
     } finally {
       setIsSubmitting(false);
     }

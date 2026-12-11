@@ -1,10 +1,11 @@
 import { UsersRound } from "lucide-react";
 import { useReportEventProfile } from "@/hooks/venue/queries/venueReportBlocks";
 import { MeterBar, ReportBlock } from "./ReportBlock";
-import { GUEST_BUCKET_LABELS, capacityIndicator, categoryLabel } from "./report-blocks";
+import { GUEST_BUCKET_LABELS, capacityIndicator, categoryLabel, reportSpanLabel } from "./report-blocks";
 
-export function EventProfileCard({ venueId, year }: { venueId?: string; year: number }) {
-  const query = useReportEventProfile(venueId, year);
+export function EventProfileCard({ venueId, year, month }: { venueId?: string; year: number; month: number | null }) {
+  const query = useReportEventProfile(venueId, year, month ?? undefined);
+  const span = reportSpanLabel(year, month);
   const data = query.data;
   const maxBucket = data ? Math.max(...data.guestBuckets.map((bucket) => bucket.count), 0) : 0;
   const capacity = data ? capacityIndicator(data.capacity) : null;
@@ -13,7 +14,7 @@ export function EventProfileCard({ venueId, year }: { venueId?: string; year: nu
     <ReportBlock
       icon={UsersRound}
       title="Porte e perfil dos eventos"
-      subtitle={data ? `${data.events} ${data.events === 1 ? "evento aprovado" : "eventos aprovados"} em ${year}` : `Eventos aprovados em ${year}`}
+      subtitle={data ? `${data.events} ${data.events === 1 ? "evento aprovado" : "eventos aprovados"} em ${span}` : `Eventos aprovados em ${span}`}
       isLoading={query.isPending}
       error={query.error}
       onRetry={() => query.refetch()}

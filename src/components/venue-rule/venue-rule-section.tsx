@@ -1,9 +1,9 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { venueCreateFormKey } from "@/lib/venue-create-form-key";
 import { VenueRule } from "@/types/venue-rule";
 import { VenueRuleForm } from "./venue-rule-form";
 import { VenueRuleList } from "./venue-rule-list";
 import { useVenueRuleStore } from "@/store/venueRuleStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
@@ -53,12 +53,11 @@ export function VenueRuleSection({
                 response,
                 selectedRule ? "Regra atualizada com sucesso!" : "Regra cadastrada com sucesso!",
             );
-            showSuccessToast({ title, description: message });
+            notifySuccess({ title, description: message });
             setSelectedRule(undefined);
             onCancelCreate();
         } catch (error: unknown) {
-            const { title, message } = handleBackendError(error, "Erro ao salvar regra. Tente novamente mais tarde.");
-            toast({ title, description: message, variant: "destructive" });
+            notifyError(error, { fallback: "Erro ao salvar regra. Tente novamente mais tarde." });
         }
     };
 

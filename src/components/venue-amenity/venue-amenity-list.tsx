@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
@@ -5,7 +6,6 @@ import { FilterList } from "@/components/filterList";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { useVenueAmenityStore } from "@/store/venueAmenityStore";
@@ -29,11 +29,10 @@ export function VenueAmenityList({ amenities, onCreateClick, onEditClick }: Venu
         try {
             const response = await deleteAmenity(amenityToDelete.id);
             const { title, message } = handleBackendSuccess(response, "Característica excluída com sucesso!");
-            showSuccessToast({ title, description: message });
+            notifySuccess({ title, description: message });
             setAmenityToDelete(null);
         } catch (error: unknown) {
-            const { title, message } = handleBackendError(error, "Erro ao excluir característica. Tente novamente mais tarde.");
-            toast({ title, description: message, variant: "destructive" });
+            notifyError(error, { fallback: "Erro ao excluir característica. Tente novamente mais tarde." });
         }
     };
 

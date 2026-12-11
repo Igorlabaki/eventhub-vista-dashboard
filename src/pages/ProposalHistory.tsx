@@ -2,6 +2,7 @@ import { useParams } from "react-router-dom";
 import { useProposalStore } from "@/store/proposalStore";
 import { useEffect } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { History } from "@/types/proposal";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import AccessDenied from "@/components/accessDenied";
@@ -26,7 +27,10 @@ export default function ProposalHistory() {
     <DashboardLayout title="Histórico" subtitle="Veja todas as ações realizadas neste orçamento">
       <div className="mx-auto bg-white rounded-xl shadow p-6 mt-4">
         {isLoading ? (
-          <div className="text-center text-gray-500">Carregando histórico...</div>
+          <div role="status" aria-busy="true" className="space-y-3">
+            <span className="sr-only">Carregando histórico...</span>
+            {[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-10 motion-reduce:animate-none" />)}
+          </div>
         ) : histories.length === 0 ? (
           <div className="text-center text-gray-400">Nenhum histórico encontrado para este orçamento.</div>
         ) : (

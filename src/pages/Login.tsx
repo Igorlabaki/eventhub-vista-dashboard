@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -9,7 +10,6 @@ import { Calendar, EyeIcon, EyeOffIcon } from "lucide-react";
 import { CredentialResponse, GoogleLogin } from "@react-oauth/google";
 import { z } from "zod";
 import { authService } from "@/services/auth.service";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useUserStore } from "@/store/userStore";
 import { userService } from "@/services/user.service";
 
@@ -70,7 +70,7 @@ export default function Login() {
       const user = await userService.getById(userId);
       setUser(user);
       setIsAuthenticated(true);
-      showSuccessToast({
+      notifySuccess({
         title: "Login realizado",
         description: "Bem-vindo ao EventHub!",
       });
@@ -85,11 +85,7 @@ export default function Login() {
         });
         setErrors(formattedErrors);
       } else {
-        toast({
-          title: "Erro ao fazer login",
-          description: "Verifique suas credenciais e tente novamente.",
-          variant: "destructive",
-        });
+        notifyError(error, { title: "Erro ao fazer login", fallback: "Verifique suas credenciais e tente novamente." });
       }
     } finally {
       setIsLoading(false);
@@ -223,27 +219,19 @@ export default function Login() {
                       const user = await userService.getById(userId);
                       setUser(user);
                       setIsAuthenticated(true);
-                      showSuccessToast({
+                      notifySuccess({
                         title: "Login realizado",
                         description: "Bem-vindo ao EventHub!",
                       });
                       navigate(from, { replace: true });
                     } catch (error) {
-                      toast({
-                        title: "Erro ao fazer login com Google",
-                        description: "Tente novamente mais tarde.",
-                        variant: "destructive",
-                      });
+                      notifyError(error, { title: "Erro ao fazer login com Google", fallback: "Tente novamente mais tarde." });
                     } finally {
                       setIsLoading(false);
                     }
                   }}
                   onError={() => {
-                    toast({
-                      title: "Erro",
-                      description: "Falha ao fazer login com Google",
-                      variant: "destructive",
-                    });
+                    notifyError(undefined, { fallback: "Falha ao fazer login com Google. Tente novamente." });
                   }}
                   useOneTap
                 />

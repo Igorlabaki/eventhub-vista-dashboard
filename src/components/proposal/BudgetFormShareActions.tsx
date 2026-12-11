@@ -1,10 +1,10 @@
+import { notifySuccess } from "@/lib/user-feedback";
 import { useState } from "react";
 import { QrCode } from "lucide-react";
 import { LinkTreeQr } from "@/components/venue/LinkTreeShareActions";
 import { Button } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { showSuccessToast } from "@/components/ui/success-toast";
 
 const shareButtonClass = "h-10 rounded-full";
 
@@ -20,7 +20,7 @@ export function BudgetFormShareActions({ url }: { url: string }) {
           data-form-url={url}
           onClick={async () => {
             await navigator.clipboard.writeText(url);
-            showSuccessToast({
+            notifySuccess({
               title: "Link copiado!",
               description: "O link para o formulário de orçamento foi copiado.",
             });

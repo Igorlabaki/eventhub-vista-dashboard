@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState } from "react";
 import { ClipboardList, Ellipsis, Plus, Search, TrendingDown, TrendingUp } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
@@ -6,7 +7,6 @@ import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useListFilterState } from "@/hooks/useListFilterState";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
@@ -101,10 +101,9 @@ export function ServiceList({ services, status, error, canEdit, onRetry, onCreat
     try {
       const response = await deleteService(serviceToDelete.id);
       const { title, message } = handleBackendSuccess(response, "Serviço excluído com sucesso!");
-      showSuccessToast({ title, description: message });
+      notifySuccess({ title, description: message });
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir serviço. Tente novamente mais tarde.");
-      toast({ title, description: message, variant: "destructive" });
+      notifyError(error, { fallback: "Erro ao excluir serviço. Tente novamente mais tarde." });
     }
   }
 

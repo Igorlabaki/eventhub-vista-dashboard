@@ -1,3 +1,4 @@
+import { notifySuccess } from "@/lib/user-feedback";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "react-router-dom";
@@ -6,7 +7,6 @@ import { ProposalEventCard } from "@/components/proposal/ProposalEventCard";
 import { ProposalOptionList } from "@/components/proposal/ProposalOptionList";
 import { ProposalOptionPollManager } from "@/components/proposal/ProposalOptionPollManager";
 import { ProposalChoiceNotice } from "@/components/proposal/ProposalChoiceNotice";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { proposalOptionsService, type OptionAdjustment, type OptionAdjustmentQuote, type PublishedOptions, type ReviewedOptionAdjustment } from "@/services/proposal-options.service";
 import { AdjustPublishedOptionDialog } from "@/components/proposal/AdjustPublishedOptionDialog";
 import { wallClockDateIso, wallClockTime } from "@/lib/wall-clock-datetime";
@@ -878,7 +878,12 @@ function ProposalViewBody({ preview }: ProposalViewProps) {
                 <p>Não foi possível carregar as opções publicadas.</p>
                 <button type="button" className="underline" onClick={() => void publishedOptions.refetch()}>Tentar novamente</button>
               </div>
-            ) : <p role="status">Carregando opções…</p>}
+            ) : <div role="status" aria-busy="true" className="space-y-3">
+              <span className="sr-only">Carregando opções…</span>
+              {[0, 1].map((item) => (
+                <div key={item} className="h-24 animate-pulse rounded-xl motion-reduce:animate-none" style={cardStyle} />
+              ))}
+            </div>}
           </div>
         </main>
         {spaceFooter}
@@ -1380,7 +1385,7 @@ function ProposalViewBody({ preview }: ProposalViewProps) {
               reference={id}
               closed={!!(currentProposal.approved || currentProposal.paid || currentProposal.termsAccepted || (currentProposal.amountPaid ?? 0) > 0)}
               onChoice={() => {
-                showSuccessToast({ title: "Opção confirmada!", description: selectedDetail.name });
+                notifySuccess({ title: "Opção confirmada!", description: selectedDetail.name });
                 void publishedOptions.refetch();
               }}
               onReload={async () => {
