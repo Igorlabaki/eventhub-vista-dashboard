@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { publicVenueSellerShareUrl } from "@/lib/public-venue-presentation";
 import { applySellerListStatus, sellerCadastroShareUrl, sellerSummaryCards } from "./seller-list";
@@ -25,6 +26,19 @@ describe("lista de vendedores", () => {
       searchTerm: "marina",
       page: 1,
     });
+  });
+
+  it("o cadastro novo substitui a lista", () => {
+    const page = readFileSync("src/pages/VenueSellers.tsx", "utf8");
+    const list = page.indexOf("list.items.map");
+    const form = page.indexOf("form={creating && canManage");
+    expect(page).toContain("AnimatedFormSwitcher");
+    expect(page).toContain("showForm={creating && canManage}");
+    expect(page).toContain("onCancel={() => setCreating(false)}");
+    expect(page).toContain('canManage && <Button onClick={() => setCreating(true)}>Novo vendedor</Button>');
+    expect(page).not.toContain("Fechar cadastro");
+    expect(list).toBeGreaterThan(-1);
+    expect(form).toBeGreaterThan(list);
   });
 
   it("sem nome da casa o clique nao monta o link", () => {
