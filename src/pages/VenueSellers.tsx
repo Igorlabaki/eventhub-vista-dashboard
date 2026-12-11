@@ -8,6 +8,7 @@ import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ProposalListPager } from "@/components/proposal/ProposalListPager";
+import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
 import { useListFilterState } from "@/hooks/useListFilterState";
 import { settleCommittedText } from "@/lib/list-filter-text";
 import { sellerDraft } from "@/lib/seller-form";
@@ -54,7 +55,7 @@ function SellerListSummaryCards({ summary }: { summary?: SellerListCounts | null
   );
 }
 
-function SellerEditor({ venueId, seller, onSave }: { venueId: string; seller?: Seller; onSave: (seller: Seller) => void }) {
+function SellerEditor({ venueId, seller, onSave, onCancel }: { venueId: string; seller?: Seller; onSave: (seller: Seller) => void; onCancel?: () => void }) {
   const formId = useId();
   const [legalName, setLegalName] = useState(seller?.legalName ?? "");
   const [name, setName] = useState(seller?.name ?? "");
@@ -106,7 +107,14 @@ function SellerEditor({ venueId, seller, onSave }: { venueId: string; seller?: S
 
   return (
     <form className="grid max-w-2xl gap-4 rounded-xl border bg-card p-5" onSubmit={save}>
-      <h2 className="text-lg font-semibold">{seller ? "Editar vendedor" : "Novo vendedor"}</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-lg font-semibold">{seller ? "Editar vendedor" : "Novo vendedor"}</h2>
+        {onCancel ? (
+          <Button type="button" variant="outline" size="sm" onClick={onCancel}>
+            Voltar
+          </Button>
+        ) : null}
+      </div>
       <div className="grid gap-1 text-sm">
         <label htmlFor={`${formId}-link`}>Vínculo</label>
         <select id={`${formId}-link`} className="rounded-md border bg-background p-2" value={linkPartner ? "partner" : "independent"} onChange={(event) => setLinkPartner(event.target.value === "partner")}>
@@ -248,7 +256,11 @@ export default function VenueSellers() {
           />}
           {canManage && <SellerEditor key={`${current.sellerId}:${current.version}`} venueId={venueId} seller={current} onSave={setSeller} />}
         </section>}
-        {!sellerId && <>
+        {!sellerId && (
+          <AnimatedFormSwitcher
+            showForm={creating && canManage}
+            list={
+              <>
           <div className="rounded-3xl border bg-white p-4 shadow-sm sm:p-5">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
               <div className="relative min-w-0 flex-1">
@@ -291,10 +303,9 @@ export default function VenueSellers() {
               >
                 Link para cadastro de vendedor
               </CopyLinkButton>
-              {canManage && <Button onClick={() => setCreating(!creating)}>{creating ? "Fechar cadastro" : "Novo vendedor"}</Button>}
+              {canManage && <Button onClick={() => setCreating(true)}>Novo vendedor</Button>}
             </div>
           </div>
-          {creating && canManage && <SellerEditor venueId={venueId} onSave={(item) => { setCreating(false); navigate(`${base}/${encodeURIComponent(item.sellerId)}`); }} />}
           <SellerListSummaryCards summary={list?.summary} />
           {error ? null : !list ? <p role="status">Carregando vendedores…</p> : list.items.length === 0 ? (
             <p className="rounded-xl border bg-card p-5 text-muted-foreground">Nenhum vendedor encontrado.</p>
@@ -329,7 +340,20 @@ export default function VenueSellers() {
             </Table>
           )}
           {list && <ProposalListPager page={list.page} totalPages={Math.ceil(list.total / list.pageSize)} onPageChange={(next) => setFilter((current) => ({ ...current, page: next }))} />}
-        </>}
+              </>
+            }
+            form={creating && canManage ? (
+              <SellerEditor
+                venueId={venueId}
+                onCancel={() => setCreating(false)}
+                onSave={(item) => {
+                  setCreating(false);
+                  navigate(`${base}/${encodeURIComponent(item.sellerId)}`);
+                }}
+              />
+            ) : null}
+          />
+        )}
       </div>
     </DashboardLayout>
   );
