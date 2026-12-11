@@ -131,6 +131,9 @@ function NavItemLink({
     "mt-1 flex w-full items-center rounded-md px-3 py-2 text-sm font-medium hover:bg-eventhub-tertiary/20 hover:text-eventhub-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-eventhub-primary",
     !item.external && !item.dialog && active ? "bg-eventhub-tertiary/30 text-eventhub-primary" : "text-gray-700",
   );
+  const pendingMark = item.pending ? (
+    <span data-preparation-pending="true" className="ml-2 inline-block h-2 w-2 shrink-0 rounded-full bg-red-600" aria-label="pendente" />
+  ) : null;
   const badgeMark = badge > 0 && (
     <span
       data-nav-badge="true"
@@ -146,12 +149,23 @@ function NavItemLink({
     <>
       <span className="relative mr-2 inline-flex shrink-0">
         <Icon className="h-5 w-5" />
+        {isCollapsed && pendingMark}
         {isCollapsed && badgeMark}
       </span>
       {!isCollapsed && <span className="min-w-0 truncate">{item.title}</span>}
+      {!isCollapsed && pendingMark}
       {!isCollapsed && badgeMark}
     </>
   );
+
+  if (item.disabled) {
+    return (
+      <div data-nav-disabled="true" className="mt-1 flex items-center px-3 py-2 text-sm text-gray-500" title={item.title}>
+        <Icon className="mr-2 h-5 w-5 shrink-0" />
+        {!isCollapsed && <span>{item.title}</span>}
+      </div>
+    );
+  }
 
   if (item.dialog) {
     return (

@@ -1,4 +1,5 @@
 
+import { notifySuccess } from "@/lib/user-feedback";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -83,10 +84,7 @@ export function PermissionsManager({ organizationId, open, onClose }: Permission
     
     setView("venues");
     
-    toast({
-      title: "Permissões atualizadas",
-      description: "As permissões do usuário foram atualizadas com sucesso."
-    });
+    notifySuccess({ title: "Permissões atualizadas", description: "As permissões do usuário foram atualizadas com sucesso." });
   };
 
   const goBack = () => {

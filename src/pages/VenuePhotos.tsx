@@ -3,8 +3,9 @@ import { FormEvent, useEffect, useState } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { VenuePhotoCard } from "@/components/venue-photo/VenuePhotoCard";
-import { useToast } from "@/hooks/use-toast";
+import { notifyError } from "@/lib/user-feedback";
 import { venuePhotoService } from "@/services/venue-photo.service";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { useVenueStore } from "@/store/venueStore";
@@ -20,22 +21,22 @@ function usagesFromError(error: unknown): VenuePhotoUsages | null {
 export default function VenuePhotos() {
     const { selectedVenue: venue } = useVenueStore();
     const { currentUserVenuePermission } = useUserVenuePermissionStore();
-    const { toast } = useToast();
     const [photos, setPhotos] = useState<VenuePhoto[]>([]);
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const [loadFailed, setLoadFailed] = useState(false);
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const canEdit = currentUserVenuePermission?.permissions?.includes(Permissions.EDIT_VENUE_PHOTOS) ?? false;
 
     const load = async () => {
         if (!venue?.id) return;
         setLoading(true);
-        setError(null);
+        setLoadFailed(false);
         try {
             const response = await venuePhotoService.list(venue.id);
             setPhotos(response.data);
-        } catch {
-            setError("Nao foi possivel carregar as fotos.");
+        } catch (error) {
+            setLoadFailed(true);
+            notifyError(error, { fallback: "Não foi possível carregar as fotos. Tente novamente." });
         } finally {
             setLoading(false);
         }
@@ -52,15 +53,15 @@ export default function VenuePhotos() {
         const files = input instanceof HTMLInputElement && input.files ? Array.from(input.files) : [];
         const tooLarge = venuePhotoFilesTooLarge(files);
         if (tooLarge.length > 0) {
-            toast({ title: "Arquivo grande demais", description: "Cada foto pode ter no maximo 5 MB.", variant: "destructive" });
+            notifyError(undefined, { title: "Arquivo grande demais", fallback: "Cada foto pode ter no máximo 5 MB." });
             return;
         }
         try {
             await venuePhotoService.upload(venue.id, files);
             event.currentTarget.reset();
             await load();
-        } catch {
-            toast({ title: "Falha no envio", description: "Nao foi possivel enviar as fotos.", variant: "destructive" });
+        } catch (error) {
+            notifyError(error, { title: "Falha no envio", fallback: "Não foi possível enviar as fotos. Tente novamente." });
         }
     };
 
@@ -72,10 +73,10 @@ export default function VenuePhotos() {
             setPhotos((current) => current.filter((item) => item.id !== photo.id));
         } catch (error) {
             if (usagesFromError(error)) {
-                toast({ title: "Foto em uso", description: VENUE_PHOTO_IN_USE_MESSAGE, variant: "destructive" });
+                notifyError(error, { title: "Foto em uso", fallback: VENUE_PHOTO_IN_USE_MESSAGE });
                 return;
             }
-            toast({ title: "Falha ao excluir", description: "A foto nao foi excluida.", variant: "destructive" });
+            notifyError(error, { title: "Falha ao excluir", fallback: "A foto não foi excluída. Tente novamente." });
         } finally {
             setDeletingId(null);
         }
@@ -89,13 +90,17 @@ export default function VenuePhotos() {
                     <Button type="submit">Enviar fotos</Button>
                 </form>
             )}
-            {error && (
-                <div className="mb-4 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                    <p>{error}</p>
-                    <button type="button" className="mt-2 underline" onClick={() => void load()}>Tentar de novo</button>
-                </div>
+            {loadFailed && !loading && (
+                <Button type="button" variant="outline" className="mb-4" onClick={() => void load()}>Tentar de novo</Button>
             )}
-            {loading ? <p className="text-sm text-muted-foreground">Carregando fotos...</p> : null}
+            {loading ? (
+                <div role="status" aria-busy="true" className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                    <span className="sr-only">Carregando fotos...</span>
+                    {Array.from({ length: 8 }, (_, index) => (
+                        <Skeleton key={index} className="aspect-square motion-reduce:animate-none" />
+                    ))}
+                </div>
+            ) : null}
             {!loading && photos.length === 0 ? <p className="text-sm text-muted-foreground">Nenhuma foto neste espaco.</p> : null}
             <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
                 {photos.map((photo) => (

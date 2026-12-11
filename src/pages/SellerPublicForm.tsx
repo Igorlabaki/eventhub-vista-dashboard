@@ -1,10 +1,10 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { FormEvent, useEffect, useState } from "react";
 import { Calendar } from "lucide-react";
 import { useParams } from "react-router-dom";
 import { ProposalFooter } from "@/components/proposalFooter";
 import { AppLoadingScreen } from "@/components/ui/AppLoadingScreen";
 import { Input } from "@/components/ui/input";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { api } from "@/lib/axios";
 import { sellerPublicDraft, sellerPublicSignupPath } from "@/lib/seller-public-form";
@@ -70,7 +70,7 @@ export default function SellerPublicForm() {
       setDocument("");
       setOtherHolder(false);
       setHolderName("");
-      showSuccessToast({
+      notifySuccess({
         title: "Cadastro realizado!",
         description: "Obrigado por se cadastrar como vendedor. Em breve entraremos em contato.",
       });
@@ -79,11 +79,7 @@ export default function SellerPublicForm() {
       setError(response?.status === 409
         ? "Já existe um cadastro com estes dados."
         : response?.data?.message || "Não foi possível cadastrar. Tente novamente.");
-      toast({
-        title: "Erro",
-        description: response?.status === 409 ? "Já existe um cadastro com estes dados." : response?.data?.message || "Não foi possível cadastrar. Tente novamente.",
-        variant: "destructive",
-      });
+      notifyError(caught, { fallback: "Não foi possível cadastrar. Tente novamente." });
     } finally {
       setSubmitting(false);
     }

@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState, useEffect, useRef } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -46,7 +47,6 @@ import * as z from "zod";
 import { CreateVenueDTO } from "@/types/venue";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useUserStore } from "@/store/userStore";
 import { useQueryClient } from "@tanstack/react-query";
 import { VenueWeekdayPricing } from "@/components/venue/VenueWeekdayPricing";
@@ -257,7 +257,7 @@ export default function VenueGoals() {
         pricePerPersonHour: values.price && values.price !== "0" ? values.price : undefined,
       });
       const { title, message } = handleBackendSuccess(response, "Preço atualizado com sucesso!");
-      showSuccessToast({ title, description: message });
+      notifySuccess({ title, description: message });
       setIsEditingPricing(false);
       if (venueId) {
         void queryClient.invalidateQueries({ queryKey: weekdayPricingKey(venueId) });
@@ -269,8 +269,7 @@ export default function VenueGoals() {
         await fetchVenueById(venueId!, user.id);
       }
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao atualizar preço. Tente novamente mais tarde.");
-      toast({ title, description: message, variant: "destructive" });
+      notifyError(error, { fallback: "Erro ao atualizar preço. Tente novamente mais tarde." });
     } finally {
       setIsSubmitting(false);
     }

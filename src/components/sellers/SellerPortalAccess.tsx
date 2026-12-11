@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PartnerPortalView } from "@/pages/PartnerPortal";
 import type { PortalProjection } from "@/services/partner-portal.service";
+import { sellerAccessFailure } from "@/lib/seller-access-failure";
 import { Seller, sellerService } from "@/services/sellers.service";
 
 type Props = {
@@ -61,8 +62,11 @@ export function SellerPortalAccess({ venueId, venueName, seller, canPreview, onV
         onVersionChange(issued.version);
         setMessage("Copie o link agora. Ele é mostrado uma vez.");
       }
-    } catch {
-      setMessage("Não foi possível alterar o acesso. Atualize a página e tente novamente.");
+    } catch (error) {
+      const failure = sellerAccessFailure(error);
+      setLink("");
+      setMessage(failure.message);
+      if (failure.confirmRotation) setConfirm("rotate");
     } finally {
       setWorking(false);
     }

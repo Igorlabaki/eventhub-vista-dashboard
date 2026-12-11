@@ -2,7 +2,7 @@ import { CalendarCheck } from "lucide-react";
 import { useReportVisitStudy } from "@/hooks/venue/queries/venueReportBlocks";
 import { VisitStudyData } from "@/types/venue";
 import { ReportBlock } from "./ReportBlock";
-import { formatDays, formatRate } from "./report-blocks";
+import { formatDays, formatRate, reportSpanLabel } from "./report-blocks";
 
 export function visitStudyIsEmpty(data?: VisitStudyData): boolean {
   if (!data) return false;
@@ -12,12 +12,14 @@ export function visitStudyIsEmpty(data?: VisitStudyData): boolean {
 
 export function VisitStudyView({
   year,
+  month = null,
   data,
   isLoading,
   error,
   onRetry,
 }: {
   year: number;
+  month?: number | null;
   data?: VisitStudyData;
   isLoading: boolean;
   error: unknown;
@@ -27,7 +29,7 @@ export function VisitStudyView({
     <ReportBlock
       icon={CalendarCheck}
       title="Estudo de visitas"
-      subtitle={`Visitas com data em ${year}`}
+      subtitle={`Visitas com data em ${reportSpanLabel(year, month)}`}
       isLoading={isLoading}
       error={error}
       onRetry={onRetry}
@@ -78,11 +80,12 @@ export function VisitStudyView({
   );
 }
 
-export function VisitStudyCard({ venueId, year }: { venueId?: string; year: number }) {
-  const query = useReportVisitStudy(venueId, year);
+export function VisitStudyCard({ venueId, year, month }: { venueId?: string; year: number; month: number | null }) {
+  const query = useReportVisitStudy(venueId, year, month ?? undefined);
   return (
     <VisitStudyView
       year={year}
+      month={month}
       data={query.data}
       isLoading={query.isPending}
       error={query.error}

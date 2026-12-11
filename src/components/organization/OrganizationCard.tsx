@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Building, MoreVertical, FileText } from "lucide-react";
@@ -16,7 +17,6 @@ import {
 } from "@/components/ui/dialog";
 import { useState } from "react";
 import { useToast } from "@/hooks/use-toast";
-import { showSuccessToast } from "../ui/success-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -77,18 +77,13 @@ export function OrganizationCard({
     try {
       const response = await deleteOrganization(id);
       const { title, message } = handleBackendSuccess(response, "Organização excluída com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
       setDeleteDialogOpen(false);
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir organização. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir organização. Tente novamente mais tarde." });
     }
   };
   

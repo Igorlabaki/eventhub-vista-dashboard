@@ -1,10 +1,10 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Payment, PaymentMethod } from "@/types/payment";
 import { PaymentList } from "./payment-list";
 import { PaymentListSkeleton } from "./payment-list-skeleton";
 import { PaymentForm } from "./payment-form";
 import { usePaymentStore } from "@/store/paymentStore";
 import { useProposalStore } from "@/store/proposalStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
@@ -77,21 +77,13 @@ export function PaymentSection({
         response,
         "Pagamento salvo com sucesso!"
       );
-      showSuccessToast({ title, description: message });
+      notifySuccess({ title, description: message });
 
       await fetchPayments({ proposalId, venueId });
       setSelectedPayment(undefined);
       onCancelCreate();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao salvar pagamento."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao salvar pagamento." });
     }
   };
 
@@ -114,21 +106,13 @@ export function PaymentSection({
         response,
         "Pagamento atualizado com sucesso!"
       );
-      showSuccessToast({ title, description: message });
+      notifySuccess({ title, description: message });
 
       await fetchPayments({ proposalId, venueId });
       setSelectedPayment(undefined);
       onCancelCreate();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao atualizar pagamento."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao atualizar pagamento." });
     }
   };
 
@@ -138,20 +122,12 @@ export function PaymentSection({
       await fetchPayments({ proposalId, venueId });
       setSelectedPayment(undefined);
       onCancelCreate();
-      showSuccessToast({
+      notifySuccess({
         title: "Sucesso",
         description: "Pagamento excluído com sucesso!",
       });
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao excluir pagamento. Tente novamente mais tarde."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir pagamento. Tente novamente mais tarde." });
     }
   };
 

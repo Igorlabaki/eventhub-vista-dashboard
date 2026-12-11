@@ -1,5 +1,6 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { chosenServiceHours, sameDayEventHours, serviceHourFieldError } from "@/lib/event-duration";
-import { DashboardServiceChoices } from "@/components/proposal/DashboardServiceChoices";
+import { DashboardServiceChoices, ServiceChoicesSkeleton } from "@/components/proposal/DashboardServiceChoices";
 import { requiredServiceIds } from "@/lib/required-service-ids";
 import { perPersonLabel } from "@/lib/per-person-amount";
 import { buildQuoteInput } from "@/lib/proposal-quote-input";
@@ -36,7 +37,7 @@ import {
 import { useProposalStore } from "@/store/proposalStore";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { EventCategory, ProposalType, TrafficSource } from "@/types/proposal";
-import { PROPOSAL_TYPE_OPTIONS, TRAFFIC_SOURCE_OPTIONS } from "./constants";
+import { PANEL_TRAFFIC_SOURCE_OPTIONS, PROPOSAL_TYPE_OPTIONS } from "./constants";
 import { EVENT_CATEGORY_MESSAGE, EVENT_CATEGORY_OPTIONS, eventCategoryForPayload } from "@/lib/event-category";
 import { useServiceStore } from "@/store/serviceStore";
 import { useVenueStore } from "@/store/venueStore";
@@ -48,7 +49,6 @@ import { CreateProposalPerPersonDTO } from "@/types/proposal";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
 import { formatWhatsapp } from "@/lib/whatsapp-mask";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { PrintImport, applyReviewPatch } from "@/components/proposal/PrintImport";
 import type { FormSnapshot } from "@/lib/print-ocr/review-print";
 
@@ -331,7 +331,7 @@ export function PerPersonProposalForm({
       const response = await createProposalPerPerson(proposalData);
       
       const { title, message } = handleBackendSuccess(response, "Orçamento criado com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
@@ -358,12 +358,7 @@ export function PerPersonProposalForm({
       }
     } catch (error: unknown) {
       detailTab?.close();
-      const { title, message } = handleBackendError(error, "Erro ao criar orçamento. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao criar orçamento. Tente novamente mais tarde." });
     } finally {
       creating.current = false;
       setIsCreating(false);
@@ -706,7 +701,7 @@ export function PerPersonProposalForm({
       <div>
         <FormLabel>Serviços</FormLabel>
         {isLoadingServices ? (
-          <div>Carregando serviços...</div>
+          <ServiceChoicesSkeleton />
         ) : (
           <DashboardServiceChoices
             services={services || []}
@@ -801,7 +796,7 @@ export function PerPersonProposalForm({
                   <SelectValue placeholder="Selecione" />
                 </SelectTrigger>
                 <SelectContent>
-                  {TRAFFIC_SOURCE_OPTIONS.map((source) => (
+                  {PANEL_TRAFFIC_SOURCE_OPTIONS.map((source) => (
                     <SelectItem key={source.value} value={source.value}>{source.label}</SelectItem>
                   ))}
                 </SelectContent>

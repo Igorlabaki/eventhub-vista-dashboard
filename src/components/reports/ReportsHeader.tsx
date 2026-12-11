@@ -1,11 +1,14 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { MonthYearNavigator } from "@/components/proposal/MonthYearNavigator";
 
 interface ReportsHeaderProps {
   activeTab: string;
   onTabChange: (tab: string) => void;
   selectedYear: string;
+  selectedMonth: number | null;
   onYearChange: (year: string) => void;
+  onMonthChange: (month: number) => void;
+  onSelectAnnual: () => void;
 }
 
 const tabs = [
@@ -14,9 +17,22 @@ const tabs = [
   { value: "balanco", label: "FINANCEIRO" },
 ];
 
-export function ReportsHeader({ activeTab, onTabChange, selectedYear, onYearChange }: ReportsHeaderProps) {
+const shortMonthNames = [
+  "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
+  "Jul", "Ago", "Set", "Out", "Nov", "Dez",
+];
+
+export function ReportsHeader({
+  activeTab,
+  onTabChange,
+  selectedYear,
+  selectedMonth,
+  onYearChange,
+  onMonthChange,
+  onSelectAnnual,
+}: ReportsHeaderProps) {
   return (
-    <div className="mb-6 grid items-center gap-3 md:grid-cols-[1fr_auto_1fr]">
+    <div className="mb-6 space-y-4">
       <Tabs value={activeTab} onValueChange={onTabChange}>
         <TabsList className="bg-white/80 shadow-sm rounded-lg flex gap-1 w-fit">
           {tabs.map((tab) => (
@@ -34,24 +50,17 @@ export function ReportsHeader({ activeTab, onTabChange, selectedYear, onYearChan
           ))}
         </TabsList>
       </Tabs>
-      <div className="inline-flex items-center justify-self-center gap-2 rounded-full border bg-white px-2 py-1 shadow-sm">
-        <button
-          type="button"
-          className="rounded-full p-1 text-slate-400 hover:text-violet-600"
-          aria-label="Ano anterior"
-          onClick={() => onYearChange(String(Number(selectedYear) - 1))}
-        >
-          <ChevronLeft className="h-4 w-4" />
-        </button>
-        <span className="min-w-12 text-center text-sm font-semibold text-slate-800">{selectedYear}</span>
-        <button
-          type="button"
-          className="rounded-full p-1 text-slate-400 hover:text-violet-600"
-          aria-label="Próximo ano"
-          onClick={() => onYearChange(String(Number(selectedYear) + 1))}
-        >
-          <ChevronRight className="h-4 w-4" />
-        </button>
+      <div className="rounded-3xl border bg-white p-4 shadow-sm sm:p-5">
+        <MonthYearNavigator
+          selectedYear={Number(selectedYear)}
+          selectedMonth={selectedMonth === null ? -1 : selectedMonth - 1}
+          monthNames={shortMonthNames}
+          onYearChange={(year) => onYearChange(String(year))}
+          onMonthChange={(monthIndex) => onMonthChange(monthIndex + 1)}
+          onSelectAll={onSelectAnnual}
+          allSelected={selectedMonth === null}
+          className="mb-0"
+        />
       </div>
     </div>
   );

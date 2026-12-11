@@ -199,8 +199,8 @@ export const venueService = {
     return response.data;
   },
 
-  getVenueTrafficCount: async ({ venueId, year, approved }: GetVenueTrafficCountParams) => {
-    const response = await api.get<VenueTrafficCountResponse>(`/venue/trafficCount?venueId=${venueId}&year=${year}${approved ? `&approved=${approved}` : ''}`);
+  getVenueTrafficCount: async ({ venueId, year, approved, month }: GetVenueTrafficCountParams) => {
+    const response = await api.get<VenueTrafficCountResponse>(`/venue/trafficCount?venueId=${venueId}&year=${year}${approved ? `&approved=${approved}` : ''}${month ? `&month=${month}` : ''}`);
     return response.data;
   },
 
@@ -211,44 +211,44 @@ export const venueService = {
     return response.data;
   },
 
-  getReportLeadTime: async ({ venueId, year, eventCategory }: ReportBlockParams) => {
+  getReportLeadTime: async ({ venueId, year, eventCategory, month }: ReportBlockParams) => {
     const response = await api.get<ReportBlockResponse<LeadTimeData>>('/venue/reports/lead-time', {
-      params: { venueId, year, eventCategory },
+      params: { venueId, year, eventCategory, ...(month ? { month } : {}) },
     });
     return response.data;
   },
 
-  getReportServiceAdherence: async ({ venueId, year, eventCategory }: ReportBlockParams) => {
+  getReportServiceAdherence: async ({ venueId, year, eventCategory, month }: ReportBlockParams) => {
     const response = await api.get<ReportBlockResponse<ServiceAdherenceData>>('/venue/reports/service-adherence', {
-      params: { venueId, year, eventCategory },
+      params: { venueId, year, eventCategory, ...(month ? { month } : {}) },
     });
     return response.data;
   },
 
-  getReportEventProfile: async ({ venueId, year }: ReportBlockParams) => {
+  getReportEventProfile: async ({ venueId, year, month }: ReportBlockParams) => {
     const response = await api.get<ReportBlockResponse<EventProfileData>>('/venue/reports/event-profile', {
-      params: { venueId, year },
+      params: { venueId, year, ...(month ? { month } : {}) },
     });
     return response.data;
   },
 
-  getReportEventOrigin: async ({ venueId, year }: ReportBlockParams) => {
+  getReportEventOrigin: async ({ venueId, year, month }: ReportBlockParams) => {
     const response = await api.get<ReportBlockResponse<EventOriginData>>('/venue/reports/event-origin', {
-      params: { venueId, year },
+      params: { venueId, year, ...(month ? { month } : {}) },
     });
     return response.data;
   },
 
-  getReportVisitStudy: async ({ venueId, year }: ReportBlockParams) => {
+  getReportVisitStudy: async ({ venueId, year, month }: ReportBlockParams) => {
     const response = await api.get<ReportBlockResponse<VisitStudyData>>('/venue/reports/visits', {
-      params: { venueId, year },
+      params: { venueId, year, ...(month ? { month } : {}) },
     });
     return response.data;
   },
 
-  getReportAds: async ({ venueId, year }: ReportBlockParams) => {
+  getReportAds: async ({ venueId, year, month }: ReportBlockParams) => {
     const response = await api.get<ReportBlockResponse<AdsReportData>>('/venue/reports/ads', {
-      params: { venueId, year },
+      params: { venueId, year, ...(month ? { month } : {}) },
     });
     return response.data;
   },

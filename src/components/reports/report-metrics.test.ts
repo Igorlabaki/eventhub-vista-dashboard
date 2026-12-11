@@ -45,6 +45,26 @@ function model(overrides: Partial<Parameters<typeof buildReportModel>[0]> = {}) 
 }
 
 describe("relatorio anual no formato da referencia", () => {
+  it("marco usa o indice 2, compara com marco do ano anterior e esconde o melhor mes", () => {
+    const report = model({
+      month: 3,
+      previousMonths: {
+        count: months.map((count) => count - 100),
+        approved: months.map(() => 1),
+        proposals: months.map((count) => count - 100),
+        amount: months.map((count) => (count - 100) * 7971.25),
+        guests: months.map((count) => (count - 100) * 55),
+      },
+    });
+
+    expect(report.kpis[0].value).toBe("211");
+    expect(report.kpis[0].delta.text).toContain("2025");
+    expect(report.chartSubtitle).toBe("Março de 2026");
+    expect(report.bestMonth).toBeNull();
+    expect(report.quantitySeries).toHaveLength(12);
+    expect(report.quantitySeries[2]).toBe(211);
+  });
+
   it("monta os indicadores, o melhor mes e os canais com os numeros do ano", () => {
     const report = model();
 
@@ -59,6 +79,7 @@ describe("relatorio anual no formato da referencia", () => {
     expect(report.topChannel).toBe("Outros (41%)");
     expect(report.socialLeader).toBe("Instagram");
     expect(report.traffic[0]).toMatchObject({ name: "Outros", value: 975, percent: 41 });
+    expect(report.traffic.map((item) => item.name)).toEqual(expect.arrayContaining(["Vendedor", "ChatGPT", "Amigos"]));
     expect(report.chartTitle).toBe("Orçamentos por mês");
   });
 
@@ -105,6 +126,14 @@ describe("relatorio anual no formato da referencia", () => {
     expect(report.bestMonth).toBe("Junho");
     expect(report.socialLeader).toBe("Facebook");
     expect(report.topChannel).toBe("Outros (78%)");
+    const separated = model({
+      traffic: [
+        { name: "seller", count: 3 },
+        { name: "chatgpt", count: 2 },
+        { name: "friend", count: 1 },
+      ],
+    });
+    expect(separated.traffic.filter((item) => item.value > 0).map((item) => item.name)).toEqual(["Vendedor", "ChatGPT", "Amigos"]);
   });
 
   it("monta a serie do ano anterior para quantidade e conversao", () => {

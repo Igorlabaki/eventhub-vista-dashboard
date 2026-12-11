@@ -1,5 +1,6 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { chosenServiceHours, explicitStayHours, sameDayEventHours, serviceHourFieldError } from "@/lib/event-duration";
-import { DashboardServiceChoices } from "@/components/proposal/DashboardServiceChoices";
+import { DashboardServiceChoices, ServiceChoicesSkeleton } from "@/components/proposal/DashboardServiceChoices";
 import { ServiceMenuEditor } from "@/components/service/ServiceMenuEditor";
 import { ServiceAddOnsEditor } from "@/components/service/ServiceAddOnsEditor";
 import { ServiceArtworkEditor } from "@/components/service/ServiceArtworkEditor";
@@ -33,7 +34,6 @@ import { useToast } from "@/hooks/use-toast";
 import { useProposalStore } from "@/store/proposalStore";
 import { FormLayout } from "@/components/ui/form-layout";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { EventCategory, ProposalType, TrafficSource } from "@/types/proposal";
 import { EVENT_CATEGORY_MESSAGE, EVENT_CATEGORY_OPTIONS, eventCategoryForPayload } from "@/lib/event-category";
@@ -75,6 +75,8 @@ const trafficSources = [
   { value: TrafficSource.TIKTOK, label: "TikTok" },
   { value: TrafficSource.FACEBOOK, label: "Facebook" },
   { value: TrafficSource.FRIEND, label: "Indicação" },
+  { value: TrafficSource.CHATGPT, label: "ChatGPT" },
+  { value: TrafficSource.SELLER, label: "Vendedor" },
   { value: TrafficSource.OTHER, label: "Outro" },
 ] as const;
 
@@ -421,7 +423,7 @@ export default function ProposalEdit() {
       });
 
       const { title, message } = handleBackendSuccess(response, "Orçamento atualizado com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
@@ -429,12 +431,7 @@ export default function ProposalEdit() {
       // Recarregar a proposta para garantir que temos os dados mais atualizados
       navigate(`/proposal/${id}`)
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao atualizar orçamento. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao atualizar orçamento. Tente novamente mais tarde." });
     }
   };
 
@@ -451,11 +448,10 @@ export default function ProposalEdit() {
         eventCategory: data.type === ProposalType.EVENT ? data.eventCategory : undefined,
         trafficSource: data.trafficSource,
       });
-      showSuccessToast({ title: "Orçamento atualizado", description: "Dados gerais salvos com sucesso." });
+      notifySuccess({ title: "Orçamento atualizado", description: "Dados gerais salvos com sucesso." });
       navigate(`/proposal/${id}`);
     } catch (error) {
-      const { title, message } = handleBackendError(error, "Não foi possível salvar os dados gerais.");
-      toast({ title, description: message, variant: "destructive" });
+      notifyError(error, { fallback: "Não foi possível salvar os dados gerais." });
     }
   };
 
@@ -826,7 +822,7 @@ export default function ProposalEdit() {
               <div>
                 <FormLabel>Serviços</FormLabel>
                 {isLoadingServices ? (
-                  <div>Carregando serviços...</div>
+                  <ServiceChoicesSkeleton />
                 ) : (
                   <DashboardServiceChoices
                     services={services || []}

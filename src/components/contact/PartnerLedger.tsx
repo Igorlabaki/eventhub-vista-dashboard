@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import {
     confirmPartnerPayment,
@@ -8,6 +9,7 @@ import {
     getPartnerLedger,
 } from "@/services/partners.service";
 import { PartnerLedgerItem } from "@/types/partner";
+import { notifyError } from "@/lib/user-feedback";
 import {
     acceptLedger,
     failCorrection,
@@ -99,7 +101,12 @@ export function PartnerLedgerView({
                     <Input aria-label="Data final" type="date" value={to} onChange={(event) => onTo(event.target.value)} />
                 </label>
             </div>
-            {loading ? <p className="text-sm">Carregando extrato...</p> : null}
+            {loading ? (
+                <div role="status" aria-busy="true" className="space-y-2">
+                    <span className="sr-only">Carregando extrato...</span>
+                    {[0, 1, 2].map((item) => <Skeleton key={item} className="h-8 motion-reduce:animate-none" />)}
+                </div>
+            ) : null}
             {summary ? (
                 <dl className="grid grid-cols-2 gap-2 md:grid-cols-3">
                     <LedgerTotal label="Gerado" value={summary.generated} />
@@ -215,8 +222,9 @@ export function PartnerLedger({
         }, scope).then((ledger) => {
             if (!active) return;
             setUi((current) => acceptLedger(current, ledger));
-        }).catch(() => {
+        }).catch((error: unknown) => {
             if (!active) return;
+            notifyError(error, { fallback: "Não foi possível ler o extrato." });
             setUi((current) => ({ ...current, error: "Não foi possível ler o extrato." }));
         }).finally(() => {
             if (active) setLoading(false);
@@ -250,10 +258,12 @@ export function PartnerLedger({
         }, scope).then(() => reload()).catch((error: unknown) => {
             const statusCode = axios.isAxiosError(error) ? error.response?.status ?? null : null;
             if (statusCode === 409) {
+                notifyError(error, { fallback: "Atualize o extrato." });
                 setUi((current) => ({ ...current, inFlight: false, payKey: null, error: "Atualize o extrato." }));
                 reload();
                 return;
             }
+            notifyError(error, { fallback: "Não foi possível confirmar o repasse. O saldo não mudou." });
             setUi((current) => failPayment({ ...current, payKey: attempt.key }));
         });
     };
@@ -274,10 +284,12 @@ export function PartnerLedger({
         }).catch((error: unknown) => {
             const statusCode = axios.isAxiosError(error) ? error.response?.status ?? null : null;
             if (statusCode === 409) {
+                notifyError(error, { fallback: "Atualize o extrato." });
                 setUi((current) => ({ ...current, inFlight: false, correctKey: null, error: "Atualize o extrato." }));
                 reload();
                 return;
             }
+            notifyError(error, { fallback: "Não foi possível registrar a correção. O saldo não mudou." });
             setUi((current) => failCorrection({ ...current, correctKey: attempt.key }));
         });
     };

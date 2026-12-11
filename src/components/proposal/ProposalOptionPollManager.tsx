@@ -1,9 +1,9 @@
+import { notifySuccess } from "@/lib/user-feedback";
 import { useCallback, useId, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { ProposalOptionBallot } from "@/components/proposal/ProposalOptionBallot";
 import { publicActionClass, publicCardClass, publicLeadClass, publicTitleClass } from "@/components/proposal/public-list-pattern";
 import { handleBackendError } from "@/lib/error-handler";
@@ -49,10 +49,10 @@ export function ProposalOptionPollManager({ reference, publication, venue }: {
       const result = await optionPollService.manage(reference, publication.revision, action);
       client.setQueryData(pollKey, result);
       if (action.action === "close") {
-        showSuccessToast({ title: "Votação encerrada!", description: "Os resultados continuam disponíveis para consulta." });
+        notifySuccess({ title: "Votação encerrada!", description: "Os resultados continuam disponíveis para consulta." });
       }
       if (action.action === "reopen") {
-        showSuccessToast({ title: "Enquete reaberta!", description: "O link e os votos anteriores continuam válidos." });
+        notifySuccess({ title: "Enquete reaberta!", description: "O link e os votos anteriores continuam válidos." });
       }
     } catch (error) {
       setError(handleBackendError(error, "Não foi possível atualizar a enquete.").message);
@@ -65,7 +65,7 @@ export function ProposalOptionPollManager({ reference, publication, venue }: {
     setError("");
     const result = await status.refetch();
     if (result.isSuccess) {
-      showSuccessToast({ title: "Resultado atualizado!", description: "A contagem mostra os votos mais recentes." });
+      notifySuccess({ title: "Resultado atualizado!", description: "A contagem mostra os votos mais recentes." });
     }
   }
 
@@ -151,7 +151,7 @@ export function ProposalOptionPollManager({ reference, publication, venue }: {
                 setError("");
                 try {
                   await navigator.clipboard.writeText(pollUrl);
-                  showSuccessToast({ title: "Link copiado!", description: "Compartilhe o link com seus convidados." });
+                  notifySuccess({ title: "Link copiado!", description: "Compartilhe o link com seus convidados." });
                 } catch {
                   setError("Não foi possível copiar o link. Tente novamente.");
                 }

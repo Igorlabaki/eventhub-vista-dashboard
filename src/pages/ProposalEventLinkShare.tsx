@@ -1,8 +1,8 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { Input } from "@/components/ui/input";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { proposalClientUrl } from "@/lib/proposal-public-url";
 import { useVenueShareHost } from "@/lib/use-venue-share-host";
@@ -32,13 +32,9 @@ export default function ProposalEventLinkSharePage() {
   const copyLink = async () => {
     try {
       await navigator.clipboard.writeText(link);
-      showSuccessToast({ title: "Link copiado", description: "O link do evento está na área de transferência." });
+      notifySuccess({ title: "Link copiado", description: "O link do evento está na área de transferência." });
     } catch {
-      toast({
-        title: "Não foi possível copiar",
-        description: "Selecione o link e copie manualmente.",
-        variant: "destructive",
-      });
+      notifyError(undefined, { title: "Não foi possível copiar", fallback: "Selecione o link e copie manualmente." });
     }
   };
 

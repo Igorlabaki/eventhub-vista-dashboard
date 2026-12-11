@@ -1,9 +1,9 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Person, PersonType } from "@/types/person";
 import { PersonList } from "./person-list";
 import { PersonListSkeleton } from "./person-list-skeleton";
 import { PersonForm } from "./person-form";
 import { usePersonStore } from "@/store/personStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
@@ -95,21 +95,13 @@ export function PersonSection({
         response,
         "Pessoa salva com sucesso!"
       );
-      showSuccessToast({ title, description: message });
+      notifySuccess({ title, description: message });
 
       await fetchPersons({ proposalId, type });
       setSelectedPerson(undefined);
       onCancelCreate();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao salvar pessoa."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao salvar pessoa." });
     }
   };
 
@@ -119,20 +111,12 @@ export function PersonSection({
       await fetchPersons({ proposalId, type });
       setSelectedPerson(undefined);
       onCancelCreate();
-      showSuccessToast({
+      notifySuccess({
         title: "Sucesso",
         description: "Pessoa excluída com sucesso!",
       });
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao excluir pessoa. Tente novamente mais tarde."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir pessoa. Tente novamente mais tarde." });
     }
   };
 

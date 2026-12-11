@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -22,7 +23,6 @@ import { Search } from "lucide-react";
 import { ContractHeader } from "@/components/contract/contract-header";
 import { ClauseSection } from "@/components/contract/clauses/clause-section";
 import { Clause } from "@/types/clause";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { AttachmentsSection } from "@/components/contract/attachments/attachments-section";
 import { useVenueStore } from "@/store/venueStore";
@@ -116,11 +116,10 @@ export default function OrganizationContracts() {
         await fetchContracts({ organizationId });
       }
       const { title, message } = handleBackendSuccess(response, selectedContract ? "Contrato atualizado com sucesso!" : "Contrato criado com sucesso!");
-      showSuccessToast({ title, description: message });
+      notifySuccess({ title, description: message });
       handleCancelCreate();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao salvar contrato. Tente novamente mais tarde.");
-      toast({ title, description: message, variant: "destructive" });
+      notifyError(error, { fallback: "Erro ao salvar contrato. Tente novamente mais tarde." });
     }
   };
 
@@ -139,10 +138,9 @@ export default function OrganizationContracts() {
     try {
       const response = await deleteContract(contract.id);
       const { title, message } = handleBackendSuccess(response, "Contrato deletado com sucesso!");
-      showSuccessToast({ title, description: message });
+      notifySuccess({ title, description: message });
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao deletar contrato. Tente novamente mais tarde.");
-      toast({ title, description: message, variant: "destructive" });
+      notifyError(error, { fallback: "Erro ao deletar contrato. Tente novamente mais tarde." });
     }
   };
 

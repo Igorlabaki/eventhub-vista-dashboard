@@ -1,6 +1,5 @@
 import AdminDashboard from "@/pages/AdminDashboard";
 import { Toaster } from "@/components/ui/toaster";
-import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
@@ -46,6 +45,7 @@ import VenuePresentation from "./pages/VenuePresentation";
 import VenueAmenities from "./pages/VenueAmenities";
 import VenuePhotos from "./pages/VenuePhotos";
 import ProposalDetails from "./pages/ProposalDetails";
+import { EventPreparationPage, EventPreparationServicePage } from "./pages/EventPreparation";
 import ProposalEdit from "./pages/ProposalEdit";
 import ProposalHistory from "./pages/ProposalHistory";
 import { ProposalPayment } from "@/components/proposal/proposal-payment";
@@ -165,6 +165,8 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/proposal/:id/schedule-list" element={<ScheduleListPage />} />
                 <Route path="/proposal/:id/send" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_SEND"><ProposalSend /></ProtectedRoute>} />
                 <Route path="/proposal/:id/edit" element={<ProtectedRoute requiredPermission={["EDIT_VENUE_INFO", "EDIT_VENUE_PROPOSALS"]}><ProposalEdit /></ProtectedRoute>} />
+                <Route path="/proposal/:id/preparacao" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_INFO"><EventPreparationPage /></ProtectedRoute>} />
+                <Route path="/proposal/:id/preparacao/:serviceId" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_INFO"><EventPreparationServicePage /></ProtectedRoute>} />
                 <Route path="/proposal/:id" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_INFO"><ProposalDetails /></ProtectedRoute>} />
                 <Route path="/proposal/:id/dates" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_DATES"><DateEventListPage /></ProtectedRoute>} />
                 <Route path="/proposal/:id/history" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_HISTORY"><ProposalHistory /></ProtectedRoute>} />
@@ -206,7 +208,6 @@ const App = () => {
     <QueryClientProvider client={queryClient}>
       <TooltipProvider>
         <Toaster />
-        <Sonner />
         <RouterProvider router={router} />
       </TooltipProvider>
     </QueryClientProvider>

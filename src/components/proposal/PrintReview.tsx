@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { EVENT_CATEGORY_OPTIONS } from "@/lib/event-category";
-import { TRAFFIC_SOURCE_OPTIONS } from "@/components/proposal/forms/constants";
+import { PANEL_TRAFFIC_SOURCE_OPTIONS } from "@/components/proposal/forms/constants";
 import { formatWhatsapp } from "@/lib/whatsapp-mask";
 import {
   editedReviewPatch,
@@ -333,7 +333,7 @@ function ReviewControlField({
           {...described}
         >
           <option value="">Não aplicar</option>
-          {TRAFFIC_SOURCE_OPTIONS.map((option) => (
+          {PANEL_TRAFFIC_SOURCE_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>{option.label}</option>
           ))}
         </select>

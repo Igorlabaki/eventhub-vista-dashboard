@@ -1,5 +1,5 @@
 import { EVENT_CATEGORY_OPTIONS } from "@/lib/event-category";
-import { TRAFFIC_SOURCE_OPTIONS } from "@/components/proposal/forms/constants";
+import { PANEL_TRAFFIC_SOURCE_OPTIONS } from "@/components/proposal/forms/constants";
 import { ProposalType } from "@/types/proposal";
 import type { PrintSuggestions, FieldSuggestion } from "./suggest-print-fields";
 
@@ -380,14 +380,14 @@ function originDraft(modality: Modality, suggestions: PrintSuggestions, snapshot
   if (field.status === "ausente" && !field.reason) return null;
   const id: ApplyField = "trafficSource";
   const label = LABELS[modality][id] ?? "Origem";
-  const suggestion = optionLabel(TRAFFIC_SOURCE_OPTIONS, field.value) || "Não encontrada";
+  const suggestion = optionLabel(PANEL_TRAFFIC_SOURCE_OPTIONS, field.value) || "Não encontrada";
   if (snapshot.dirty.trafficSource) return kept(id, label, suggestion);
   if (field.status !== "pronto" || !field.value) {
-    return pendingChoices(id, label, suggestion, field, (value) => optionLabel(TRAFFIC_SOURCE_OPTIONS, value));
+    return pendingChoices(id, label, suggestion, field, (value) => optionLabel(PANEL_TRAFFIC_SOURCE_OPTIONS, value));
   }
   const current = snapshot.trafficSource;
   const replacesDefault = Boolean(current && current !== field.value);
-  const detail = replacesDefault ? `Substitui o padrão ${optionLabel(TRAFFIC_SOURCE_OPTIONS, current)}.` : "";
+  const detail = replacesDefault ? `Substitui o padrão ${optionLabel(PANEL_TRAFFIC_SOURCE_OPTIONS, current)}.` : "";
   return { ...apply(id, label, suggestion, detail, field.value), replacesDefault };
 }
 
@@ -544,7 +544,7 @@ function acceptEdit(
     if (!EVENT_CATEGORY_OPTIONS.some((option) => option.value === raw)) return { message: "Escolha uma categoria da lista." };
     return { value: raw };
   }
-  if (!TRAFFIC_SOURCE_OPTIONS.some((option) => option.value === raw)) return { message: "Escolha uma origem da lista." };
+  if (!PANEL_TRAFFIC_SOURCE_OPTIONS.some((option) => option.value === raw)) return { message: "Escolha uma origem da lista." };
   return { value: raw };
 }
 

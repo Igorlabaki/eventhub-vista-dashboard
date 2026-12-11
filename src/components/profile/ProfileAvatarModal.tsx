@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,7 +8,6 @@ import { Camera, Upload, X } from "lucide-react";
 import { AsyncActionButton } from "@/components/AsyncActionButton";
 import { useUserStore } from "@/store/userStore";
 import { useToast } from "@/components/ui/use-toast";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
 
 interface ProfileAvatarModalProps {
@@ -51,18 +51,13 @@ export function ProfileAvatarModal({
         file: selectedFile
       });
       const { title, message } = handleBackendSuccess(response, "Avatar atualizado com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
       onClose();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao atualizar avatar. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao atualizar avatar. Tente novamente mais tarde." });
     }
   };
 

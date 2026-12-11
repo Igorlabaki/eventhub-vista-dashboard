@@ -1,9 +1,9 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState } from "react";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { FeeForm } from "@/components/goal/fee-form";
 import { useSeasonalFeeStore } from "@/store/seasonalFeeStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { SeasonalFee } from "@/types/seasonalFee";
@@ -31,7 +31,7 @@ export function FeesTab({ fees, isLoading, traduzirDiasSemana, venueId, showForm
     try {
       const response = await deleteSeasonalFee(feeToDelete.id, feeToDelete.type as "SURCHARGE");
       const { title, message } = handleBackendSuccess(response, "Taxa sazonal excluída com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
@@ -39,12 +39,7 @@ export function FeesTab({ fees, isLoading, traduzirDiasSemana, venueId, showForm
       setSelectedFee(null);
       setShowForm(false);
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir taxa sazonal. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir taxa sazonal. Tente novamente mais tarde." });
     }
   };
 

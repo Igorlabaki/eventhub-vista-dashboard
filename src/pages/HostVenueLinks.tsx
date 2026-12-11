@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { shouldResolvePublicLinksHost } from "@/lib/public-venue-links";
 import { venueService } from "@/services/venue.service";
 import VenueLinks from "@/pages/VenueLinks";
@@ -35,6 +36,11 @@ export function HostVenueLinks({ hostname, resolve = venueService.resolveVenueDo
 
     if (!canResolve) return <p>Este endereço não abre um espaço.</p>;
     if (missing) return <p>Espaço não encontrado.</p>;
-    if (!venueName) return <p>Carregando o link tree.</p>;
+    if (!venueName) return (
+        <main role="status" aria-busy="true" className="min-h-screen space-y-3 p-8">
+            <span className="sr-only">Carregando o link tree.</span>
+            {[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-14 motion-reduce:animate-none" />)}
+        </main>
+    );
     return <VenueLinks venueKey={venueName} />;
 }

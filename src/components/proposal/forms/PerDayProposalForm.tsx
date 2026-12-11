@@ -1,8 +1,9 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { chosenServiceHours, serviceHourFieldError, stayEventHours } from "@/lib/event-duration";
 import { buildQuoteInput } from "@/lib/proposal-quote-input";
 import { useProposalQuote } from "@/hooks/proposal/queries/quote";
 import { rentalPriceLabel } from "@/lib/rental-pricing";
-import { DashboardServiceChoices } from "@/components/proposal/DashboardServiceChoices";
+import { DashboardServiceChoices, ServiceChoicesSkeleton } from "@/components/proposal/DashboardServiceChoices";
 import { chosenServiceCourtesy, wholeGuestNumber, withoutKey } from "@/lib/service-courtesy";
 import { requiredServiceIds } from "@/lib/required-service-ids";
 import { useForm, type UseFormReturn } from "react-hook-form";
@@ -19,13 +20,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useProposalStore } from "@/store/proposalStore";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { EventCategory, ProposalType, TrafficSource, CreateProposalPerDayDTO } from "@/types/proposal";
-import { PROPOSAL_TYPE_OPTIONS, TRAFFIC_SOURCE_OPTIONS } from "./constants";
+import { PANEL_TRAFFIC_SOURCE_OPTIONS, PROPOSAL_TYPE_OPTIONS } from "./constants";
 import { EVENT_CATEGORY_MESSAGE, EVENT_CATEGORY_OPTIONS, eventCategoryForPayload } from "@/lib/event-category";
 import { useEffect, useRef, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
 import { formatWhatsapp } from "@/lib/whatsapp-mask";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useServiceStore } from "@/store/serviceStore";
 import { NumericFormat } from 'react-number-format';
 import PhoneInput from "react-phone-input-2";
@@ -233,7 +233,7 @@ export function PerDayProposalForm({ venueId, category, onBack }: PerDayProposal
       const response = await createProposalPerDay(proposalData);
       
       const { title, message } = handleBackendSuccess(response, "Orçamento criado com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
@@ -254,12 +254,7 @@ export function PerDayProposalForm({ venueId, category, onBack }: PerDayProposal
       }
     } catch (error: unknown) {
       detailTab?.close();
-      const { title, message } = handleBackendError(error, "Erro ao criar orçamento. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao criar orçamento. Tente novamente mais tarde." });
     } finally {
       creating.current = false;
       setIsCreating(false);
@@ -572,7 +567,7 @@ export function PerDayProposalForm({ venueId, category, onBack }: PerDayProposal
       <div>
         <FormLabel>Serviços</FormLabel>
         {isLoadingServices ? (
-          <div>Carregando serviços...</div>
+          <ServiceChoicesSkeleton />
         ) : (
           <DashboardServiceChoices
             services={services || []}
@@ -625,7 +620,7 @@ export function PerDayProposalForm({ venueId, category, onBack }: PerDayProposal
                   <SelectValue placeholder="Selecione" />
                 </SelectTrigger>
                 <SelectContent>
-                  {TRAFFIC_SOURCE_OPTIONS.map((source) => (
+                  {PANEL_TRAFFIC_SOURCE_OPTIONS.map((source) => (
                     <SelectItem key={source.value} value={source.value}>{source.label}</SelectItem>
                   ))}
                 </SelectContent>

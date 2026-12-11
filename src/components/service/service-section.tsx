@@ -1,9 +1,9 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useEffect, useState } from "react";
 import { Service } from "@/types/service";
 import { ServiceList } from "./service-list";
 import { ServiceForm } from "./service-form";
 import { useServiceStore } from "@/store/serviceStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
@@ -46,7 +46,7 @@ export function ServiceSection({ venueId, canEdit }: ServiceSectionProps) {
           },
         });
         const { title, message } = handleBackendSuccess(response, "Serviço atualizado com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
@@ -65,7 +65,7 @@ export function ServiceSection({ venueId, canEdit }: ServiceSectionProps) {
           rpaMinPeople: data.rpaMinPeople,
         });
         const { title, message } = handleBackendSuccess(response, "Serviço criado com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
@@ -73,12 +73,7 @@ export function ServiceSection({ venueId, canEdit }: ServiceSectionProps) {
       setSelectedService(undefined);
       setIsCreating(false);
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao salvar serviço. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao salvar serviço. Tente novamente mais tarde." });
     }
   };
 

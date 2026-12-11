@@ -26,7 +26,6 @@ import { useOrganizationStore } from "@/store/organizationStore";
 import { useVenueStore } from "@/store/venueStore";
 
 import { useToast } from "@/hooks/use-toast";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import jsPDF from "jspdf";
 import extenso from "extenso";

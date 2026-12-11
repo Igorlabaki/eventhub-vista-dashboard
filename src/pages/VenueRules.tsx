@@ -1,8 +1,8 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useEffect, useState } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { PageHeader } from "@/components/PageHeader";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { publicVenueRulesShareUrl } from "@/lib/public-venue-rules";
 import { useVenueShareHost } from "@/lib/use-venue-share-host";
@@ -40,13 +40,9 @@ export default function VenueRules() {
         if (!venue?.name) return;
         try {
             await navigator.clipboard.writeText(publicVenueRulesShareUrl(venue.name, shareHost));
-            showSuccessToast({ title: "Link copiado", description: "O link das regras está na área de transferência." });
+            notifySuccess({ title: "Link copiado", description: "O link das regras está na área de transferência." });
         } catch {
-            toast({
-                title: "Não foi possível copiar",
-                description: "Tente de novo.",
-                variant: "destructive",
-            });
+            notifyError(undefined, { title: "Não foi possível copiar", fallback: "Tente de novo." });
         }
     };
 

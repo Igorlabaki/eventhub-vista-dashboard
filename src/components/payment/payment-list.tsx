@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { EmptyState } from "@/components/EmptyState"
@@ -17,7 +18,6 @@ import { wallClockDateBr } from "@/lib/wall-clock-datetime"
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
 import { usePaymentStore } from "@/store/paymentStore"
-import { showSuccessToast } from "@/components/ui/success-toast"
 import { useToast } from "@/hooks/use-toast"
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler"
 import { formatCurrency } from "@/lib/utils"
@@ -54,18 +54,13 @@ export function PaymentList({
     try {
       const response = await deletePayment(paymentId);
       const { title, message } = handleBackendSuccess(response, "Pagamento excluído com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
       setPaymentToDelete(null);
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir pagamento. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir pagamento. Tente novamente mais tarde." });
     }
   };
 

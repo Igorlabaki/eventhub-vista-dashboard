@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState, useEffect } from "react";
 import { useForm, FieldError } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -115,23 +116,12 @@ export function SelectVenueImagesForm({
         response,
         "Imagens atualizadas com sucesso!"
       );
-      toast({
-        title,
-        description: message,
-      });
+      notifySuccess({ description: message });
       fetchVenues({ organizationId: organizationId, userId: user.id });
       setShowForm(false);
       setSelectVenue(null);
     } catch (error) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao atualizar imagens. Tente novamente mais tarde."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao atualizar imagens. Tente novamente mais tarde." });
     } finally {
       setIsSaving(false);
     }

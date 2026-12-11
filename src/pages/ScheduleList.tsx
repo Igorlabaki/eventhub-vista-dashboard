@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import React, { useEffect, useState } from "react";
 import { proposalKeyMatches, usePublicProposalKey } from "@/lib/proposal-public-url";
 import { useScheduleStore } from "@/store/scheduleStore";
@@ -148,21 +149,10 @@ export function ScheduleListPage() {
         proposalId: proposalId || "",
       });
       await fetchSchedules(proposalId!);
-      toast({
-        title: "Atração adicionada",
-        description: `A atração "${response.name}" foi salva com sucesso!`,
-      });
+      notifySuccess({ title: "Atração adicionada", description: `A atração "${response.name}" foi salva com sucesso!` });
       reset();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao salvar atração. Tente novamente mais tarde."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao salvar atração. Tente novamente mais tarde." });
     }
     setLoading(false);
   };
@@ -181,20 +171,9 @@ export function ScheduleListPage() {
     try {
       await deleteSchedule(scheduleToDelete.id);
       setScheduleList((prev) => prev.filter((g) => g.id !== scheduleToDelete.id));
-      toast({
-        title: "Atração removida",
-        description: `A atração "${scheduleToDelete.name}" foi removida com sucesso.`,
-      });
+      notifySuccess({ title: "Atração removida", description: `A atração "${scheduleToDelete.name}" foi removida com sucesso.` });
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao remover atração."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao remover atração." });
     }
     setDeleteDialogOpen(false);
     setScheduleToDelete(null);

@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -14,7 +15,6 @@ import {
 } from "@/components/ui/form";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useToast } from "@/components/ui/use-toast";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { api } from "@/lib/axios";
 import { Calendar } from "lucide-react";
 import { useNavigate } from "react-router-dom";
@@ -38,19 +38,13 @@ export default function ForgotPassword() {
     setIsLoading(true);
     try {
       await api.post("/auth/forgot-password", { email: values.email });
-      showSuccessToast({
+      notifySuccess({
         description:
           "Se o e-mail existir, enviaremos instruções para redefinir a senha.",
       });
       navigate("/login");
     } catch (error) {
-      toast({
-        title: "Erro ao solicitar redefinição",
-        description:
-          (error)?.response?.data?.message ||
-          "Tente novamente mais tarde.",
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Tente novamente mais tarde." });
     } finally {
       setIsLoading(false);
     }

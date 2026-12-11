@@ -1,9 +1,9 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Image, UpdateImageDTO } from "@/types/image";
 import { ImageList } from "./image-list";
 import { ImageListSkeleton } from "./image-list-skeleton";
 import { ImageForm } from "./image-form";
 import { useImageStore } from "@/store/imageStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
@@ -60,7 +60,7 @@ export function ImageSection({
             group: data.group,
           });
           const { title, message } = handleBackendSuccess(response, "Imagem atualizada com sucesso!");
-          showSuccessToast({
+          notifySuccess({
             title,
             description: message
           });
@@ -76,7 +76,7 @@ export function ImageSection({
             group: data.group,
           });
           const { title, message } = handleBackendSuccess(response, "Imagem criada com sucesso!");
-          showSuccessToast({
+          notifySuccess({
             title,
             description: message
           });
@@ -95,7 +95,7 @@ export function ImageSection({
             group: data.group,
           });
           const { title, message } = handleBackendSuccess(response, "Imagem da organização atualizada com sucesso!");
-          showSuccessToast({
+          notifySuccess({
             title,
             description: message
           });
@@ -111,7 +111,7 @@ export function ImageSection({
             group: data.group,
           });
           const { title, message } = handleBackendSuccess(response, "Imagem da organização criada com sucesso!");
-          showSuccessToast({
+          notifySuccess({
             title,
             description: message
           });
@@ -120,12 +120,7 @@ export function ImageSection({
       setSelectedImage(undefined);
       onCancelCreate();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao salvar imagem. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao salvar imagem. Tente novamente mais tarde." });
     }
   };
 

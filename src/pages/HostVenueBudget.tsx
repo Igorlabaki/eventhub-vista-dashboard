@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Navigate, useLocation } from "react-router-dom";
 import { shouldResolvePublicLinksHost } from "@/lib/public-venue-links";
 import { publicVenueBudgetFormPath } from "@/lib/public-venue-presentation";
@@ -21,7 +22,12 @@ export function HostVenueBudget() {
   }, [host]);
 
   if (!shouldResolvePublicLinksHost(host)) return <p>Espaço não encontrado.</p>;
-  if (!result) return <p role="status">Carregando formulário…</p>;
+  if (!result) return (
+    <main role="status" aria-busy="true" className="min-h-screen space-y-3 p-8">
+      <span className="sr-only">Carregando formulário…</span>
+      {[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-14 motion-reduce:animate-none" />)}
+    </main>
+  );
   if (!("path" in result)) return <p>Espaço não encontrado.</p>;
   return <Navigate to={{ pathname: result.path, search }} replace />;
 }

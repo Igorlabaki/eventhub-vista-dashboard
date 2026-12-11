@@ -1,4 +1,5 @@
 
+import { notifySuccess } from "@/lib/user-feedback";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -49,7 +50,7 @@ const createProposalSchema = z.object({
   serviceIds: z.array(z.string()),
   totalAmountInput: z.string().optional(),
   type: z.enum(["PRODUCTION", "BARTER", "OTHER", "EVENT"]),
-  trafficSource: z.enum(["AIRBNB", "GOOGLE", "INSTAGRAM", "TIKTOK", "OTHER", "FRIEND", "FACEBOOK"]),
+  trafficSource: z.enum(["AIRBNB", "GOOGLE", "INSTAGRAM", "TIKTOK", "OTHER", "FRIEND", "FACEBOOK", "SELLER", "CHATGPT"]),
 });
 
 type FormValues = z.infer<typeof createProposalSchema>;
@@ -73,10 +74,7 @@ export default function NewBudget() {
   });
 
   const onSubmit = (data: FormValues) => {
-    toast({
-      title: "Orçamento criado com sucesso!",
-      description: `Orçamento para ${data.completeClientName} enviado.`,
-    });
+    notifySuccess({ title: "Orçamento criado com sucesso!", description: `Orçamento para ${data.completeClientName} enviado.` });
     
     // Navigate back to the budgets page
     navigate("/venue/budgets");
@@ -245,6 +243,8 @@ export default function NewBudget() {
                           <SelectItem value="TIKTOK">TikTok</SelectItem>
                           <SelectItem value="AIRBNB">Airbnb</SelectItem>
                           <SelectItem value="FRIEND">Indicação</SelectItem>
+                          <SelectItem value="CHATGPT">ChatGPT</SelectItem>
+                          <SelectItem value="SELLER">Vendedor</SelectItem>
                           <SelectItem value="OTHER">Outro</SelectItem>
                         </SelectContent>
                       </Select>

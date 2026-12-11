@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   Calendar,
   Clipboard,
+  ClipboardList,
   Clock,
   DollarSign,
   Edit,
@@ -32,6 +33,8 @@ import {
   visibleSections,
   type SidebarDialog,
 } from "@/components/sidebar/sidebar-nav-model";
+import { preparationNavItems } from "@/lib/event-preparation-nav";
+import { useEventPreparationStore } from "@/store/eventPreparationStore";
 
 interface ProposalNavProps {
   isCollapsed: boolean;
@@ -71,6 +74,12 @@ export function ProposalNav({
   const base = `/proposal/${proposal?.id}`;
   const { selectedVenue } = useVenueStore();
   const [clientDialog, setClientDialog] = useState<SidebarDialog | null>(null);
+  const preparation = useEventPreparationStore((state) => proposal?.id ? state.byProposal[proposal.id] : undefined);
+  const loadPreparation = useEventPreparationStore((state) => state.load);
+
+  useEffect(() => {
+    if (proposal?.approved && proposal.id) void loadPreparation(proposal.id);
+  }, [proposal?.approved, proposal?.id, loadPreparation]);
 
   const canSee = (permission?: Permissions) => {
     if (!permission) return true;
@@ -79,9 +88,20 @@ export function ProposalNav({
   };
 
   const sections = visibleSections(proposalSections, canSee);
+  const preparationItems = preparationNavItems({
+    approved: Boolean(proposal?.approved),
+    services: preparation?.services ?? [],
+  }).map((item) => ({
+    title: item.title,
+    href: item.disabled ? `${base}/preparacao` : `${base}${item.path}`,
+    icon: ClipboardList,
+    pending: item.pending,
+    disabled: item.disabled,
+  }));
 
   useEffect(() => {
     if (hold || !proposal?.id) return;
+    if (location.pathname === `${base}/preparacao` || location.pathname.startsWith(`${base}/preparacao/`)) return;
 
     const allowed = flatNavItems(
       visibleSections(proposalSections, (permission) => {
@@ -107,19 +127,28 @@ export function ProposalNav({
     <>
     <SectionedNav
       heading={proposal.completeClientName}
-      sections={sections.map((section) => ({
-        ...section,
-        items: presentNavItems(section.items, base, proposalIcons, (item) =>
-          item.opensExternalUrl && proposal.id
-            ? proposalEventLinksUrl({
-                proposalId: proposal.id,
-                venueName: selectedVenue?.name,
-                clientName: proposal.completeClientName,
-                publicCode: proposal.publicCode,
-              })
-            : null,
-        ),
-      }))}
+      sections={sections.flatMap((section) => {
+        const presented = {
+          ...section,
+          items: presentNavItems(section.items, base, proposalIcons, (item) =>
+            item.opensExternalUrl && proposal.id
+              ? proposalEventLinksUrl({
+                  proposalId: proposal.id,
+                  venueName: selectedVenue?.name,
+                  clientName: proposal.completeClientName,
+                  publicCode: proposal.publicCode,
+                })
+              : null,
+          ),
+        };
+        if (section.id !== "falar-com-o-cliente" || !canSee(Permissions.VIEW_PROPOSAL_INFO)) return [presented];
+        return [{
+          id: "preparacao",
+          title: "Preparação de serviços",
+          alwaysOpen: true,
+          items: preparationItems,
+        }, presented];
+      })}
       isCollapsed={isCollapsed}
       collapsedMode="always-open"
       isActive={(href) => location.pathname === href}

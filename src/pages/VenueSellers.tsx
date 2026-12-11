@@ -6,6 +6,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ProposalListPager } from "@/components/proposal/ProposalListPager";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
@@ -14,7 +15,7 @@ import { settleCommittedText } from "@/lib/list-filter-text";
 import { sellerDraft } from "@/lib/seller-form";
 import { applySellerListStatus, sellerCadastroShareUrl, sellerSummaryCards, type SellerListCounts, type SellerListStatus } from "@/lib/seller-list";
 import { publicVenueBudgetFormShareUrl } from "@/lib/public-venue-presentation";
-import { showSuccessToast } from "@/components/ui/success-toast";
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useVenueShareHost } from "@/lib/use-venue-share-host";
 import { SellerPortalAccess } from "@/components/sellers/SellerPortalAccess";
 import { Seller, SellerPage, sellerService } from "@/services/sellers.service";
@@ -71,7 +72,6 @@ function SellerEditor({ venueId, seller, onSave, onCancel }: { venueId: string; 
   const [linkPartner, setLinkPartner] = useState(Boolean(seller?.partnerContactId));
   const [contacts, setContacts] = useState<Array<{ id: string; name: string }>>([]);
   const [query, setQuery] = useState("");
-  const [lookupError, setLookupError] = useState("");
   const [saveError, setSaveError] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -79,10 +79,9 @@ function SellerEditor({ venueId, seller, onSave, onCancel }: { venueId: string; 
     if (!linkPartner) return;
     let stale = false;
     const timer = window.setTimeout(() => {
-      setLookupError("");
       sellerService.partners(venueId, query.trim())
         .then((items) => { if (!stale) setContacts(items); })
-        .catch((error: unknown) => { if (!stale) setLookupError(errorMessage(error)); });
+        .catch((error: unknown) => { if (!stale) notifyError(error, { fallback: "Não foi possível buscar os parceiros. Tente novamente." }); });
     }, 250);
     return () => { stale = true; window.clearTimeout(timer); };
   }, [linkPartner, query, venueId]);
@@ -99,7 +98,7 @@ function SellerEditor({ venueId, seller, onSave, onCancel }: { venueId: string; 
     try {
       onSave(seller ? await sellerService.update(venueId, seller, ready.payload) : await sellerService.create(venueId, ready.payload));
     } catch (error) {
-      setSaveError(errorMessage(error));
+      notifyError(error, { fallback: "Não foi possível salvar. Tente novamente." });
     } finally {
       setSaving(false);
     }
@@ -136,7 +135,6 @@ function SellerEditor({ venueId, seller, onSave, onCancel }: { venueId: string; 
             {contacts.map((contact) => <option key={contact.id} value={contact.id}>{contact.name}</option>)}
           </select>
         </div>
-        {lookupError && <p role="alert" className="text-sm text-destructive">{lookupError}</p>}
       </div>}
       <label className="grid gap-1 text-sm">Nome completo
         <Input autoComplete="name" required maxLength={120} value={legalName} onChange={(event) => setLegalName(event.target.value)} />
@@ -189,10 +187,10 @@ export default function VenueSellers() {
   });
   const { searchInput, searchTerm, status, page } = filter;
   const [creating, setCreating] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [list, setList] = useState<SellerPage | null>(null);
   const [seller, setSeller] = useState<Seller | null>(null);
   const [error, setError] = useState("");
-  const [copy, setCopy] = useState("");
   const [reload, setReload] = useState(0);
   const base = `/venue/${encodeURIComponent(venueId)}/sellers`;
 
@@ -206,8 +204,8 @@ export default function VenueSellers() {
   useEffect(() => {
     const controller = new AbortController();
     setError("");
-    setCopy("");
     setSeller(null);
+    setEditing(false);
     setList(null);
     if (sellerId) {
       sellerService.read(venueId, sellerId, controller.signal)
@@ -229,33 +227,62 @@ export default function VenueSellers() {
   return (
     <DashboardLayout title="Vendedores" subtitle="Gerencie indicações e comissões do espaço">
       <div className="grid gap-4">
-        {sellerId ? <Button asChild variant="ghost" className="w-fit"><Link to={base}>Voltar para Vendedores</Link></Button> : null}
+        {sellerId && !current ? <Button asChild variant="ghost" className="w-fit"><Link to={base}>Voltar para Vendedores</Link></Button> : null}
         {error ? <div role="alert" className="rounded-lg border p-4"><p>{error}</p><Button variant="outline" className="mt-2" onClick={() => setReload((value) => value + 1)}>Tentar novamente</Button></div> : null}
-        {sellerId && !current && !error && <p role="status">Carregando vendedor…</p>}
-        {current && <section className="grid gap-4">
-          <div className="rounded-xl border bg-card p-5">
-            <h2 className="text-lg font-semibold">{current.name}</h2>
-            <p className="text-sm text-muted-foreground">{current.partnerName ? `Parceiro vinculado · ${current.partnerName}` : "Vendedor independente"} · {sellerRate(current.rateBps)}</p>
-            {publicUrl && <div className="mt-3 flex flex-wrap gap-2">
-              <Input className="max-w-md" aria-label="Link de orçamento" readOnly value={publicUrl} />
-              <CopyLinkButton onClick={async () => {
-                try { await navigator.clipboard.writeText(publicUrl); setCopy("Link de orçamento copiado."); }
-                catch { setCopy("Selecione e copie o endereço do formulário."); }
-              }}>Copiar link de orçamento</CopyLinkButton>
-              <span role="status" className="text-sm">{copy}</span>
-            </div>}
+        {sellerId && !current && !error && (
+          <div role="status" aria-busy="true" className="rounded-xl border bg-card p-5">
+            <span className="sr-only">Carregando vendedor…</span>
+            <Skeleton className="h-24 motion-reduce:animate-none" />
           </div>
-          {permissions?.includes(Permissions.VIEW_SELLER_COMMISSIONS) && <PartnerLedger key={current.sellerId} venueId={venueId} contactId={current.sellerId} scope="seller" canPay={permissions.includes(Permissions.PAY_SELLER_COMMISSION)} canCorrect={permissions.includes(Permissions.CORRECT_SELLER_COMMISSION)} />}
-          {canManage && venue?.id === venueId && <SellerPortalAccess
-            key={current.sellerId}
-            venueId={venueId}
-            venueName={venue.name}
-            seller={current}
-            canPreview={permissions?.includes(Permissions.VIEW_SELLER_COMMISSIONS) ?? false}
-            onVersionChange={(version) => setSeller((value) => value?.sellerId === current.sellerId ? { ...value, version } : value)}
-          />}
-          {canManage && <SellerEditor key={`${current.sellerId}:${current.version}`} venueId={venueId} seller={current} onSave={setSeller} />}
-        </section>}
+        )}
+        {current && (
+          <AnimatedFormSwitcher
+            showForm={editing && canManage}
+            list={
+              <section className="grid gap-4">
+                <Button asChild variant="ghost" className="w-fit"><Link to={base}>Voltar para Vendedores</Link></Button>
+                <div className="rounded-xl border bg-card p-5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <h2 className="text-lg font-semibold">{current.name}</h2>
+                      <p className="text-sm text-muted-foreground">{current.partnerName ? `Parceiro vinculado · ${current.partnerName}` : "Vendedor independente"} · {sellerRate(current.rateBps)}</p>
+                    </div>
+                    {canManage && <Button type="button" variant="outline" onClick={() => setEditing(true)}>Editar vendedor</Button>}
+                  </div>
+                  {publicUrl && <div className="mt-3 flex flex-wrap gap-2">
+                    <Input className="max-w-md" aria-label="Link de orçamento" readOnly value={publicUrl} />
+                    <CopyLinkButton onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(publicUrl);
+                        notifySuccess({ title: "Link copiado!", description: "Link de orçamento copiado." });
+                      } catch (error) {
+                        notifyError(error, { fallback: "Não foi possível copiar o link. Tente novamente." });
+                      }
+                    }}>Copiar link de orçamento</CopyLinkButton>
+                  </div>}
+                </div>
+                {permissions?.includes(Permissions.VIEW_SELLER_COMMISSIONS) && <PartnerLedger key={current.sellerId} venueId={venueId} contactId={current.sellerId} scope="seller" canPay={permissions.includes(Permissions.PAY_SELLER_COMMISSION)} canCorrect={permissions.includes(Permissions.CORRECT_SELLER_COMMISSION)} />}
+                {canManage && venue?.id === venueId && <SellerPortalAccess
+                  key={current.sellerId}
+                  venueId={venueId}
+                  venueName={venue.name}
+                  seller={current}
+                  canPreview={permissions?.includes(Permissions.VIEW_SELLER_COMMISSIONS) ?? false}
+                  onVersionChange={(version) => setSeller((value) => value?.sellerId === current.sellerId ? { ...value, version } : value)}
+                />}
+              </section>
+            }
+            form={editing && canManage ? (
+              <SellerEditor
+                key={`${current.sellerId}:${current.version}`}
+                venueId={venueId}
+                seller={current}
+                onCancel={() => setEditing(false)}
+                onSave={(item) => { setSeller(item); setEditing(false); }}
+              />
+            ) : null}
+          />
+        )}
         {!sellerId && (
           <AnimatedFormSwitcher
             showForm={creating && canManage}
@@ -295,7 +322,7 @@ export default function VenueSellers() {
                   const link = sellerCadastroShareUrl(venue, venueId, shareHost);
                   if (!link) return;
                   await navigator.clipboard.writeText(link);
-                  showSuccessToast({
+                  notifySuccess({
                     title: "Link copiado!",
                     description: "O link para cadastro de vendedor foi copiado.",
                   });
@@ -307,7 +334,12 @@ export default function VenueSellers() {
             </div>
           </div>
           <SellerListSummaryCards summary={list?.summary} />
-          {error ? null : !list ? <p role="status">Carregando vendedores…</p> : list.items.length === 0 ? (
+          {error ? null : !list ? (
+            <div role="status" aria-busy="true" className="space-y-3">
+              <span className="sr-only">Carregando vendedores…</span>
+              {[0, 1, 2].map((item) => <Skeleton key={item} className="h-16 rounded-xl motion-reduce:animate-none" />)}
+            </div>
+          ) : list.items.length === 0 ? (
             <p className="rounded-xl border bg-card p-5 text-muted-foreground">Nenhum vendedor encontrado.</p>
           ) : (
             <Table className="rounded-md bg-white shadow-lg">

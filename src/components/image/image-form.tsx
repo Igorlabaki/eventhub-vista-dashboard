@@ -1,9 +1,9 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Input } from "@/components/ui/input";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useState } from "react";
 import { useImageStore } from "@/store/imageStore";
 import { useToast } from "@/hooks/use-toast";
@@ -93,18 +93,13 @@ export function ImageForm({ imageItem, venueId, organizationId, onSubmit, onCanc
     try {
       const response = await deleteImage(imageItem.id);
       const { title, message } = handleBackendSuccess(response, "Imagem excluída com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
       onCancel();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir imagem. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir imagem. Tente novamente mais tarde." });
     } finally {
       setIsDeleting(false);
     }
@@ -130,11 +125,7 @@ export function ImageForm({ imageItem, venueId, organizationId, onSubmit, onCanc
     if (file) {
       const fileSizeInMB = file.size / (1024 * 1024);
       if (fileSizeInMB > MAX_FILE_SIZE_MB) {
-        toast({
-          title: "Imagem muito grande",
-          description: `A imagem deve ter no máximo ${MAX_FILE_SIZE_MB}MB.`,
-          variant: "destructive",
-        });
+        notifyError(undefined, { title: "Imagem muito grande", fallback: `A imagem deve ter no máximo ${MAX_FILE_SIZE_MB}MB.` });
         onChange(null);
         setPreview(null);
         return;
@@ -151,19 +142,11 @@ export function ImageForm({ imageItem, venueId, organizationId, onSubmit, onCanc
     try {
       // Validação do arquivo para novas imagens
       if (!imageItem && usesLibrary && picked.length === 0) {
-        toast({
-          title: "Erro",
-          description: "Escolha uma foto da biblioteca.",
-          variant: "destructive",
-        });
+        notifyError(undefined, { title: "Erro", fallback: "Escolha uma foto da biblioteca." });
         return;
       }
       if (!imageItem && !usesLibrary && !values.file) {
-        toast({
-          title: "Erro",
-          description: "O arquivo é obrigatório para novas imagens.",
-          variant: "destructive",
-        });
+        notifyError(undefined, { title: "Erro", fallback: "O arquivo é obrigatório para novas imagens." });
         return;
       }
       let payload;

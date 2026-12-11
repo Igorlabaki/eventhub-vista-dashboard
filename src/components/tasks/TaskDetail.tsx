@@ -1,7 +1,9 @@
+import { notifyError } from "@/lib/user-feedback";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/axios";
 import {
   Board,
@@ -62,8 +64,8 @@ export function TaskDetail({
       el.download = name;
       el.click();
       setTimeout(() => URL.revokeObjectURL(el.href), 30000);
-    } catch {
-      setError("Não foi possível baixar o arquivo.");
+    } catch (error) {
+      notifyError(error, { fallback: "Não foi possível baixar o arquivo." });
     }
   }
   return (
@@ -192,7 +194,12 @@ export function TaskDetail({
           Falha ao carregar histórico e arquivos. Tentar novamente
         </button>
       )}
-      {detail.isLoading && <p>Carregando histórico e arquivos…</p>}
+      {detail.isLoading && (
+        <div role="status" aria-busy="true" className="space-y-2">
+          <span className="sr-only">Carregando histórico e arquivos…</span>
+          {[0, 1, 2].map((item) => <Skeleton key={item} className="h-8 motion-reduce:animate-none" />)}
+        </div>
+      )}
       <section className="space-y-2">
         <h3 className="font-semibold">Anexos privados</h3>
         {detail.data?.files.map((f) => (

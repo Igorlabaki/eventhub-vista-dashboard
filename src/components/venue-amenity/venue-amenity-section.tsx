@@ -1,9 +1,9 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { venueCreateFormKey } from "@/lib/venue-create-form-key";
 import { VenueAmenity } from "@/types/venue-amenity";
 import { VenueAmenityForm } from "./venue-amenity-form";
 import { VenueAmenityList } from "./venue-amenity-list";
 import { useVenueAmenityStore } from "@/store/venueAmenityStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
@@ -60,12 +60,11 @@ export function VenueAmenitySection({
                 response,
                 selectedAmenity ? "Característica atualizada com sucesso!" : "Característica cadastrada com sucesso!",
             );
-            showSuccessToast({ title, description: message });
+            notifySuccess({ title, description: message });
             setSelectedAmenity(undefined);
             onCancelCreate();
         } catch (error: unknown) {
-            const { title, message } = handleBackendError(error, "Erro ao salvar característica. Tente novamente mais tarde.");
-            toast({ title, description: message, variant: "destructive" });
+            notifyError(error, { fallback: "Erro ao salvar característica. Tente novamente mais tarde." });
         }
     };
 

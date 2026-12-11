@@ -1,9 +1,9 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Schedule } from "@/types/schedule";
 import { ScheduleList } from "./schedule-list";
 import { ScheduleListSkeleton } from "@/components/schedule/schedule-list-skeleton";
 import { ScheduleForm } from "./schedule-form";
 import { useScheduleStore } from "@/store/scheduleStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
@@ -48,7 +48,7 @@ export function ScheduleSection({
       if (selectedSchedule) {
         response = await updateSchedule(selectedSchedule.id, data);
         const { title, message } = handleBackendSuccess(response, "Cronograma atualizado com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
@@ -58,7 +58,7 @@ export function ScheduleSection({
           proposalId,
         });
         const { title, message } = handleBackendSuccess(response, "Cronograma criado com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
@@ -66,12 +66,7 @@ export function ScheduleSection({
       setSelectedSchedule(undefined);
       onCancelCreate();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao salvar cronograma. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao salvar cronograma. Tente novamente mais tarde." });
     }
   };
 
@@ -80,17 +75,12 @@ export function ScheduleSection({
       await deleteSchedule(id);
       setSelectedSchedule(undefined);
       onCancelCreate();
-      showSuccessToast({
+      notifySuccess({
         title: "Sucesso",
         description: "Cronograma excluído com sucesso!",
       });
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir cronograma. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir cronograma. Tente novamente mais tarde." });
     }
   };
 

@@ -1,10 +1,10 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useState, useRef, useCallback } from "react";
 import { useClauseStore } from "@/store/clauseStore";
 import { useToast } from "@/hooks/use-toast";
@@ -103,18 +103,13 @@ export function ClauseForm({ clause, onSubmit, onCancel }: ClauseFormProps) {
     try {
       const response = await deleteClause(clause.id);
       const { title, message } = handleBackendSuccess(response, "Cláusula excluída com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
       onCancel();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir cláusula. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir cláusula. Tente novamente mais tarde." });
     } finally {
       setIsDeleting(false);
     }

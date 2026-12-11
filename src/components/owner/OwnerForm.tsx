@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -22,7 +23,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import {
   COMPANY_SIZE_OPTIONS,
@@ -164,7 +164,7 @@ export function OwnerForm({ owner, organizationId, onCancel }: OwnerFormProps) {
 
         response = await updateOwner(owner.id, updateData);
         const { title, message } = handleBackendSuccess(response, "Proprietário atualizado com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
@@ -192,19 +192,14 @@ export function OwnerForm({ owner, organizationId, onCancel }: OwnerFormProps) {
 
         response = await createOrganizationOwner(createData);
         const { title, message } = handleBackendSuccess(response, "Proprietário adicionado com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
         onCancel();
       }
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao salvar proprietário. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao salvar proprietário. Tente novamente mais tarde." });
     } finally {
       setIsSubmitting(false);
     }
@@ -216,18 +211,13 @@ export function OwnerForm({ owner, organizationId, onCancel }: OwnerFormProps) {
     try {
       const response = await deleteOwner(owner.id);
       const { title, message } = handleBackendSuccess(response, "Proprietário excluído com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
       onCancel();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir proprietário. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir proprietário. Tente novamente mais tarde." });
     } finally {
       setIsDeleting(false);
     }

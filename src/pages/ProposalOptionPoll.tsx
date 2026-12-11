@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { ProposalOptionBallot } from "@/components/proposal/ProposalOptionBallot";
 import { handleBackendError } from "@/lib/error-handler";
 import { optionPollService, type GuestOptionPoll } from "@/services/proposal-option-polls.service";
@@ -35,7 +36,12 @@ function Poll({ id }: { id: string }) {
   });
 
   if (!poll) return <main className="p-6">
-    {query.isPending ? <p role="status">Carregando enquete…</p> : <div role="alert">
+    {query.isPending ? (
+      <div role="status" aria-busy="true" className="mx-auto max-w-xl space-y-3">
+        <span className="sr-only">Carregando enquete…</span>
+        {[0, 1, 2].map((item) => <Skeleton key={item} className="h-24 rounded-xl motion-reduce:animate-none" />)}
+      </div>
+    ) : <div role="alert">
       <p>Não foi possível abrir a enquete.</p><Button variant="outline" onClick={() => void query.refetch()}>Tentar novamente</Button>
     </div>}
   </main>;

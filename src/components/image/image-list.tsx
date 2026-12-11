@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { FilterList } from "@/components/filterList";
@@ -15,7 +16,6 @@ import { ImageListSkeleton } from "@/components/image/image-list-skeleton";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { Image } from "@/types/image";
 import { useImageStore } from "@/store/imageStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 
@@ -54,18 +54,13 @@ export function ImageList({
     try {
       const response = await deleteImage(imageId);
       const { title, message } = handleBackendSuccess(response, "Imagem excluída com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
       setImageToDelete(null);
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir imagem. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir imagem. Tente novamente mais tarde." });
     }
   };
 

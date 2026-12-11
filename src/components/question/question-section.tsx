@@ -1,9 +1,9 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Question } from "@/types/question";
 import { QuestionList } from "./question-list";
 import { QuestionListSkeleton } from "./question-list-skeleton";
 import { QuestionForm } from "./question-form";
 import { useQuestionStore } from "@/store/questionStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
@@ -45,7 +45,7 @@ export function QuestionSection({
           },
         });
         const { title, message } = handleBackendSuccess(response, "Pergunta atualizada com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
@@ -56,7 +56,7 @@ export function QuestionSection({
           venueId,
         });
         const { title, message } = handleBackendSuccess(response, "Pergunta criada com sucesso!");
-        showSuccessToast({
+        notifySuccess({
           title,
           description: message
         });
@@ -64,12 +64,7 @@ export function QuestionSection({
       setSelectedQuestion(undefined);
       onCancelCreate();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao salvar pergunta. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao salvar pergunta. Tente novamente mais tarde." });
     }
   };
 

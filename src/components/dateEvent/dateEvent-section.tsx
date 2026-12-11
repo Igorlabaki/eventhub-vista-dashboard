@@ -1,9 +1,9 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { DateEvent } from "@/types/dateEvent";
 import { DateEventList } from "@/components/dateEvent/dateEvent-list";
 import { DateEventListSkeleton } from "@/components/dateEvent/dateEvent-list-skeleton";
 import { DateEventForm } from "@/components/dateEvent/dateEvent-form";
 import { useDateEventStore } from "@/store/dateEventStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
@@ -69,21 +69,13 @@ export function DateEventSection({
         response,
         "Data salva com sucesso!"
       );
-      showSuccessToast({ title, description: message });
+      notifySuccess({ title, description: message });
 
       await fetchDateEvents(venueId, proposalId);
       setSelectedDateEvent(undefined);
       onCancelCreate();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao salvar data."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao salvar data." });
     }
   };
 
@@ -93,20 +85,12 @@ export function DateEventSection({
       await fetchDateEvents(venueId, proposalId);
       setSelectedDateEvent(undefined);
       onCancelCreate();
-      showSuccessToast({
+      notifySuccess({
         title: "Sucesso",
         description: "Data excluída com sucesso!",
       });
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao excluir data. Tente novamente mais tarde."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir data. Tente novamente mais tarde." });
     }
   };
 

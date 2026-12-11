@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState, useEffect } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import {
@@ -27,7 +28,6 @@ import { useOwnerStore } from "@/store/ownerStore";
 import { Venue } from "@/types/venue";
 import { Skeleton } from "@/components/ui/skeleton";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { FormLayout } from "@/components/ui/form-layout";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -510,20 +510,12 @@ export default function VenueSettings() {
         response,
         "Configurações atualizadas com sucesso!"
       );
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message,
       });
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao atualizar configurações. Tente novamente mais tarde."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao atualizar configurações. Tente novamente mais tarde." });
     } finally {
       setIsLoading(false);
     }
@@ -535,17 +527,10 @@ export default function VenueSettings() {
     try {
       setIsLoading(true);
       await deleteVenue(selectedVenue.id);
-      toast({
-        title: "Sucesso",
-        description: "Espaço excluído com sucesso",
-      });
+      notifySuccess({ title: "Sucesso", description: "Espaço excluído com sucesso" });
       navigate(`/organization/${selectedVenue.organizationId}/venues`);
     } catch (error) {
-      toast({
-        title: "Erro",
-        description: "Não foi possível excluir o espaço",
-        variant: "destructive",
-      });
+      notifyError(error, { title: "Erro", fallback: "Não foi possível excluir o espaço" });
     } finally {
       setIsLoading(false);
     }
@@ -1209,7 +1194,7 @@ export default function VenueSettings() {
                   void venueService.saveVenueLinks(selectedVenue.id, next).catch((error) => {
                     setLinkRows(previous);
                     const parsed = handleBackendError(error, "Não foi possível salvar as redes.");
-                    toast({ title: parsed.title, description: parsed.message, variant: "destructive" });
+                    notifyError(undefined, { fallback: "Não foi possível concluir. Tente novamente." });
                   });
                 }}
                 name={form.watch("name")}
@@ -1226,7 +1211,10 @@ export default function VenueSettings() {
                 }}
               />
             ) : (
-              <p className="text-sm text-gray-500">Carregando os links do espaço.</p>
+              <div role="status" aria-busy="true" className="space-y-3">
+                <span className="sr-only">Carregando os links do espaço.</span>
+                {[0, 1, 2].map((item) => <Skeleton key={item} className="h-12 motion-reduce:animate-none" />)}
+              </div>
             )}
             {form.formState.errors.links?.message && (
               <p className="text-sm text-red-600">{form.formState.errors.links.message}</p>

@@ -31,8 +31,8 @@ export const expenseService = {
   },
 
   async analysis(params: ExpenseAnalysisParams): Promise<ExpenseAnalysisResponse> {
-    const { venueId, year } = params;
-    const url = `/expense/analysis?venueId=${venueId}&year=${year}`;
+    const { venueId, year, month } = params;
+    const url = `/expense/analysis?venueId=${venueId}&year=${year}${month ? `&month=${month}` : ""}`;
     const response = await api.get(url);
     return response.data;
   },

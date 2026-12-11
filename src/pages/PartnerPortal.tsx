@@ -1,9 +1,9 @@
+import { notifySuccess } from "@/lib/user-feedback";
 import { useEffect, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { AlertCircle, BadgeCheck, Calendar, CheckCircle2, ClipboardList, Clock, Percent, Wallet } from "lucide-react";
 import { PartnerPublicCard } from "@/components/proposal/PartnerPublicCard";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { attachReferralCode } from "@/lib/referral-capture";
 import { publicVenueBudgetFormPath, publicVenueBudgetFormShareUrl } from "@/lib/public-venue-presentation";
 import { shouldResolvePublicLinksHost } from "@/lib/public-venue-links";
@@ -108,7 +108,7 @@ export function PartnerPortalView({ projection, onNext, loadingMore }: { project
     async function share() {
         const wrote = await copyIndication(shareUrl, (value) => navigator.clipboard.writeText(value));
         if (!wrote) return;
-        showSuccessToast({ title: "Link copiado", description: "O endereço está na área de transferência." });
+        notifySuccess({ title: "Link copiado", description: "O endereço está na área de transferência." });
     }
 
     return (

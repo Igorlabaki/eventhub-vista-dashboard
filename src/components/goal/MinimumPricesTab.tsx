@@ -4,11 +4,11 @@ import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
-import { useToast } from "@/hooks/use-toast";
-import { showSuccessToast } from "@/components/ui/success-toast";
-import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
+import { handleBackendSuccess } from "@/lib/error-handler";
 import { MinimumPricePeriod } from "@/types/minimumPricePeriod";
 import { UpdateVenueDTO, Venue } from "@/types/venue";
 import { useMinimumPricePeriodStore } from "@/store/minimumPricePeriodStore";
@@ -97,20 +97,17 @@ export function MinimumPricesTab({
   const [savingDefault, setSavingDefault] = useState(false);
   const { deletePeriod } = useMinimumPricePeriodStore();
   const { updateVenue, fetchVenueById } = useVenueStore();
-  const { toast } = useToast();
-
   const handleDelete = async () => {
     if (!toDelete) return;
     try {
       const response = await deletePeriod(toDelete.id);
       const { title, message } = handleBackendSuccess(response, "Faixa excluída com sucesso!");
-      showSuccessToast({ title, description: message });
+      notifySuccess({ title, description: message });
       setToDelete(null);
       setSelected(null);
       setShowForm(false);
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir a faixa.");
-      toast({ title, description: message, variant: "destructive" });
+      notifyError(error, { fallback: "Não foi possível excluir a faixa. Tente novamente." });
     }
   };
 
@@ -118,7 +115,7 @@ export function MinimumPricesTab({
     if (!venue || !userId) return;
     const minimumPrice = currencyToApi(defaultValue);
     if (!minimumPrice) {
-      toast({ title: "Valor inválido", description: "Informe o preço mínimo padrão.", variant: "destructive" });
+      notifyError(undefined, { title: "Valor inválido", fallback: "Informe o preço mínimo padrão." });
       return;
     }
     setSavingDefault(true);
@@ -126,11 +123,10 @@ export function MinimumPricesTab({
       const response = await updateVenue(venuePayload(venue, userId, minimumPrice));
       await fetchVenueById(venue.id);
       const { title, message } = handleBackendSuccess(response, "Preço mínimo padrão atualizado.");
-      showSuccessToast({ title, description: message });
+      notifySuccess({ title, description: message });
       setEditingDefault(false);
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao salvar o preço mínimo padrão.");
-      toast({ title, description: message, variant: "destructive" });
+      notifyError(error, { fallback: "Não foi possível salvar o preço mínimo padrão. Tente novamente." });
     } finally {
       setSavingDefault(false);
     }
@@ -189,7 +185,10 @@ export function MinimumPricesTab({
         showForm={showForm}
         list={
           isLoading ? (
-            <div className="text-center text-gray-500 py-8">Carregando faixas...</div>
+            <div role="status" aria-busy="true" className="space-y-3 py-4">
+              <span className="sr-only">Carregando faixas...</span>
+              {[0, 1, 2].map((item) => <Skeleton key={item} className="h-14 motion-reduce:animate-none" />)}
+            </div>
           ) : periods.length === 0 ? (
             <EmptyState
               hasEditPermission={canEdit}

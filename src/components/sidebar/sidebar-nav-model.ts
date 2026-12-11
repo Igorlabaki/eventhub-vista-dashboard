@@ -171,6 +171,8 @@ export interface PresentedNavItem {
   dialog?: SidebarDialog;
   /** Contador exibido ao lado do item. */
   badge?: number;
+  pending?: boolean;
+  disabled?: boolean;
 }
 
 export function presentNavItems(

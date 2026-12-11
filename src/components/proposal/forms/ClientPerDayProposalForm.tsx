@@ -1,6 +1,8 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { chosenServiceHours, SERVICE_HOURS_MESSAGE, serviceHourFieldError, stayEventHours } from "@/lib/event-duration";
-import { clearReferralAttempt, withReferralPayload } from "@/lib/referral-capture";
+import { clearReferralAttempt, referralOriginLocked, withReferralPayload } from "@/lib/referral-capture";
 import { proposalClientPath } from "@/lib/proposal-public-url";
+import { ServiceChoicesSkeleton } from "@/components/proposal/DashboardServiceChoices";
 import { useNavigate } from "react-router-dom";
 import { useForm, FormProvider } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -30,7 +32,7 @@ import {
   TrafficSource,
   CreateProposalPerDayDTO,
 } from "@/types/proposal";
-import { PROPOSAL_TYPE_OPTIONS, TRAFFIC_SOURCE_OPTIONS } from "./constants";
+import { LOCKED_REFERRAL_OPTION, PROPOSAL_TYPE_OPTIONS, TRAFFIC_SOURCE_OPTIONS } from "./constants";
 import { EVENT_CATEGORY_MESSAGE, EVENT_CATEGORY_OPTIONS } from "@/lib/event-category";
 import { useEffect, useState, type CSSProperties } from "react";
 import { PublicBudgetStepIndicator, PublicBudgetStepNav, PublicBudgetStepStage, publicBudgetActionMotion } from "./PublicBudgetFormSteps";
@@ -38,7 +40,6 @@ import { PublicServiceDetail } from "./PublicServiceDetail";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
 import { formatWhatsapp } from "@/lib/whatsapp-mask";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useServiceStore } from "@/store/serviceStore";
 import { NumericFormat } from "react-number-format";
 import PhoneInput from "react-phone-input-2";
@@ -109,6 +110,7 @@ export function ClientPerDayProposalForm({
   const [serviceHourErrors, setServiceHourErrors] = useState<Record<string, string>>({});
   const [step, setStep] = useState(0);
   const { toast } = useToast();
+  const originLocked = referralOriginLocked(typeof window === "undefined" ? "" : window.location.search);
 
   useEffect(() => {
     if (venueId) fetchServices(venueId);
@@ -138,7 +140,7 @@ export function ClientPerDayProposalForm({
       description: "",
       knowsVenue: false,
       type: category?.proposalType ?? ProposalType.EVENT,
-      trafficSource: TrafficSource.OTHER,
+      trafficSource: originLocked ? TrafficSource.SELLER : TrafficSource.OTHER,
       totalAmountInput: ""
     }
   });
@@ -233,7 +235,7 @@ export function ClientPerDayProposalForm({
         response,
         "Orçamento criado com sucesso!"
       );
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message,
       });
@@ -251,15 +253,7 @@ export function ClientPerDayProposalForm({
         onBack();
       }
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao criar orçamento. Tente novamente mais tarde."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao criar orçamento. Tente novamente mais tarde." });
       throw error; // Para o AsyncActionButton saber que houve erro
     }
   };
@@ -504,7 +498,7 @@ export function ClientPerDayProposalForm({
         <div>
           <FormLabel>Serviços</FormLabel>
           {isLoadingServices ? (
-            <div>Carregando serviços...</div>
+            <ServiceChoicesSkeleton />
           ) : (
             <div className="mt-2 flex flex-col gap-3">
               {[...(services || [])]
@@ -605,12 +599,12 @@ export function ClientPerDayProposalForm({
             <FormItem>
               <FormLabel>Onde nos achou?</FormLabel>
               <FormControl>
-                <Select value={field.value} onValueChange={field.onChange}>
+                <Select value={originLocked ? TrafficSource.SELLER : field.value} onValueChange={field.onChange} disabled={originLocked}>
                   <SelectTrigger>
                     <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
                   <SelectContent className="font-['Manrope',sans-serif]">
-                    {TRAFFIC_SOURCE_OPTIONS.map((source) => (
+                    {(originLocked ? [LOCKED_REFERRAL_OPTION] : TRAFFIC_SOURCE_OPTIONS).map((source) => (
                       <SelectItem key={source.value} value={source.value}>
                         {source.label}
                       </SelectItem>

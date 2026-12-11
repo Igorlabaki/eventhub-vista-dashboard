@@ -1,3 +1,4 @@
+import { notifyError } from "@/lib/user-feedback";
 import { useRef, useState } from "react";
 import { CreatePersonDTO, PersonType } from "@/types/person";
 import { useToast } from "@/hooks/use-toast";
@@ -77,11 +78,7 @@ export function usePersonSpreadsheetImport(options: {
         description: spreadsheetSavedMessage(decision.toSave.length, decision.overCap, decision.duplicates),
       });
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Não foi possível gravar a planilha. Nada foi gravado."
-      );
-      toast({ title, description: message, variant: "destructive" });
+      notifyError(error, { fallback: "Não foi possível gravar a planilha. Nada foi gravado." });
     } finally {
       importingRef.current = false;
       setImporting(false);

@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import * as React from "react"
 import { cn } from "@/lib/utils"
 import { FilterList } from "@/components/filterList"
@@ -17,7 +18,6 @@ import { Clause } from "@/types/clause"
 import { Button } from "@/components/ui/button"
 import { Plus } from "lucide-react"
 import { useClauseStore } from "@/store/clauseStore"
-import { showSuccessToast } from "@/components/ui/success-toast"
 import { useToast } from "@/hooks/use-toast"
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler"
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore"
@@ -57,18 +57,13 @@ export function ClauseList({
     try {
       const response = await deleteClause(clauseId);
       const { title, message } = handleBackendSuccess(response, "Cláusula excluída com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
       setClauseToDelete(null);
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir cláusula. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir cláusula. Tente novamente mais tarde." });
     }
   };
 

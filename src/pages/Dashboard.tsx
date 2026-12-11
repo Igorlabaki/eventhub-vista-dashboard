@@ -1,3 +1,4 @@
+import { notifyError } from "@/lib/user-feedback";
 import { useState, useEffect } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Plus, Building } from "lucide-react";
@@ -23,11 +24,7 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (error) {
-      toast({
-        title: "Erro",
-        description: error,
-        variant: "destructive",
-      });
+      notifyError(undefined, { fallback: "Não foi possível concluir. Tente novamente." });
       clearError();
     }
   }, [error, toast, clearError]);

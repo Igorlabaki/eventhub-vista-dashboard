@@ -1,3 +1,4 @@
+import { notifySuccess } from "@/lib/user-feedback";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -17,7 +18,6 @@ import { useContactStore } from "@/store/contactStore";
 import { useListFilterState } from "@/hooks/useListFilterState";
 import { settleCommittedText } from "@/lib/list-filter-text";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { publicVenueCrewShareUrl, publicVenuePartnerShareUrl } from "@/lib/public-venue-presentation";
 import { useVenueShareHost } from "@/lib/use-venue-share-host";
 import { useVenueStore } from "@/store/venueStore";
@@ -162,7 +162,7 @@ export default function VenueContacts() {
                           ? publicVenuePartnerShareUrl(houseName, shareHost)
                           : publicVenueCrewShareUrl(houseName, shareHost);
                         await navigator.clipboard.writeText(link);
-                        showSuccessToast({
+                        notifySuccess({
                           title: "Link copiado!",
                           description: `O link para cadastro de ${partnerLabel} foi copiado.`,
                         });

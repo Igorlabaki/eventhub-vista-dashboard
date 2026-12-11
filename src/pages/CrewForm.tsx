@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import React, { useState } from "react";
 import { Calendar } from "lucide-react";
 import { ProposalFooter } from "@/components/proposalFooter";
@@ -7,7 +8,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { Input } from "@/components/ui/input";
 import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendError } from "@/lib/error-handler";
 import PhoneInput from "react-phone-input-2";
@@ -76,17 +76,12 @@ export default function PartnerForm() {
       });
       setSuccess(true);
       form.reset();
-      showSuccessToast({
+      notifySuccess({
         title: "Cadastro realizado!",
         description: "Obrigado por se cadastrar como parceiro. Em breve entraremos em contato.",
       });
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao cadastrar parceiro. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao cadastrar parceiro. Tente novamente mais tarde." });
     } finally {
       setIsSubmitting(false);
     }

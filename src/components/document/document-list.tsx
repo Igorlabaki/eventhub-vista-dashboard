@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import * as React from "react";
 import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/EmptyState";
@@ -16,7 +17,6 @@ import { Document, DocumentType } from "@/types/document";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { useDocumentStore } from "@/store/documentStore";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
@@ -56,21 +56,13 @@ export function DocumentList({
         response,
         "Documento excluído com sucesso!"
       );
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message,
       });
       setDocumentToDelete(null);
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(
-        error,
-        "Erro ao excluir documento. Tente novamente mais tarde."
-      );
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao excluir documento. Tente novamente mais tarde." });
     }
   };
 

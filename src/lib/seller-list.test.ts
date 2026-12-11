@@ -41,6 +41,18 @@ describe("lista de vendedores", () => {
     expect(form).toBeGreaterThan(list);
   });
 
+  it("a edicao substitui a ficha e fecha ao sair", () => {
+    const page = readFileSync("src/pages/VenueSellers.tsx", "utf8");
+    const open = page.indexOf('onClick={() => setEditing(true)}>Editar vendedor</Button>');
+    const swap = page.indexOf("showForm={editing && canManage}");
+    expect(open).toBeGreaterThan(-1);
+    expect(swap).toBeGreaterThan(-1);
+    expect(page.indexOf("seller={current}")).toBeGreaterThan(swap);
+    expect(page).toContain("onCancel={() => setEditing(false)}");
+    expect(page).toContain("onSave={(item) => { setSeller(item); setEditing(false); }}");
+    expect(page).not.toContain("onSave={setSeller}");
+  });
+
   it("sem nome da casa o clique nao monta o link", () => {
     expect(sellerCadastroShareUrl(null, "venue-1", null)).toBeNull();
     expect(sellerCadastroShareUrl({ id: "outra", name: "AR756" }, "venue-1", null)).toBeNull();

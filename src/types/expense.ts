@@ -120,6 +120,7 @@ export interface ExpenseAnalysis {
 export interface ExpenseAnalysisParams {
   venueId?: string;
   year?: string | number;
+  month?: number;
 }
 
 export interface ExpenseAnalysisResponse {

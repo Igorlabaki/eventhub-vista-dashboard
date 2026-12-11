@@ -1,3 +1,4 @@
+import { notifyError } from "@/lib/user-feedback";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { Check, CircleCheck, CircleDashed, GripVertical, Link2, Loader2, Search } from "lucide-react";
@@ -5,6 +6,7 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { ErrorPage } from "@/components/ErrorPage";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { LinkTreeShareActions, VenueLinkShareActions } from "@/components/venue/LinkTreeShareActions";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
@@ -479,8 +481,7 @@ export default function VenueLinkTree() {
                 if (pending.current !== changes) return;
                 setRows(previous);
                 setSaveState("idle");
-                const { title, message } = handleBackendError(error, "Não foi possível salvar a ordem.");
-                toast({ title, description: message, variant: "destructive" });
+                notifyError(error, { fallback: "Não foi possível salvar a ordem." });
             },
         );
     };
@@ -514,8 +515,7 @@ export default function VenueLinkTree() {
                 changes.delete(kind);
                 setRows(previous);
                 setSaveState("idle");
-                const { title, message } = handleBackendError(error, "Não foi possível salvar o link.");
-                toast({ title, description: message, variant: "destructive" });
+                notifyError(error, { fallback: "Não foi possível salvar o link." });
             },
         );
     };
@@ -540,7 +540,12 @@ export default function VenueLinkTree() {
                     statsState={statsState}
                 />
             ) : (
-                <p className="text-sm text-muted-foreground">Carregando links...</p>
+                <div role="status" aria-busy="true" className="space-y-3">
+                    <span className="sr-only">Carregando links...</span>
+                    {Array.from({ length: 4 }, (_, index) => (
+                        <Skeleton key={index} className="h-14 motion-reduce:animate-none" />
+                    ))}
+                </div>
             )}
         </DashboardLayout>
     );

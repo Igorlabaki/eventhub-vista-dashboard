@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Skeleton } from "@/components/ui/skeleton";
 import { serviceArtworkUrl, serviceService } from "@/services/service.service";
 import type { ServiceArtwork } from "@/types/service";
 
@@ -51,6 +52,11 @@ function PrivateArtwork({ item, venueId, proposalId }: { item: ServiceArtwork; v
       target="_blank" rel="noreferrer" className="block underline">
       {item.mimeType === "image/webp" && <img src={url} alt="" className="mb-1 h-auto w-full rounded-md" />}
       {label}
-    </a> : <span>{label} · {failed ? "Prévia indisponível" : "Carregando…"}</span>}
+    </a> : failed ? <span>{label} · Prévia indisponível</span> : (
+      <span role="status" aria-busy="true" className="block">
+        <span className="sr-only">{label} · Carregando…</span>
+        <Skeleton className="h-24 w-full motion-reduce:animate-none" />
+      </span>
+    )}
   </li>;
 }

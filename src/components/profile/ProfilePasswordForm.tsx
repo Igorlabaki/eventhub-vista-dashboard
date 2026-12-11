@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import {
@@ -14,7 +15,6 @@ import { useForm } from "react-hook-form";
 import { useToast } from "@/components/ui/use-toast";
 import { useUserStore } from "@/store/userStore";
 import { AsyncActionButton } from "@/components/AsyncActionButton";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
 
 const updatePasswordSchema = z
@@ -55,11 +55,7 @@ export function ProfilePasswordForm({ onSuccess }: { onSuccess?: () => void }) {
   const handleSubmit = async (values: UpdatePasswordFormValues) => {
     try {
       if (!user?.id) {
-        toast({
-          title: "Usuário não encontrado",
-          description: "Não foi possível encontrar o usuário logado.",
-          variant: "destructive",
-        });
+        notifyError(undefined, { title: "Usuário não encontrado", fallback: "Não foi possível encontrar o usuário logado." });
         return;
       }
       const response = await updatePassword({
@@ -69,19 +65,14 @@ export function ProfilePasswordForm({ onSuccess }: { onSuccess?: () => void }) {
         confirmPassword: values.confirmPassword,
       });
       const { title, message } = handleBackendSuccess(response, "Senha atualizada com sucesso!");
-      showSuccessToast({
+      notifySuccess({
         title,
         description: message
       });
       passwordForm.reset();
       if (onSuccess) onSuccess();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao atualizar senha. Tente novamente mais tarde.");
-      toast({
-        title,
-        description: message,
-        variant: "destructive",
-      });
+      notifyError(error, { fallback: "Erro ao atualizar senha. Tente novamente mais tarde." });
     }
   };
 

@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import * as React from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -15,7 +16,6 @@ import {
 import { useGoalStore } from "@/store/goalStore";
 import { toast } from "@/components/ui/use-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { monthsList } from "./GoalsTab";
 import { useVenueStore } from "@/store/venueStore";
 
@@ -102,11 +102,10 @@ export function GoalForm({ goal, onCancel }: GoalFormProps) {
     try {
       const response = await deleteGoal(goal.id);
       const { title, message } = handleBackendSuccess(response, "Meta excluída com sucesso!");
-      showSuccessToast({ title, description: message });
+      notifySuccess({ title, description: message });
       onCancel();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao excluir meta. Tente novamente mais tarde.");
-      toast({ title, description: message, variant: "destructive" });
+      notifyError(error, { fallback: "Erro ao excluir meta. Tente novamente mais tarde." });
     } finally {
       setIsDeleting(false);
     }
@@ -152,16 +151,15 @@ export function GoalForm({ goal, onCancel }: GoalFormProps) {
           },
         });
         const { title, message } = handleBackendSuccess(response, "Meta atualizada com sucesso!");
-        showSuccessToast({ title, description: message });
+        notifySuccess({ title, description: message });
       } else {
         const response = await createGoal(payload);
         const { title, message } = handleBackendSuccess(response, "Meta criada com sucesso!");
-        showSuccessToast({ title, description: message });
+        notifySuccess({ title, description: message });
       }
       onCancel();
     } catch (error: unknown) {
-      const { title, message } = handleBackendError(error, "Erro ao salvar meta. Tente novamente mais tarde.");
-      toast({ title, description: message, variant: "destructive" });
+      notifyError(error, { fallback: "Erro ao salvar meta. Tente novamente mais tarde." });
     } finally {
       setIsSubmitting(false);
     }

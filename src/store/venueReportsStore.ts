@@ -174,28 +174,25 @@ export const useVenueReportsStore = create<VenueReportsStore>((set, get) => ({
     }
   },
 
-  fetchEventsTraffic: async ({ venueId, year }) => {
+  fetchEventsTraffic: async ({ venueId, year, month }) => {
     try {
       const currentState = get();
-      const cacheKey = `events_traffic_${venueId}_${year}`;
+      const cacheKey = `events_traffic_${venueId}_${year}_${month ?? "all"}`;
       const cachedData = currentState.cache[cacheKey];
       const now = Date.now();
 
-      // Se tiver cache válido, usa ele
       if (cachedData && (now - cachedData.timestamp) < CACHE_DURATION) {
         set({ trafficEventsData: cachedData.data });
         return;
       }
 
-      set({ isLoading: true, error: null });
-
-      const response = await venueService.getVenueTrafficCount({ 
-        venueId, 
-        year, 
-        approved: true 
+      const response = await venueService.getVenueTrafficCount({
+        venueId,
+        year,
+        approved: true,
+        month,
       });
 
-      // Atualiza o cache e o estado
       set({
         trafficEventsData: response.data,
         cache: {
@@ -205,37 +202,32 @@ export const useVenueReportsStore = create<VenueReportsStore>((set, get) => ({
             timestamp: now
           }
         },
-        isLoading: false
       });
     } catch (error) {
-      set({ 
+      set({
         error: error instanceof Error ? error.message : 'Erro ao carregar tráfego de eventos',
-        isLoading: false 
       });
     }
   },
 
-  fetchBudgetsTraffic: async ({ venueId, year }) => {
+  fetchBudgetsTraffic: async ({ venueId, year, month }) => {
     try {
       const currentState = get();
-      const cacheKey = `budgets_traffic_${venueId}_${year}`;
+      const cacheKey = `budgets_traffic_${venueId}_${year}_${month ?? "all"}`;
       const cachedData = currentState.cache[cacheKey];
       const now = Date.now();
 
-      // Se tiver cache válido, usa ele
       if (cachedData && (now - cachedData.timestamp) < CACHE_DURATION) {
         set({ trafficBudgetsData: cachedData.data });
         return;
       }
 
-      set({ isLoading: true, error: null });
-
-      const response = await venueService.getVenueTrafficCount({ 
-        venueId, 
-        year, 
+      const response = await venueService.getVenueTrafficCount({
+        venueId,
+        year,
+        month,
       });
 
-      // Atualiza o cache e o estado
       set({
         trafficBudgetsData: response.data,
         cache: {
@@ -245,12 +237,10 @@ export const useVenueReportsStore = create<VenueReportsStore>((set, get) => ({
             timestamp: now
           }
         },
-        isLoading: false
       });
     } catch (error) {
       set({ 
-        error: error instanceof Error ? error.message : 'Erro ao carregar tráfego de orçamentos',
-        isLoading: false 
+        error: error instanceof Error ? error.message : 'Erro ao carregar tráfego de orçamentos', 
       });
     }
   }

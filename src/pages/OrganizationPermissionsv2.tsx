@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import * as z from "zod";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { useEffect, useState } from "react";
@@ -17,7 +18,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { showSuccessToast } from "@/components/ui/success-toast";
 import { toast } from "@/components/ui/use-toast";
 import { ArrowLeft, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -128,16 +128,12 @@ export default function OrganizationPermissionsV2() {
   const handleDeleteUserOrganization = async (userOrganization) => {
     try {
       await deleteUserOrganization(userOrganization.id);
-      showSuccessToast({
+      notifySuccess({
         title: "Usuário removido",
         description: "O usuário foi removido com sucesso da organização.",
       });
     } catch (error) {
-      toast({
-        title: "Erro",
-        description: "Ocorreu um erro ao remover o usuário.",
-        variant: "destructive",
-      });
+      notifyError(error, { title: "Erro", fallback: "Ocorreu um erro ao remover o usuário." });
     }
   };
 

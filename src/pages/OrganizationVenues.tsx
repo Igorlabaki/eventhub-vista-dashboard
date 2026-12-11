@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState, useEffect } from "react";
 import { useParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -42,11 +43,7 @@ export default function OrganizationVenues() {
 
   const handleUpdateOrganization = (values: { name: string }) => {
     if (!organizationId) {
-      toast({
-        title: "Erro",
-        description: "ID da organização não encontrado",
-        variant: "destructive",
-      });
+      notifyError(undefined, { title: "Erro", fallback: "ID da organização não encontrado" });
       return;
     }
 
@@ -55,10 +52,7 @@ export default function OrganizationVenues() {
       {
         onSuccess: () => {
           setEditDialogOpen(false);
-          toast({
-            title: "Sucesso",
-            description: "Nome da organização atualizado com sucesso",
-          });
+          notifySuccess({ title: "Sucesso", description: "Nome da organização atualizado com sucesso" });
         },
       }
     );
