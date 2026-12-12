@@ -20,6 +20,7 @@ import { useVenueStore } from "@/store/venueStore";
 import { AppLoadingScreen } from "@/components/ui/AppLoadingScreen";
 import { PartnerPublicCard } from "@/components/proposal/PartnerPublicCard";
 import { Textarea } from "@/components/ui/textarea";
+import { PARTNER_LOGO_TYPE_MESSAGE, preparePartnerLogo } from "@/lib/partner-logo";
 
 const partnerFormSchema = z.object({
   name: z.string().min(1, "Nome é obrigatório"),
@@ -45,6 +46,8 @@ export default function PartnerForm() {
   const [success, setSuccess] = useState(false);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
+  const logoTask = React.useRef<Promise<{ ok: true; file: File } | { ok: false; message: string }> | null>(null);
+  const logoInput = React.useRef<HTMLInputElement>(null);
 
   const form = useForm<PartnerFormValues>({
     resolver: zodResolver(partnerFormSchema),
@@ -99,14 +102,25 @@ export default function PartnerForm() {
     setIsSubmitting(true);
     setSuccess(false);
     try {
+      let file = logoFile ?? undefined;
+      if (logoTask.current) {
+        const prepared = await logoTask.current;
+        if (!prepared.ok) {
+          notifyError(undefined, { title: "Logo", fallback: prepared.message });
+          return;
+        }
+        file = prepared.file;
+      }
       await createContact({
         ...data,
         description: data.description?.trim() ?? "",
         type: ContactType.SUPPLIER,
         venueId: id,
-      }, logoFile ?? undefined);
+      }, file);
       setSuccess(true);
       setLogoFile(null);
+      logoTask.current = null;
+      if (logoInput.current) logoInput.current.value = "";
       form.reset();
       notifySuccess({
         title: "Cadastro realizado!",
@@ -292,17 +306,37 @@ export default function PartnerForm() {
                 <label className="text-sm font-medium leading-none" htmlFor="partner-logo">Logo</label>
                 <input
                   id="partner-logo"
+                  ref={logoInput}
                   type="file"
                   accept="image/jpeg,image/png,image/webp,image/gif"
                   className="block w-full text-sm"
                   onChange={(event) => {
-                    const next = event.target.files?.[0] ?? null;
-                    if (next && !["image/jpeg", "image/png", "image/webp", "image/gif"].includes(next.type)) {
-                      notifyError(undefined, { title: "Logo", fallback: "A logo precisa ser uma imagem" });
-                      event.target.value = "";
+                    const input = event.target;
+                    const next = input.files?.[0] ?? null;
+                    if (!next) {
+                      logoTask.current = null;
+                      setLogoFile(null);
                       return;
                     }
-                    setLogoFile(next);
+                    const task = preparePartnerLogo(next);
+                    logoTask.current = task;
+                    task.then((prepared) => {
+                      if (logoTask.current !== task) return;
+                      if (!prepared.ok) {
+                        notifyError(undefined, { title: "Logo", fallback: prepared.message });
+                        input.value = "";
+                        logoTask.current = null;
+                        setLogoFile(null);
+                        return;
+                      }
+                      setLogoFile(prepared.file);
+                    }).catch(() => {
+                      if (logoTask.current !== task) return;
+                      notifyError(undefined, { title: "Logo", fallback: PARTNER_LOGO_TYPE_MESSAGE });
+                      input.value = "";
+                      logoTask.current = null;
+                      setLogoFile(null);
+                    });
                   }}
                 />
               </div>
