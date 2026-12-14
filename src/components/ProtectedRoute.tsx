@@ -11,6 +11,9 @@ import { AppLoadingScreen } from "@/components/ui/AppLoadingScreen";
 import { DashboardLayout } from "./DashboardLayout";
 import AccessDenied from "./accessDenied";
 import { PanelRouteGateInput, panelRouteGate } from "./panel-route-gate";
+import { userVenuePermissionService } from "@/services/userVenuePermissions.service";
+import { queryClient } from "@/lib/query-client";
+import { notifyError } from "@/lib/user-feedback";
 
 interface ProtectedRouteProps {
   children: JSX.Element;
@@ -70,6 +73,58 @@ export function ProtectedRoute({ children, requiredPermission }: ProtectedRouteP
   const proposalId = useMemo(() => pathname.match(/^\/proposal\/([^/]+)/)?.[1] ?? null, [pathname]);
   const venueId = useMemo(() => pathname.match(/^\/venue\/([^/]+)/)?.[1] ?? null, [pathname]);
   const organizationId = useMemo(() => pathname.match(/^\/organization\/([^/]+)/)?.[1] ?? null, [pathname]);
+  const activeVenueId = venueId ?? (proposalId && currentProposal?.id === proposalId ? currentProposal.venueId : null);
+  const activeOrganizationId = selectedVenue && selectedVenue.id === activeVenueId ? selectedVenue.organizationId : null;
+
+  useEffect(() => {
+    if (!activeVenueId || !userId) return;
+    let mounted = true;
+    let request = 0;
+    const onRevoked = (event: Event) => {
+      if (!mounted || (event as CustomEvent<string>).detail !== activeVenueId) return;
+      mounted = false;
+      useVenueStore.getState().forgetVenueAccess(activeVenueId);
+      useUserVenuePermissionStore.getState().setCurrentUserVenuePermission(null);
+      const proposalStore = useProposalStore.getState();
+      const proposalIds = new Set([proposalStore.currentProposal, ...proposalStore.proposals, ...proposalStore.events]
+        .filter((proposal) => proposal?.venueId === activeVenueId)
+        .map((proposal) => proposal.id));
+      proposalStore.forgetVenueProposals(activeVenueId);
+      const privateCache = { predicate: (query: { queryKey: readonly unknown[] }) =>
+        query.queryKey.some((part) => typeof part === "string" && (part === activeVenueId || proposalIds.has(part))),
+      };
+      void queryClient.cancelQueries(privateCache);
+      queryClient.removeQueries(privateCache);
+      if (activeOrganizationId) {
+        void useVenueStore.getState().fetchVenues({ organizationId: activeOrganizationId, userId }).catch(() => undefined);
+      }
+      notifyError(new Error("Você não tem mais acesso a esta casa."), { fallback: "Você não tem mais acesso a esta casa." });
+      navigate(activeOrganizationId ? `/organization/${activeOrganizationId}/venues` : "/dashboard", { replace: true });
+    };
+    const revalidate = async () => {
+      if (!activeOrganizationId) return;
+      const current = ++request;
+      try {
+        const result = await userVenuePermissionService.getUserVenuePermission({
+          venueId: activeVenueId, organizationId: activeOrganizationId, userId,
+        });
+        const old = useUserVenuePermissionStore.getState().currentUserVenuePermission;
+        if (mounted && current === request && old?.venueId === activeVenueId && old.permissions !== result.data.permissions) {
+          useUserVenuePermissionStore.getState().setCurrentUserVenuePermission(result.data);
+        }
+      } catch {
+        // A resposta de revogação é tratada pelo evento do cliente HTTP.
+      }
+    };
+    window.addEventListener("eventhub:venue-access-revoked", onRevoked);
+    window.addEventListener("focus", revalidate);
+    void revalidate();
+    return () => {
+      mounted = false;
+      window.removeEventListener("eventhub:venue-access-revoked", onRevoked);
+      window.removeEventListener("focus", revalidate);
+    };
+  }, [activeVenueId, activeOrganizationId, navigate, userId]);
 
   useEffect(() => {
     if (!isAuthenticated) {

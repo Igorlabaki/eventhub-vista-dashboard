@@ -43,6 +43,7 @@ export enum Permissions {
             VIEW_VENUE_EXPENSES = "VIEW_VENUE_EXPENSES",
             VIEW_VENUE_PROPOSALS = "VIEW_VENUE_PROPOSALS",
             VIEW_VENUE_PERMISSIONS = "VIEW_VENUE_PERMISSIONS",
+            MANAGE_VENUE_ACCESS = "MANAGE_VENUE_ACCESS",
             VIEW_VENUE_NOTIFICATIONS = "VIEW_VENUE_NOTIFICATIONS",
             VIEW_VENUE_CONFIG = "VIEW_VENUE_CONFIG",
 
@@ -151,6 +152,7 @@ export const venueEditPermissions: PermissionItem[] = [
     { enum: Permissions.EDIT_VENUE_AMENITIES, display: "Características" },
     { enum: Permissions.EDIT_VENUE_PHOTOS, display: "Fotos" },
     { enum: Permissions.EDIT_VENUE_CONTACTS, display: "Contatos" },
+    { enum: Permissions.MANAGE_VENUE_ACCESS, display: "Gerenciar acessos" },
     { enum: Permissions.MANAGE_PARTNERS, display: "Parceiros" },
     { enum: Permissions.MANAGE_VENUE_SELLERS, display: "Gerir vendedores" },
     { enum: Permissions.PAY_SELLER_COMMISSION, display: "Dar baixa de vendedor" },

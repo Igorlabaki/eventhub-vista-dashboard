@@ -1,4 +1,4 @@
-import { api } from '@/lib/axios';
+import { api, isPublicRoute } from '@/lib/axios';
 import { 
   CreateProposalPerPersonDTO, 
   CreateProposalPerDayDTO,
@@ -144,7 +144,8 @@ export const proposalService = {
   },
 
   getProposalById: async (proposalId: string) => {
-    const response = await api.get<ProposalByIdResponse>(`/proposal/byId/${proposalId}`);
+    const destination = isPublicRoute() ? "byId" : "private";
+    const response = await api.get<ProposalByIdResponse>(`/proposal/${destination}/${encodeURIComponent(proposalId)}`);
     return response.data;
   },
 

@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { ClipboardList } from "lucide-react";
 import { SectionedNav } from "@/components/sidebar/SectionedNav";
 import { PreparationDetailBody, PreparationGeneral } from "@/components/proposal/PreparationPanels";
-import { applyConflictToDrafts, confirmationPhrase, preparationNavItems } from "@/lib/event-preparation-nav";
+import { applyConflictToDrafts, confirmationPhrase, preparationEntryPath, preparationNavItems } from "@/lib/event-preparation-nav";
 import { serviceCommercialBlocks } from "@/lib/service-commercial-blocks";
 import type { PreparationServiceView } from "@/services/event-preparation.service";
 
@@ -84,6 +84,17 @@ describe("navegação da preparação", () => {
   });
 });
 
+describe("entrada da preparação", () => {
+  it("abre o primeiro serviço pendente e, sem pendência, o primeiro da lista", () => {
+    expect(preparationEntryPath([
+      { serviceId: "limpeza", pending: false },
+      { serviceId: "recepcao", pending: true },
+    ])).toBe("/preparacao/recepcao");
+    expect(preparationEntryPath([{ serviceId: "limpeza", pending: false }])).toBe("/preparacao/limpeza");
+    expect(preparationEntryPath([])).toBeNull();
+  });
+});
+
 describe("página da preparação", () => {
   const service: PreparationServiceView = {
     serviceId: "srv-1",
@@ -142,6 +153,32 @@ describe("página da preparação", () => {
     expect(html).not.toContain("Confirmar equipe");
     expect(html).not.toContain("Cadastrar parceiro");
     expect(applyConflictToDrafts({ sexta: ["ana"] }, [{ dateEventId: "sexta", contactIds: ["bia"] }])).toEqual({ sexta: ["bia"] });
+  });
+
+  it("edição mostra busca, grupos, salvar e confirmar sem repetir o botão do grupo", () => {
+    const html = renderToStaticMarkup(
+      <PreparationDetailBody
+        service={service}
+        drafts={{ sexta: ["ana"], sabado: ["ana"] }}
+        contacts={[{ id: "ana", name: "Ana", type: "TEAM_MEMBER" }, { id: "bia", name: "Bia", type: "SUPPLIER" }]}
+        canEdit
+        canCreate
+        conflict={null}
+        onToggle={() => undefined}
+        onSave={() => undefined}
+        onConfirmGroup={() => undefined}
+        onCreate={() => undefined}
+      />,
+    );
+    expect(html).toContain("Quem vai fazer este serviço?");
+    expect(html).toContain("1 de 2 datas confirmadas");
+    expect(html).toContain("Buscar pessoa");
+    expect(html).toContain("Equipe");
+    expect(html).toContain("Parceiros");
+    expect(html).toContain("Salvar");
+    expect(html).toContain("Confirmar equipe:");
+    expect(html).not.toContain(">Confirmar equipe<");
+    expect(html).not.toContain("Cadastrar parceiro");
   });
 });
 

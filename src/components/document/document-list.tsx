@@ -67,7 +67,9 @@ export function DocumentList({
   };
 
   const handleView = (document: Document) => {
-    window.open(document.imageUrl, "_blank");
+    void viewVenueFile(document.imageUrl).catch((error) => {
+      notifyError(error, { fallback: "Não foi possível abrir o documento." });
+    });
   };
 
   if (isLoading) {
@@ -183,3 +185,4 @@ export function DocumentList({
     </div>
   );
 }
+import { viewVenueFile } from "@/lib/venue-file";

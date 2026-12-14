@@ -54,6 +54,7 @@ describe("sidebar por secoes", () => {
       "Fotos",
       "Apresentação",
       "Link tree",
+      "Usuários e acessos",
     ]);
     expect(venueSections.flatMap((section) => section.items).some((item) => item.title === "Configurações")).toBe(false);
     expect(itemHref("/venue/ar756", venueSettingsItem.path)).toBe("/venue/ar756/settings");
@@ -69,6 +70,14 @@ describe("sidebar por secoes", () => {
     expect(visible.map((section) => section.id)).toEqual(["dia-a-dia", "a-casa"]);
     expect(visible[0].items.map((item) => item.title)).toEqual(["Visão Geral"]);
     expect(visible[1].items.map((item) => item.title)).toEqual(["Regras"]);
+  });
+
+  it("mostra gestão de acessos na sidebar da casa somente com a permissão de gestão", () => {
+    const viewOnly = visibleSections(venueSections, allow(Permissions.VIEW_VENUE_PERMISSIONS));
+    expect(flatNavItems(viewOnly)).toEqual([]);
+    const management = visibleSections(venueSections, allow(Permissions.MANAGE_VENUE_ACCESS));
+    expect(management.map((section) => section.id)).toEqual(["a-casa"]);
+    expect(flatNavItems(management)).toMatchObject([{ title: "Usuários e acessos", path: "/access-users" }]);
   });
 
   it("no espaco recolhido mostra so o dia a dia", () => {
@@ -197,6 +206,7 @@ describe("sidebar por secoes", () => {
       "Link tree",
       "Apresentação",
       "Características",
+      "Usuários e acessos",
     ]);
     expect(ordered(proposalSections, "orcamento")).toEqual(["Editar", "Visão Geral", "Ver Histórico"]);
     expect(ordered(proposalSections, "falar-com-o-cliente")).toEqual([

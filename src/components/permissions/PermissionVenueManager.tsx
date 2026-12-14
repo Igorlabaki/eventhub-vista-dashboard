@@ -2,7 +2,6 @@ import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import * as React from "react";
 import { ArrowLeft, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
 import {
   Table,
@@ -13,13 +12,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Switch } from "@/components/ui/switch";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { useQuery } from "@tanstack/react-query";
+import { PermissionFunctionSelect } from "@/components/permissions/PermissionFunctionSelect";
+import { permissionFunctionService } from "@/services/permission-function.service";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCreateUserPermissionMutations } from "@/hooks/permissions/mutation/create";
 import { useUpdateUserPermissionMutations } from "@/hooks/permissions/mutation/update";
@@ -83,6 +78,13 @@ export function PermissionVenueManager({
 
   // Estado que controla o papel do usuário (admin/user)
   const [role, setRole] = React.useState<string>(initialRole);
+  const [functionChoice, setFunctionChoice] = React.useState("custom");
+  const functionsQuery = useQuery({
+    queryKey: ["permission-function", organizationId],
+    queryFn: () => permissionFunctionService.list(organizationId || ""),
+    enabled: Boolean(organizationId),
+  });
+  const functions = functionsQuery.data ?? [];
 
   // Estado para armazenar as permissões temporárias
   const [tempPermissions, setTempPermissions] =
@@ -99,30 +101,16 @@ export function PermissionVenueManager({
 
   // Função que verifica se o usuário possui uma permissão específica
   const hasPermission = (permissionKey: string): boolean => {
-    const exactMatch = tempPermissions.some((p) => p === permissionKey);
-    const partialMatch = tempPermissions.some((p) => p.includes(permissionKey));
-    return exactMatch || partialMatch;
+    return tempPermissions.some((permissions) => permissions.split(",").some((permission) => permission.trim() === permissionKey));
   };
 
   // Função que gerencia a mudança de papel do usuário
-  const handleRoleChange = (newRole: string) => {
-    setRole(newRole);
-    if (newRole === "admin") {
-      // Se for admin, concede todas as permissões
-      const allPermissions = [
-        ...generalPermissions.map((p) => p.enum),
-        ...venueViewPermissions.map((p) => p.enum),
-        ...venueEditPermissions.map((p) => p.enum),
-        ...proposalViewPermissions.map((p) => p.enum),
-        ...proposalEditPermissions.map((p) => p.enum),
-        /*         ...organizationPermissions.map((p) => p.enum),
-        ...organizationEditPermissions.map((p) => p.enum), */
-      ];
-      setTempPermissions(allPermissions);
-    } else {
-      // Se for user, remove todas as permissões
-      setTempPermissions([]);
-    }
+  const chooseFunction = (next: string) => {
+    setFunctionChoice(next);
+    if (next === "custom") return;
+    const picked = functions.find((item) => item.id === next);
+    setRole(picked?.name ?? role);
+    setTempPermissions(picked?.permissions ?? []);
   };
 
   // Função que alterna uma permissão específica
@@ -182,7 +170,8 @@ export function PermissionVenueManager({
                   <div className="flex justify-center">
                     <Switch
                       checked={isEnabled}
-                      onCheckedChange={() => hasEditPermission() && togglePermission(permission.enum)}
+                      disabled={functionChoice !== "custom" || !hasEditPermission()}
+                      onCheckedChange={() => functionChoice === "custom" && hasEditPermission() && togglePermission(permission.enum)}
                       className="data-[state=checked]:bg-primary"
                     />
                   </div>
@@ -197,6 +186,12 @@ export function PermissionVenueManager({
 
   const handleSave = async () => {
     try {
+      if (functionChoice !== "custom") {
+        await permissionFunctionService.apply(venueId, userId, functionChoice, "organization");
+        notifySuccess({ title: "Função concedida!", description: "As permissões da função foram gravadas no vínculo." });
+        onGoBack();
+        return;
+      }
       const flatPermissions = tempPermissions;
 
       if (userVenuePermissionId && userVenuePermissionId !== "") {
@@ -288,30 +283,11 @@ export function PermissionVenueManager({
 
         <div className="mt-4 w-full mx-auto flex justify-center md:justify-start">
           <div className="flex items-center gap-4">
-            <Label className="text-sm font-medium">Papel do usuário:</Label>
-            {
-              hasEditPermission() ?
-              <Select
-              value={role}
-              onValueChange={(value) => {
-                handleRoleChange(value);
-              }}
-            >
-              <SelectTrigger className="w-[180px]">
-                <SelectValue placeholder="Selecione o papel" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="admin">Admin</SelectItem>
-                <SelectItem value="user">User</SelectItem>
-              </SelectContent>
-            </Select>
-              :
-              <div className="w-[180px]">
-                <p className="text-sm font-medium">
-                  {role}
-                </p>
-              </div>
-            }
+            {hasEditPermission() ? (
+              <PermissionFunctionSelect functions={functions} value={functionChoice} onChange={chooseFunction} />
+            ) : (
+              <p className="text-sm font-medium">{role}</p>
+            )}
             
           </div>
         </div>

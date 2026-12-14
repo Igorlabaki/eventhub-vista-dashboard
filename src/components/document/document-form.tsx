@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
+import { useVenueFilePreview } from "@/lib/venue-file";
 import { FormLayout } from "@/components/ui/form-layout";
 import {
   FormField,
@@ -42,6 +43,7 @@ export function DocumentForm({ document, proposalId, onSubmit, onUpdate, onDelet
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [preview, setPreview] = useState<string | null>(document?.imageUrl || null);
+  const previewUrl = useVenueFilePreview(preview);
 
   const formSchema = z.object({
     title: z.string().min(1, "Título é obrigatório"),
@@ -187,19 +189,19 @@ export function DocumentForm({ document, proposalId, onSubmit, onUpdate, onDelet
                 required={!isEditing}
               />
             </FormControl>
-            {preview && (
+            {previewUrl && (
               <div className="mt-2">
                 {form.watch("fileType") === DocumentType.IMAGE ? (
                   <img
-                    src={preview}
+                    src={previewUrl}
                     alt="Preview"
                     className="max-h-40 rounded border shadow"
                     style={{ cursor: 'pointer' }}
-                    onClick={() => window.open(preview, '_blank')}
+                    onClick={() => window.open(previewUrl, "_blank", "noopener,noreferrer")}
                   />
                 ) : (
                   <a
-                    href={preview}
+                    href={previewUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="text-blue-600 hover:underline"

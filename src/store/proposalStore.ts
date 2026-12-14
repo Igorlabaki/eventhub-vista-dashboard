@@ -30,6 +30,7 @@ interface ProposalStore {
   setProposals: (proposals: Proposal[]) => void;
   setEvents: (events: Proposal[]) => void;
   setCurrentProposal: (proposal: Proposal | null) => void;
+  forgetVenueProposals: (venueId: string) => void;
   fetchProposals: (params: ListProposalParams) => Promise<void>;
   fetchEvents: (params: ListProposalParams) => Promise<void>;
   fetchProposalById: (proposalId: string) => Promise<Proposal>;
@@ -68,6 +69,8 @@ async function proposalAfterUpdate(updated: Proposal, previous: Proposal | null)
   };
 }
 
+let venueRevocationVersion = 0;
+
 export const useProposalStore = create<ProposalStore>((set, get) => ({
   proposals: [],
   events: [],
@@ -85,17 +88,35 @@ export const useProposalStore = create<ProposalStore>((set, get) => ({
   setProposals: (proposals) => set({ proposals }),
   setEvents: (events) => set({ events }),
   setCurrentProposal: (proposal) => set({ currentProposal: proposal }),
+  forgetVenueProposals: (venueId) => {
+    venueRevocationVersion++;
+    set((state) => ({
+      currentProposal: state.currentProposal?.venueId === venueId ? null : state.currentProposal,
+      proposals: state.proposals.filter((proposal) => proposal.venueId !== venueId),
+      events: state.events.filter((event) => event.venueId !== venueId),
+      proposalListSummary: null,
+      proposalListPagination: null,
+      eventListSummary: null,
+      eventListPagination: null,
+      isLoading: false,
+      isLoadingProposals: false,
+      isLoadingEvents: false,
+    }));
+  },
   
   fetchProposals: async (params) => {
+    const version = venueRevocationVersion;
     set({ isLoadingProposals: true, proposalListError: null });
     try {
       const response = await proposalService.listProposals(params);
+      if (version !== venueRevocationVersion) return;
       set({
         proposals: response.data.proposalList,
         proposalListPagination: response.pagination ?? null,
         proposalListSummary: response.data.summary ?? null,
       });
     } catch (err: unknown) {
+      if (version !== venueRevocationVersion) return;
       const error = err as ApiError;
       set({
         proposalListError: error?.response?.data?.message || "Não foi possível carregar as propostas.",
@@ -104,20 +125,23 @@ export const useProposalStore = create<ProposalStore>((set, get) => ({
         proposalListSummary: null,
       });
     } finally {
-      set({ isLoadingProposals: false });
+      if (version === venueRevocationVersion) set({ isLoadingProposals: false });
     }
   },
 
   fetchEvents: async (params) => {
+    const version = venueRevocationVersion;
     set({ isLoadingEvents: true, eventListError: null });
     try {
       const response = await proposalService.listProposals({ ...params, approved: true });
+      if (version !== venueRevocationVersion) return;
       set({
         events: response.data.proposalList,
         eventListPagination: response.pagination ?? null,
         eventListSummary: response.data.summary ?? null,
       });
     } catch (err: unknown) {
+      if (version !== venueRevocationVersion) return;
       const error = err as ApiError;
       set({
         eventListError: error?.response?.data?.message || "Não foi possível carregar os eventos.",
@@ -126,24 +150,27 @@ export const useProposalStore = create<ProposalStore>((set, get) => ({
         eventListSummary: null,
       });
     } finally {
-      set({ isLoadingEvents: false });
+      if (version === venueRevocationVersion) set({ isLoadingEvents: false });
     }
   },
 
   fetchProposalById: async (proposalId) => {
+    const version = venueRevocationVersion;
     set({ isLoading: true, error: null });
     try {
       const response = await proposalService.getProposalById(proposalId);
+      if (version !== venueRevocationVersion) return;
       set({ currentProposal: response.data });
       return response.data;
     } catch (err: unknown) {
+      if (version !== venueRevocationVersion) return;
       const error = err as ApiError;
       set({ 
         error: error?.response?.data?.message || "Não foi possível carregar a proposta.",
         currentProposal: null 
       });
     } finally {
-      set({ isLoading: false });
+      if (version === venueRevocationVersion) set({ isLoading: false });
     }
   },
 
@@ -306,4 +333,4 @@ export const useProposalStore = create<ProposalStore>((set, get) => ({
   })),
   
   clearError: () => set({ error: null }),
-})); 
+}));

@@ -37,7 +37,7 @@ function percent(bps: number | null): string {
     return `${(bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
 }
 
-export function indicationShareUrl(projection: PortalProjection, pageOrigin?: string | null): string {
+export function indicationShareUrl(projection: Pick<PortalProjection, "venue" | "publicCode">, pageOrigin?: string | null): string {
     const venueHost = projection.venue.host?.trim() ?? "";
     if (shouldResolvePublicLinksHost(venueHost)) {
         return publicVenueBudgetFormShareUrl(projection.venue.name, venueHost, projection.publicCode);
@@ -59,7 +59,7 @@ function pageOriginOf(value: string | null | undefined): string {
     }
 }
 
-function PartnerPortalShell({ children }: { children: ReactNode }) {
+export function PartnerPortalShell({ children }: { children: ReactNode }) {
     return (
         <div className="min-h-screen bg-eventhub-background">
             <div className="flex h-16 items-center px-4">
@@ -101,7 +101,12 @@ function summaryValue(projection: PortalProjection, card: (typeof SUMMARY_CARDS)
     return card.money ? money(String(value)) : String(value);
 }
 
-export function PartnerPortalView({ projection, onNext, loadingMore }: { projection: PortalProjection; onNext?: () => void; loadingMore?: boolean }) {
+export function PartnerPortalView({ projection, onNext, loadingMore, loadingMoreFallback }: {
+    projection: PortalProjection;
+    onNext?: () => void;
+    loadingMore?: boolean;
+    loadingMoreFallback?: ReactNode;
+}) {
     const shareUrl = indicationShareUrl(projection, typeof window === "undefined" ? null : window.location.origin);
     const role = [projection.profile.role, projection.profile.category].filter(Boolean).join(" · ");
 
@@ -150,9 +155,14 @@ export function PartnerPortalView({ projection, onNext, loadingMore }: { project
                     </li>
                 ))}
             </ul>
-            {onNext && projection.nextCursor && <button type="button" className="rounded-md border bg-white p-2" onClick={onNext} disabled={loadingMore}>
-                {loadingMore ? "Carregando…" : "Carregar mais orçamentos"}
-            </button>}
+            {onNext && projection.nextCursor && (
+                <>
+                    {loadingMore && loadingMoreFallback}
+                    <button type="button" className="rounded-md border bg-white p-2" onClick={onNext} disabled={loadingMore}>
+                        {loadingMore && !loadingMoreFallback ? "Carregando…" : "Carregar mais orçamentos"}
+                    </button>
+                </>
+            )}
             <section className="flex flex-col gap-3 rounded-2xl border bg-white px-5 py-4">
                 <CopyLinkButton className="w-full" onClick={() => void share()}>Copiar indicação</CopyLinkButton>
                 <label className="flex flex-col gap-1 text-sm">

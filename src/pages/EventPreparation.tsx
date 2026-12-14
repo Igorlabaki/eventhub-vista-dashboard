@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Navigate, useParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
+import { Button } from "@/components/ui/button";
 import { ContactForm } from "@/components/contact/contact-form";
 import { PreparationDetailBody, PreparationGeneral } from "@/components/proposal/PreparationPanels";
 import { ServiceRevisionEditor } from "@/components/proposal/ServiceRevisionEditor";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { applyConflictToDrafts } from "@/lib/event-preparation-nav";
+import { applyConflictToDrafts, preparationEntryPath } from "@/lib/event-preparation-nav";
 import { proposalClientPath } from "@/lib/proposal-public-url";
 import { useContactStore } from "@/store/contactStore";
 import { PreparationConflictError, useEventPreparationStore } from "@/store/eventPreparationStore";
@@ -31,9 +32,11 @@ export function EventPreparationPage() {
   const { id } = useParams<{ id: string }>();
   const { proposal, view } = usePreparationProposal(id);
   const { selectedVenue } = useVenueStore();
-  if (!id || !proposal) {
+  if (!id || !proposal || (proposal.approved && !view)) {
     return <DashboardLayout title="Preparação de serviços"><p>Carregando.</p></DashboardLayout>;
   }
+  const entry = proposal.approved ? preparationEntryPath(view?.services ?? []) : null;
+  if (entry) return <Navigate to={`/proposal/${id}${entry}`} replace />;
   const publicPath = proposalClientPath({
     proposalId: proposal.id,
     publicCode: proposal.publicCode,
@@ -58,6 +61,7 @@ export function EventPreparationServicePage() {
   const [signature, setSignature] = useState("");
   const [conflict, setConflict] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const { selectedVenue } = useVenueStore();
   const canEdit = permissions.includes("EDIT_VENUE_PROPOSALS");
   const canCreate = permissions.includes("EDIT_VENUE_CONTACTS");
 
@@ -79,8 +83,17 @@ export function EventPreparationServicePage() {
 
   const team = contacts.filter((contact) => contact.type === ContactType.TEAM_MEMBER || contact.type === ContactType.SUPPLIER);
 
+  const publicPath = proposalClientPath({
+    proposalId: proposal.id,
+    publicCode: proposal.publicCode,
+    venueName: selectedVenue?.id === proposal.venueId ? selectedVenue.name : undefined,
+    clientName: proposal.completeClientName,
+  });
+
   return <DashboardLayout title={service.name}>
-    <p><Link to={`/proposal/${id}/preparacao`}>Preparação de serviços</Link></p>
+    {canCreate && <div className="mb-4 flex justify-end">
+      <Button type="button" variant="outline" onClick={() => setCreating(true)}>Cadastrar parceiro</Button>
+    </div>}
     <PreparationDetailBody
       service={service}
       drafts={drafts}
@@ -113,7 +126,7 @@ export function EventPreparationServicePage() {
       }}
       onCreate={() => setCreating(true)}
     />
-    <ServiceRevisionEditor proposal={proposal} publicPath="" onlyServiceId={serviceId} showPublish={false} />
+    <ServiceRevisionEditor proposal={proposal} publicPath={publicPath} onlyServiceId={serviceId} />
     <Dialog open={creating} onOpenChange={setCreating}>
       <DialogContent>
         <DialogHeader><DialogTitle>Cadastrar parceiro</DialogTitle></DialogHeader>

@@ -10,6 +10,9 @@ interface MonthYearNavigatorProps {
   onMonthChange: (month: number) => void;
   onSelectAll?: () => void;
   allSelected?: boolean;
+  minimumYear?: number;
+  maximumYear?: number;
+  minimumMonth?: number;
   className?: string;
 }
 
@@ -21,6 +24,9 @@ export function MonthYearNavigator({
   onMonthChange,
   onSelectAll,
   allSelected = false,
+  minimumYear,
+  maximumYear,
+  minimumMonth = 0,
   className,
 }: MonthYearNavigatorProps) {
   return (
@@ -31,6 +37,8 @@ export function MonthYearNavigator({
             type="button"
             variant="ghost"
             size="sm"
+            aria-label="Voltar um ano"
+            disabled={minimumYear !== undefined && selectedYear <= minimumYear}
             onClick={() => onYearChange(selectedYear - 1)}
             className="px-2"
           >
@@ -41,6 +49,8 @@ export function MonthYearNavigator({
             type="button"
             variant="ghost"
             size="sm"
+            aria-label="Próximo ano"
+            disabled={maximumYear !== undefined && selectedYear >= maximumYear}
             onClick={() => onYearChange(selectedYear + 1)}
             className="px-2"
           >
@@ -55,6 +65,9 @@ export function MonthYearNavigator({
         {monthNames.map((month, index) => (
           <Button
             key={month}
+            type="button"
+            aria-pressed={!allSelected && selectedMonth === index}
+            disabled={index < minimumMonth}
             variant={selectedMonth === index ? "default" : "outline"}
             className={`${selectedMonth === index ? "bg-primary text-white" : "bg-white"} rounded-full py-1 px-2 text-sm`}
             onClick={() => onMonthChange(index)}
@@ -76,4 +89,4 @@ export function MonthYearNavigator({
       </div>
     </div>
   );
-} 
+}

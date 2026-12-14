@@ -56,6 +56,7 @@ describe("skeleton no lugar do texto Carregando", () => {
     expect(html).toContain("animate-pulse");
     expect(html).toContain("sr-only");
     expect(html).not.toContain("Acesso indisponível");
-    expect(html).not.toContain("<p");
+    expect(html).toContain("EventHub");
+    expect(html).not.toMatch(/<p(?:\s|>)/);
   });
 });

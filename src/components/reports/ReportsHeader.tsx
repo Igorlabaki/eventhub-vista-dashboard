@@ -1,17 +1,25 @@
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { MonthYearNavigator } from "@/components/proposal/MonthYearNavigator";
+import type { ReactNode } from "react";
 
-interface ReportsHeaderProps {
-  activeTab: string;
-  onTabChange: (tab: string) => void;
+interface ReportsHeaderProps<T extends string> {
+  activeTab: T;
+  onTabChange: (tab: T) => void;
   selectedYear: string;
   selectedMonth: number | null;
   onYearChange: (year: string) => void;
   onMonthChange: (month: number) => void;
   onSelectAnnual: () => void;
+  options?: readonly { value: T; label: string }[];
+  minimumYear?: number;
+  maximumYear?: number;
+  minimumMonth?: number;
+  periodNote?: ReactNode;
+  panelId?: string;
+  tabId?: (tab: T) => string;
 }
 
-const tabs = [
+const spaceTabs = [
   { value: "orcamentos", label: "ORÇAMENTOS" },
   { value: "evento", label: "EVENTO" },
   { value: "balanco", label: "FINANCEIRO" },
@@ -22,7 +30,7 @@ const shortMonthNames = [
   "Jul", "Ago", "Set", "Out", "Nov", "Dez",
 ];
 
-export function ReportsHeader({
+export function ReportsHeader<T extends string = string>({
   activeTab,
   onTabChange,
   selectedYear,
@@ -30,16 +38,28 @@ export function ReportsHeader({
   onYearChange,
   onMonthChange,
   onSelectAnnual,
-}: ReportsHeaderProps) {
+  options,
+  minimumYear,
+  maximumYear,
+  minimumMonth,
+  periodNote,
+  panelId,
+  tabId,
+}: ReportsHeaderProps<T>) {
+  const tabs = options ?? spaceTabs as { value: T; label: string }[];
   return (
     <div className="mb-6 space-y-4">
-      <Tabs value={activeTab} onValueChange={onTabChange}>
+      <Tabs value={activeTab} onValueChange={(value) => {
+        const next = tabs.find((tab) => tab.value === value);
+        if (next) onTabChange(next.value);
+      }}>
         <TabsList className="bg-white/80 shadow-sm rounded-lg flex gap-1 w-fit">
           {tabs.map((tab) => (
             <TabsTrigger
               key={tab.value}
               value={tab.value}
-              className={`px-4 py-2 w-full text-sm font-semibold transition-all duration-200 ${
+              {...(tabId ? { id: tabId(tab.value), "aria-controls": panelId } : {})}
+              className={`${options ? "px-2 text-xs sm:px-4 sm:text-sm" : "px-4 text-sm"} py-2 w-full font-semibold transition-all duration-200 ${
                 activeTab === tab.value
                   ? "scale-105 bg-violet-100 text-violet-700 shadow border-b-4 border-violet-500"
                   : "border-b-4 border-transparent"
@@ -59,8 +79,12 @@ export function ReportsHeader({
           onMonthChange={(monthIndex) => onMonthChange(monthIndex + 1)}
           onSelectAll={onSelectAnnual}
           allSelected={selectedMonth === null}
+          minimumYear={minimumYear}
+          maximumYear={maximumYear}
+          minimumMonth={minimumMonth}
           className="mb-0"
         />
+        {periodNote}
       </div>
     </div>
   );
