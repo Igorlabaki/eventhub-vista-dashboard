@@ -67,6 +67,18 @@ describe("VenueCard com a marca do espaco", () => {
     expect(html).toContain("border-l-eventhub-primary");
   });
 
+  it("slogan embaixo do logo, e a proxima data continua", () => {
+    const html = render({ logoUrl: "https://cdn.example/ar756.webp", slogan: "O OASIS URBANO" });
+    expect(html.indexOf('alt="AR756"')).toBeLessThan(html.indexOf("O OASIS URBANO"));
+    expect(html).toContain("Próxima data");
+    expect(html).toContain("whitespace-pre-line");
+  });
+
+  it("slogan vazio nao aparece", () => {
+    const html = render({ slogan: "   " });
+    expect(html).not.toContain("whitespace-pre-line");
+  });
+
   it("so cores mostra o nome e aplica as cores", () => {
     const html = render({ primaryColor: "#112233", secondaryColor: "#445566", textColor: "#ffffff" });
     expect(html).toContain(">AR756<");

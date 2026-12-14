@@ -65,6 +65,7 @@ export function VenuesList({ venues, isLoading, onCreateClick, organizationId, o
               upcomingEvents={venue?._count?.DateEvent || 0}
               organizationId={organizationId}
               logoUrl={venue.logoUrl}
+              slogan={venue.slogan}
               primaryColor={venue.proposalPrimaryColor}
               secondaryColor={venue.proposalSecondaryColor}
               textColor={venue.proposalTextColor}

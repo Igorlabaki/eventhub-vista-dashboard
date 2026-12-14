@@ -25,7 +25,9 @@ interface UserVenuePermissionState {
   deleteUserVenuePermission: (id: string, organizationId: string) => Promise<void>;
 }
 
-export const useUserVenuePermissionStore = create<UserVenuePermissionState>((set, get) => ({
+let permissionRequest = 0;
+
+export const useUserVenuePermissionStore = create<UserVenuePermissionState>((set) => ({
   userVenuePermissions: [],
   currentUserVenuePermission: null,
   isLoading: false,
@@ -47,12 +49,14 @@ export const useUserVenuePermissionStore = create<UserVenuePermissionState>((set
   },
 
   fetchCurrentUserVenuePermission: async (params: GetUserVenuePermissionDTO) => {
+    const request = ++permissionRequest;
     try {
       set({ isLoading: true, error: null });
       const response = await userVenuePermissionService.getUserVenuePermission(params);
+      if (request !== permissionRequest) return;
       set({ currentUserVenuePermission: response.data, isLoading: false });
-      await useUserOrganizationStore.getState().fetchUserOrganizations(params.organizationId);
     } catch (err: unknown) {
+      if (request !== permissionRequest) return;
       const error = err as Error;
       set({ 
         error: error?.message || "Não foi possível carregar a permissão do usuário.",
@@ -63,14 +67,15 @@ export const useUserVenuePermissionStore = create<UserVenuePermissionState>((set
   },
 
   setCurrentUserVenuePermission: (userVenuePermission: UserVenuePermission | null) => {
-    set({ currentUserVenuePermission: userVenuePermission });
+    permissionRequest++;
+    set({ currentUserVenuePermission: userVenuePermission, isLoading: false, error: null });
   },
 
   createUserVenuePermission: async (data: CreateUserVenuePermissionDTO) => {
     try {
       set({ isLoading: true, error: null });
       await userVenuePermissionService.createUserVenuePermission(data);
-      await useUserOrganizationStore.getState().fetchUserOrganizations(data.userOrganizationId);
+      await useUserOrganizationStore.getState().fetchUserOrganizations(data.organizationId);
       set({ isLoading: false });
     } catch (err: unknown) {
       const error = err as Error;
@@ -113,4 +118,4 @@ export const useUserVenuePermissionStore = create<UserVenuePermissionState>((set
       throw err;
     }
   }
-})); 
+}));

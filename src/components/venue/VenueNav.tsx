@@ -1,5 +1,5 @@
 import { useTaskSummary } from "@/components/tasks/queries";
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import type { ElementType } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
@@ -20,6 +20,7 @@ import {
   Sparkles,
   Images,
   Target,
+  Users,
   Wrench,
 } from "lucide-react";
 import type { Venue } from "@/types/venue";
@@ -69,6 +70,7 @@ const venueIcons: Record<string, ElementType> = {
   Fotos: Images,
   Apresentação: Presentation,
   "Link tree": Link2,
+  "Usuários e acessos": Users,
   Configurações: Settings,
 };
 
@@ -82,14 +84,18 @@ export function VenueNav({
   const navigate = useNavigate();
   const { currentUserVenuePermission } = useUserVenuePermissionStore();
   const count = useTaskSummary(venue.id)?.open;
-  const raw = currentUserVenuePermission?.permissions;
-  const permissions = raw && [raw, raw.includes("EDIT_VENUE_TASKS") ? "VIEW_VENUE_TASKS" : "", raw.includes("EDIT_VENUE_EXPENSES") ? "VIEW_VENUE_EXPENSES" : ""].join(",");
+  const raw = currentUserVenuePermission?.venueId === venue.id ? currentUserVenuePermission.permissions : undefined;
+  const permissions = useMemo(() => {
+    const keys = new Set(raw?.split(",").map((permission) => permission.trim()).filter(Boolean));
+    if (keys.has("EDIT_VENUE_TASKS")) keys.add("VIEW_VENUE_TASKS");
+    if (keys.has("EDIT_VENUE_EXPENSES")) keys.add("VIEW_VENUE_EXPENSES");
+    return keys;
+  }, [raw]);
   const base = `/venue/${venue.id}`;
   const shareHost = useVenueShareHost(venue.name);
 
   const canSee = (permission?: Permissions) => {
-    if (!permission || !permissions) return false;
-    return permissions.includes(permission);
+    return Boolean(permission && permissions.has(permission));
   };
   const unreadQuery = useGetNotificationsList(
     venue.id,
@@ -102,12 +108,12 @@ export function VenueNav({
   const settings = canSee(venueSettingsItem.permission) ? venueSettingsItem : null;
 
   useEffect(() => {
-    if (hold || !venue.id || !permissions) return;
+    if (hold || !venue.id || !permissions.size) return;
 
     const allowed = flatNavItems(visibleSections(venueSections, (permission) => {
       if (!permission) return false;
-      return permissions.includes(permission);
-    }), permissions.includes(Permissions.VIEW_VENUE_CONFIG) ? venueSettingsItem : null);
+      return permissions.has(permission);
+    }), permissions.has(Permissions.VIEW_VENUE_CONFIG) ? venueSettingsItem : null);
 
     const current = allowed.find((item) => matchesInternalItem(base, item, location.pathname));
     if (!current) {

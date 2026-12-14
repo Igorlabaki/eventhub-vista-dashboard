@@ -1,4 +1,4 @@
-export type SidebarMenuKind = "organization" | "venue" | "proposal" | "website" | "org-website" | "empty";
+export type SidebarMenuKind = "organization" | "venue" | "proposal" | "website" | "org-website" | "seller" | "empty";
 
 export type SidebarLevel = {
   kind: SidebarMenuKind;
@@ -26,6 +26,9 @@ function holdLoadedLevel(input: SidebarLevelInput): SidebarLevel {
 }
 
 export function sidebarLevel(input: SidebarLevelInput): SidebarLevel {
+  if (input.pathname === "/vendedor" || input.pathname.startsWith("/vendedor/")) {
+    return { kind: "seller", hold: false };
+  }
   const proposalId = pathId(input.pathname, /^\/proposal\/([^/]+)/);
   const venueId = pathId(input.pathname, /^\/venue\/([^/]+)/);
   const organizationId = pathId(input.pathname, /^\/organization\/([^/]+)/);

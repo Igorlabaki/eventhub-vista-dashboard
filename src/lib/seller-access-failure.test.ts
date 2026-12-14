@@ -46,11 +46,9 @@ describe("falha ao emitir acesso do vendedor", () => {
     );
   });
 
-  it("o bloco pede a troca e não descarta a frase", () => {
+  it("a ficha não emite segredo e mantém a prévia", () => {
     const page = readFileSync("src/components/sellers/SellerPortalAccess.tsx", "utf8");
-    const issue = page.slice(page.indexOf("async function mutate"), page.indexOf("async function togglePreview"));
-    expect(issue).toContain("sellerAccessFailure");
-    expect(issue).toContain('if (failure.confirmRotation) setConfirm("rotate")');
-    expect(issue).not.toContain("catch {");
+    expect(page).toContain("Prévia do painel");
+    expect(page).not.toMatch(/Emitir acesso|Gerar novo acesso|Revogar acesso|Copiar acesso privado|sellerPortalLink/);
   });
 });

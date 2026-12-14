@@ -14,6 +14,7 @@ import { useProposalStore } from "@/store/proposalStore";
 import ProposalNav from "@/components/ProposalNav";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { sidebarLevel } from "@/components/sidebar/sidebar-level";
+import { sellerSections } from "@/components/sidebar/sidebar-nav-model";
 import type { SidebarDialog } from "@/components/sidebar/sidebar-nav-model";
 
 export function SidebarNav({
@@ -133,7 +134,32 @@ export function SidebarNav({
 
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden py-4">
         <div className="shrink-0 space-y-1 px-2">
-          {access.data === true && !access.isError && (
+          {level.kind === "seller" && params.venueId && (
+            <nav aria-label="Painel do vendedor" className="mt-4 space-y-1">
+              {!isCollapsed && <p className="px-3 text-xs font-semibold uppercase text-gray-500">{sellerSections[0].title}</p>}
+              {sellerSections[0].items.map((item) => {
+                const to = `/vendedor/${params.venueId}${item.path}`;
+                const current = item.path === ""
+                  ? location.pathname === `/vendedor/${params.venueId}`
+                  : location.pathname.startsWith(to);
+                return (
+                <Link
+                  key={item.title}
+                  to={to}
+                  aria-current={current ? "page" : undefined}
+                  className={cn(
+                    "flex items-center rounded-md px-3 py-2 text-sm font-medium text-eventhub-primary",
+                    current ? "bg-eventhub-tertiary/30" : "hover:bg-eventhub-tertiary/20",
+                  )}
+                  onClick={handleNavItemClick}
+                >
+                  {!isCollapsed && <span>{item.title}</span>}
+                </Link>
+                );
+              })}
+            </nav>
+          )}
+          {level.kind !== "seller" && access.data === true && !access.isError && (
             <Link
               to="/admin"
               aria-label="Administração geral"
@@ -150,7 +176,7 @@ export function SidebarNav({
               {!isCollapsed && <span>Administração geral</span>}
             </Link>
           )}
-          <Link
+          {level.kind !== "seller" && <Link
             to="/dashboard"
             className={cn(
               "flex items-center px-3 py-2 text-sm font-medium rounded-md hover:bg-eventhub-tertiary/20 hover:text-eventhub-primary",
@@ -162,7 +188,7 @@ export function SidebarNav({
           >
             <Building className="h-5 w-5 mr-2" />
             {!isCollapsed && <span>Organizações</span>}
-          </Link>
+          </Link>}
 
           {isInOrgWebsite && currentOrganization && (
             <Link

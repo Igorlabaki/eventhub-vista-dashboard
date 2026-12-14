@@ -25,7 +25,8 @@ export type PanelRouteGateInput = {
 
 function allows(permissions: string | readonly string[] | null | undefined, required: string | readonly string[]) {
   if (permissions == null) return false;
-  return (typeof required === "string" ? [required] : required).some((permission) => permissions.includes(permission));
+  const available = typeof permissions === "string" ? permissions.split(",").map((permission) => permission.trim()) : permissions;
+  return (typeof required === "string" ? [required] : required).some((permission) => available.includes(permission));
 }
 
 function venuePermissionGate(

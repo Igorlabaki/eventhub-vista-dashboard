@@ -1,5 +1,6 @@
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState, useEffect } from "react";
+import { api } from "@/lib/axios";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import {
   Card,
@@ -155,6 +156,45 @@ export default function VenueSettings() {
   const { currentOrganization } = useOrganizationStore();
   const { user } = useUserStore();
   const { selectedVenue, updateVenue, deleteVenue } = useVenueStore();
+  const pilotVenueId = selectedVenue?.id;
+  const pilotUserId = user?.id;
+  const [instagramPilot, setInstagramPilot] = useState<{ venueId: string; userId: string }>();
+  const [startingInstagram, setStartingInstagram] = useState(false);
+
+  useEffect(() => {
+    if (!pilotVenueId || !pilotUserId) return;
+    const controller = new AbortController();
+    void api.get<{ enabled: boolean }>("/integrations/instagram/pilot/access", {
+      params: { venueId: pilotVenueId },
+      signal: controller.signal,
+    }).then(({ data }) => {
+      setInstagramPilot(data.enabled ? { venueId: pilotVenueId, userId: pilotUserId } : undefined);
+    }).catch(() => {});
+    return () => controller.abort();
+  }, [pilotVenueId, pilotUserId]);
+
+  async function connectInstagram() {
+    setStartingInstagram(true);
+    try {
+      const { data } = await api.post<{ ticket: string; launchUrl: string }>("/integrations/instagram/pilot/connect", {
+        venueId: pilotVenueId,
+      });
+      const launchForm = document.createElement("form");
+      launchForm.method = "post";
+      launchForm.action = data.launchUrl;
+      const ticket = document.createElement("input");
+      ticket.type = "hidden";
+      ticket.name = "ticket";
+      ticket.value = data.ticket;
+      launchForm.append(ticket);
+      document.body.append(launchForm);
+      launchForm.submit();
+      launchForm.remove();
+    } catch {
+      notifyError("Não foi possível iniciar a conexão com o Instagram.");
+      setStartingInstagram(false);
+    }
+  }
   const { owners, fetchOrganizationOwners } = useOwnerStore();
 
   useEffect(() => {
@@ -644,6 +684,19 @@ export default function VenueSettings() {
       title="Configurações"
       subtitle="Gerencie as configurações do seu espaço"
     >
+      {instagramPilot && instagramPilot.venueId === pilotVenueId && instagramPilot.userId === pilotUserId && (
+        <Card className="mb-4">
+          <CardHeader>
+            <CardTitle>Instagram</CardTitle>
+            <CardDescription>Autorize o @ar756 para testar a consulta de alcance.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Button type="button" onClick={connectInstagram} disabled={startingInstagram}>
+              {startingInstagram ? "Abrindo autorização…" : "Conectar Instagram"}
+            </Button>
+          </CardContent>
+        </Card>
+      )}
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as SettingsTab)} className="w-full">
         <div className="mb-4 flex items-center justify-between gap-4">
           <TabsList className="bg-white/80 shadow-sm rounded-lg flex gap-1 w-fit">

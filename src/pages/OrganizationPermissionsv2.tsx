@@ -23,6 +23,8 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { PermissionVenueManager } from "@/components/permissions/PermissionVenueManager";
+import { PermissionFunctionForm } from "@/components/permissions/PermissionFunctionForm";
+import { PermissionFunctionPanel } from "@/components/permissions/PermissionFunctionPanel";
 import { UserOrganizationSection } from "@/components/permissions/userOrganizationSection";
 import { VenuePermissionSection } from "@/components/permissions/VenuePermissionSection";
 import { OrganizationPermissionSection } from "@/components/permissions/OrganizationPermissionSection";
@@ -79,6 +81,7 @@ export default function OrganizationPermissionsV2() {
   const [selectedUserVenuePermission, setSelectedUserVenuePermission] =
     useState<SelectedVenuePermission>(null);
   const [view, setView] = useState<"users" | "venues" | "venue-permissions" | "organization-permissions">("users");
+  const [creatingFunction, setCreatingFunction] = useState(false);
   const [tempUserOganization, setTempUserOganization] = useState<UserOrganization | null>(null);
 
   const {
@@ -193,7 +196,17 @@ export default function OrganizationPermissionsV2() {
         title="Permissões"
         subtitle="Gerencie as permissões dos usuários"
       >
-        {view === "users" && (
+        {view === "users" && creatingFunction && organizationId && (
+          <PermissionFunctionForm organizationId={organizationId} onCancel={() => setCreatingFunction(false)} />
+        )}
+        {view === "users" && !creatingFunction && organizationId && (
+          <PermissionFunctionPanel
+            organizationId={organizationId}
+            canCreate={Boolean(currentUserOrganizationPermission?.permissions?.includes("EDIT_ORG_PERMISSIONS"))}
+            onCreate={() => setCreatingFunction(true)}
+          />
+        )}
+        {view === "users" && !creatingFunction && (
           <UserOrganizationSection
             addUserDialogOpen={addUserDialogOpen}
             setAddUserDialogOpen={setAddUserDialogOpen}

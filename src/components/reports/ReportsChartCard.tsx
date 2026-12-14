@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Area, AreaChart, Bar, CartesianGrid, Cell, ComposedChart, LabelList, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Calendar, CreditCard, Instagram, Layers, Lightbulb, Percent, PieChart as PieChartIcon, Trophy, Users } from "lucide-react";
 import { REPORT_MONTHS, CategorySlice, ReportDelta, ReportKind, ReportModel, buildReportModel, ReportInput } from "./report-metrics";
@@ -64,7 +64,7 @@ function MonthlyChart({ model }: { model: ReportModel }) {
             <p className="text-sm text-slate-500">{model.chartSubtitle}</p>
           </div>
         </div>
-        <SeriesToggle
+          <SeriesToggle<"quantity" | "conversion">
           label="Série do gráfico"
           value={mode}
           onChange={setMode}
@@ -228,9 +228,16 @@ function formatCategoryAmount(value: number): string {
   return value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 }
 
-function CategoryDonut({ model }: { model: ReportModel }) {
-  const slices = model.categories;
-  const total = model.categoriesTotal;
+export function ReportCategoryChart({
+  slices, total, subtitle, noun, showAmount = false, emptyMessage = "Nenhum registro neste período.",
+}: {
+  slices: CategorySlice[];
+  total: number;
+  subtitle: string;
+  noun: string;
+  showAmount?: boolean;
+  emptyMessage?: string;
+}) {
   return (
     <section className="rounded-2xl border bg-white p-5 shadow-sm">
       <div className="mb-5 flex items-center gap-3">
@@ -239,17 +246,17 @@ function CategoryDonut({ model }: { model: ReportModel }) {
         </div>
         <div>
           <h2 className="text-base font-semibold text-slate-800">Categorias dos eventos</h2>
-          <p className="text-sm text-slate-500">{model.categoriesSubtitle}</p>
+          <p className="text-sm text-slate-500">{subtitle}</p>
         </div>
       </div>
       {total === 0 ? (
-        <p className="py-10 text-center text-sm text-slate-500">Nenhum registro neste ano.</p>
+        <p className="py-10 text-center text-sm text-slate-500">{emptyMessage}</p>
       ) : (
         <div className="flex flex-col items-center gap-6 md:flex-row">
           <div
             className="relative h-56 w-56 shrink-0"
             role="img"
-            aria-label={`Distribuição de ${total} ${model.categoriesNoun} por categoria`}
+            aria-label={`Distribuição de ${total} ${noun} por categoria`}
           >
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -269,7 +276,7 @@ function CategoryDonut({ model }: { model: ReportModel }) {
                 </Pie>
                 <Tooltip
                   formatter={(value: number, name: string, item: { payload?: CategorySlice }) => [
-                    `${value} (${item.payload?.percent ?? 0}%) · ${formatCategoryAmount(item.payload?.amount ?? 0)}`,
+                    `${value} (${item.payload?.percent ?? 0}%)${showAmount ? ` · ${formatCategoryAmount(item.payload?.amount ?? 0)}` : ""}`,
                     name,
                   ]}
                 />
@@ -277,7 +284,7 @@ function CategoryDonut({ model }: { model: ReportModel }) {
             </ResponsiveContainer>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-2xl font-semibold tracking-tight text-slate-900">{total}</span>
-              <span className="text-xs text-slate-500">{model.categoriesNoun}</span>
+              <span className="text-xs text-slate-500">{noun}</span>
             </div>
           </div>
           <ul className="w-full flex-1 space-y-2">
@@ -290,7 +297,7 @@ function CategoryDonut({ model }: { model: ReportModel }) {
                 <span className="shrink-0 text-sm">
                   <span className="font-semibold text-slate-800">{slice.value}</span>
                   <span className="text-slate-400"> · {slice.percent}%</span>
-                  <span className="text-slate-400"> · {formatCategoryAmount(slice.amount)}</span>
+                  {showAmount && <span className="text-slate-400"> · {formatCategoryAmount(slice.amount)}</span>}
                 </span>
               </li>
             ))}
@@ -298,6 +305,28 @@ function CategoryDonut({ model }: { model: ReportModel }) {
         </div>
       )}
     </section>
+  );
+}
+
+export function ReportMetricCard({ label, value, icon, accent = false, children }: {
+  label: string;
+  value: string;
+  icon: ReactNode;
+  accent?: boolean;
+  children?: ReactNode;
+}) {
+  const iconClass = accent ? "bg-emerald-100 text-emerald-600" : "bg-violet-100 text-violet-600";
+  return (
+    <article className="min-w-0 rounded-2xl border bg-white p-4 shadow-sm">
+      <div className="flex items-center gap-3">
+        <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconClass}`}>{icon}</div>
+        <div className="min-w-0">
+          <p className="text-sm text-slate-500">{label}</p>
+          <p className="break-words text-2xl font-semibold tracking-tight text-slate-900">{value}</p>
+        </div>
+      </div>
+      {children}
+    </article>
   );
 }
 
@@ -320,23 +349,13 @@ export function ReportsChartCard({ kind, input }: { kind: ReportKind; input: Rep
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {model.kpis.map((kpi) => {
           const Icon = ICONS[kpi.key];
-          const iconClass = kpi.key === "conversion" ? "bg-emerald-100 text-emerald-600" : "bg-violet-100 text-violet-600";
           return (
-            <article key={kpi.key} className="rounded-2xl border bg-white p-4 shadow-sm">
-              <div className="flex items-center gap-3">
-                <div className={`flex h-11 w-11 items-center justify-center rounded-xl ${iconClass}`}>
-                  <Icon className="h-5 w-5" aria-hidden />
-                </div>
-                <div>
-                  <p className="text-sm text-slate-500">{kpi.label}</p>
-                  <p className="text-2xl font-semibold tracking-tight text-slate-900">{kpi.value}</p>
-                </div>
-              </div>
+            <ReportMetricCard key={kpi.key} label={kpi.label} value={kpi.value} icon={<Icon className="h-5 w-5" aria-hidden />} accent={kpi.key === "conversion"}>
               <div className="mt-3 flex items-end justify-between gap-2">
                 <Delta delta={kpi.delta} />
                 <Sparkline data={kpi.spark} color={kpi.color} />
               </div>
-            </article>
+            </ReportMetricCard>
           );
         })}
       </div>
@@ -361,7 +380,8 @@ export function ReportsChartCard({ kind, input }: { kind: ReportKind; input: Rep
           </div>
         </section>
       </div>
-      <CategoryDonut model={model} />
+      <ReportCategoryChart slices={model.categories} total={model.categoriesTotal} subtitle={model.categoriesSubtitle}
+        noun={model.categoriesNoun} showAmount emptyMessage="Nenhum registro neste ano." />
     </div>
   );
 }

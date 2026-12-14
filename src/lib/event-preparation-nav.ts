@@ -22,6 +22,11 @@ export function preparationNavItems(input: {
   }));
 }
 
+export function preparationEntryPath(services: { serviceId: string; pending: boolean }[]) {
+  const target = services.find((service) => service.pending) ?? services[0];
+  return target ? `/preparacao/${target.serviceId}` : null;
+}
+
 export function confirmationPhrase(confirmed: number, applicable: number) {
   if (applicable === 0) return "";
   return `${confirmed} de ${applicable} datas confirmadas`;

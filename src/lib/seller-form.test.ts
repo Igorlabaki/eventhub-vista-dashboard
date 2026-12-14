@@ -23,8 +23,16 @@ describe("ficha de pagamento do vendedor", () => {
     expect(result.ok).toBe(false);
   });
 
-  it("titular oculto envia nulo e nome na lista vazio segue vazio", () => {
+  it("ativar sem e-mail não produz payload", () => {
     const result = sellerDraft(draft);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.message).toBe("Informe o e-mail para ativar o vendedor.");
+    expect(sellerDraft({ ...draft, active: false }).ok).toBe(true);
+  });
+
+  it("titular oculto envia nulo e nome na lista vazio segue vazio", () => {
+    const result = sellerDraft({ ...draft, email: "marina@gmail.com" });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.payload.holderName).toBeNull();
@@ -34,7 +42,7 @@ describe("ficha de pagamento do vendedor", () => {
 
   it("titular marcado e vazio não produz payload", () => {
     expect(sellerDraft({ ...draft, otherHolder: true, holderName: " " }).ok).toBe(false);
-    const named = sellerDraft({ ...draft, otherHolder: true, holderName: "João Titular" });
+    const named = sellerDraft({ ...draft, email: "marina@gmail.com", otherHolder: true, holderName: "João Titular" });
     expect(named.ok).toBe(true);
     if (!named.ok) return;
     expect(named.payload.holderName).toBe("João Titular");

@@ -36,6 +36,18 @@ export const PUBLIC_ROUTES = [
   '/espaco/:id/vendedor',
   '/espaco/:id/painel-parceiro',
   '/espaco/:id/painel-vendedor',
+  '/vendedor',
+  '/vendedor/entrar',
+  '/vendedor/:venueId',
+  '/vendedor/:venueId/relatorios',
+  '/vendedor/:venueId/notificacoes',
+  '/vendedor/:venueId/link',
+  '/vendedor/procurar-espacos',
+  '/vendedor/procurar-espacos/:profileId',
+  '/vendedor/solicitacoes',
+  '/vendedor/notificacoes',
+  '/vendedor/solicitacoes/:applicationId',
+  '/vendedor/perfil',
   '/espaco/:id/colaborador',
   '/proposal/:id/guest-list',
   '/proposal/:id/worker-list', 
@@ -53,7 +65,8 @@ export const PUBLIC_ROUTES = [
 ];
 
 // Verifica se a rota atual é pública
-function isPublicRoute() {
+export function isPublicRoute() {
+  if (typeof window === "undefined") return false;
   const currentPath = window.location.pathname;
   return PUBLIC_ROUTES.some(route => {
     const routePattern = route.replace(/:[^/]+/g, '[^/]+');
@@ -74,6 +87,11 @@ api.interceptors.response.use(
   },
   async (error) => {
     const originalRequest = error.config;
+    const denial = error.response?.data;
+    if (error.response?.status === 403 && denial?.code === "VENUE_ACCESS_REVOKED"
+      && typeof denial.venueId === "string" && typeof window !== "undefined" && !isPublicRoute()) {
+      window.dispatchEvent(new CustomEvent("eventhub:venue-access-revoked", { detail: denial.venueId }));
+    }
 
     // Se o erro for 401 (não autorizado) e não for uma tentativa de refresh
     if (error.response?.status === 401 && !originalRequest._retry) {

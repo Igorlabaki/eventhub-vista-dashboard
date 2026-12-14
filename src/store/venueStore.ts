@@ -21,6 +21,7 @@ interface VenueState {
   updateVenue: (data: UpdateVenueDTO) => Promise<BackendResponse<Venue>>;
   deleteVenue: (id: string) => Promise<BackendResponse<void>>;
   clearSelectedVenue: () => void;
+  forgetVenueAccess: (venueId: string) => void;
   updateVenuePaymentInfo: (data: {
     venueId: string;
     userId: string;
@@ -33,6 +34,9 @@ interface VenueState {
   updateVenueInfo: (data: UpdateVenueInfoDTO) => Promise<BackendResponse<Venue>>;
 }
 
+let selectedVenueRequest = 0;
+let venueListRequest = 0;
+
 export const useVenueStore = create<VenueState>((set) => ({
   venues: [],
   isLoading: false,
@@ -40,11 +44,14 @@ export const useVenueStore = create<VenueState>((set) => ({
   selectedVenue: null,
 
   fetchVenues: async ({ organizationId, userId }: { organizationId: string, userId: string }) => {
+    const request = ++venueListRequest;
     try {
       set({ isLoading: true, error: null });
       const response = await venueService.getAllVenues({ organizationId, userId });
+      if (request !== venueListRequest) return;
       set({ venues: response.data.venueList, isLoading: false });
     } catch (err: unknown) {
+      if (request !== venueListRequest) return;
       const error = err as ApiError;
       set({ 
         error: error?.response?.data?.message || "Não foi possível carregar os espaços.",
@@ -55,12 +62,15 @@ export const useVenueStore = create<VenueState>((set) => ({
   },
 
   fetchVenueById: async (venueId: string, userId?: string) => {
+    const request = ++selectedVenueRequest;
     try {
       set({ isLoading: true, error: null });
       const response = await venueService.getVenueById({ venueId, userId });
       const links = await venueService.getVenueLinks(venueId).then((data) => data.links).catch(() => []);
+      if (request !== selectedVenueRequest) return;
       set({ selectedVenue: { ...response.data, links }, isLoading: false });
     } catch (err: unknown) {
+      if (request !== selectedVenueRequest) return;
       const error = err as ApiError;
       set({ 
         error: error?.response?.data?.message || "Não foi possível carregar o espaço.",
@@ -187,5 +197,17 @@ export const useVenueStore = create<VenueState>((set) => ({
     }
   },
 
-  clearSelectedVenue: () => set({ selectedVenue: null }),
-})); 
+  clearSelectedVenue: () => {
+    selectedVenueRequest++;
+    set({ selectedVenue: null });
+  },
+  forgetVenueAccess: (venueId) => {
+    selectedVenueRequest++;
+    venueListRequest++;
+    set((state) => ({
+      venues: state.venues.filter((venue) => venue.id !== venueId),
+      selectedVenue: state.selectedVenue?.id === venueId ? null : state.selectedVenue,
+      isLoading: false,
+    }));
+  },
+}));

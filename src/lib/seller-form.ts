@@ -34,6 +34,9 @@ export function sellerDraft(input: SellerDraft): SellerDraftResult {
   if ((input.active && rateBps === null) || (rateBps !== null && rateBps > 10000)) {
     return { ok: false, message: "Defina uma comissão de 0% a 100% para ativar o vendedor." };
   }
+  if (input.active && !input.email.trim()) {
+    return { ok: false, message: "Informe o e-mail para ativar o vendedor." };
+  }
   return {
     ok: true,
     payload: {

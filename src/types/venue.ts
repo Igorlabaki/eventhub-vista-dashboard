@@ -173,6 +173,7 @@ export type ItemListVenueResponse = {
   name: string;
   logoUrl?: string | null;
   faviconUrl?: string | null;
+  slogan?: string | null;
   proposalPrimaryColor?: string | null;
   proposalSecondaryColor?: string | null;
   proposalTextColor?: string | null;

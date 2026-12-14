@@ -18,6 +18,7 @@ import { publicVenueBudgetFormShareUrl } from "@/lib/public-venue-presentation";
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useVenueShareHost } from "@/lib/use-venue-share-host";
 import { SellerPortalAccess } from "@/components/sellers/SellerPortalAccess";
+import { VenueSellerMarketTabs } from "@/components/sellers/seller-market-scope";
 import { Seller, SellerPage, sellerService } from "@/services/sellers.service";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { useVenueStore } from "@/store/venueStore";
@@ -226,6 +227,7 @@ export default function VenueSellers() {
 
   return (
     <DashboardLayout title="Vendedores" subtitle="Gerencie indicações e comissões do espaço">
+      {!sellerId && <VenueSellerMarketTabs compact />}
       <div className="grid gap-4">
         {sellerId && !current ? <Button asChild variant="ghost" className="w-fit"><Link to={base}>Voltar para Vendedores</Link></Button> : null}
         {error ? <div role="alert" className="rounded-lg border p-4"><p>{error}</p><Button variant="outline" className="mt-2" onClick={() => setReload((value) => value + 1)}>Tentar novamente</Button></div> : null}
@@ -288,7 +290,7 @@ export default function VenueSellers() {
             showForm={creating && canManage}
             list={
               <>
-          <div className="rounded-3xl border bg-white p-4 shadow-sm sm:p-5">
+          <div className="mb-6 rounded-3xl border bg-white p-4 shadow-sm sm:p-5">
             <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
               <div className="relative min-w-0 flex-1">
                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -333,7 +335,12 @@ export default function VenueSellers() {
               {canManage && <Button onClick={() => setCreating(true)}>Novo vendedor</Button>}
             </div>
           </div>
-          <SellerListSummaryCards summary={list?.summary} />
+          <div className="shrink-0">
+            <SellerListSummaryCards summary={list?.summary} />
+          </div>
+          <div className="mb-2 mt-4 text-sm text-muted-foreground">
+            {list?.total ?? 0} vendedores
+          </div>
           {error ? null : !list ? (
             <div role="status" aria-busy="true" className="space-y-3">
               <span className="sr-only">Carregando vendedores…</span>

@@ -21,6 +21,19 @@ export interface SidebarNavSectionModel {
   items: SidebarNavItemModel[];
 }
 
+export const sellerSections: SidebarNavSectionModel[] = [
+  {
+    id: "dia-a-dia",
+    title: "Dia a dia",
+    alwaysOpen: true,
+    items: [
+      { title: "Visão geral", path: "" },
+      { title: "Relatórios", path: "/relatorios" },
+      { title: "Notificações", path: "/notificacoes" },
+    ],
+  },
+];
+
 export const venueSections: SidebarNavSectionModel[] = [
   {
     id: "dia-a-dia",
@@ -59,6 +72,7 @@ export const venueSections: SidebarNavSectionModel[] = [
       { title: "Fotos", path: "/photos", permission: Permissions.VIEW_VENUE_PHOTOS },
       { title: "Apresentação", path: "/apresentacao", permission: Permissions.VIEW_VENUE_SITES, opensExternalUrl: true },
       { title: "Link tree", path: "/link-tree", permission: Permissions.VIEW_VENUE_SITES },
+      { title: "Usuários e acessos", path: "/access-users", permission: Permissions.MANAGE_VENUE_ACCESS },
     ],
   },
 ];

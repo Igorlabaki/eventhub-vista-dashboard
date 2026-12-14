@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Input } from "@/components/ui/input";
 import { useState } from "react";
+import { useVenueFilePreview } from "@/lib/venue-file";
 import { FormLayout } from "@/components/ui/form-layout";
 import {
   FormField,
@@ -72,6 +73,7 @@ export function PaymentForm({ payment, proposalId, venueId, userId, username, on
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [preview, setPreview] = useState<string | null>(payment?.imageUrl || null);
+  const previewUrl = useVenueFilePreview(preview);
 
   const remaining = Math.max(totalAmount - totalPaid, 0);
 
@@ -262,14 +264,14 @@ export function PaymentForm({ payment, proposalId, venueId, userId, username, on
                 onChange={(e) => handleImageChange(e, field.onChange)}
               />
             </FormControl>
-            {preview && (
+            {previewUrl && (
               <div className="mt-2">
                 <img
-                  src={preview}
+                  src={previewUrl}
                   alt="Comprovante"
                   className="max-h-40 rounded border shadow"
                   style={{ cursor: 'pointer' }}
-                  onClick={() => window.open(preview, '_blank')}
+                  onClick={() => window.open(previewUrl, "_blank", "noopener,noreferrer")}
                 />
               </div>
             )}

@@ -24,6 +24,7 @@ import VenueSettings from "./pages/VenueSettings";
 import VenueGoals from "./pages/VenueGoals";
 import VenueContacts from "./pages/VenueContacts";
 import VenueSellers from "./pages/VenueSellers";
+import VenueAccessUsers from "./pages/VenueAccessUsers";
 import NewBudget from "./pages/NewBudget";
 import NotFound from "./pages/NotFound";
 import { GoogleOAuthProvider } from '@react-oauth/google';
@@ -82,6 +83,15 @@ import PartnerForm from "./pages/PartnerForm";
 import SellerPublicForm from "./pages/SellerPublicForm";
 import PartnerPortal from "./pages/PartnerPortal";
 import SellerPortal from "./pages/SellerPortal";
+import SellerLogin from "./pages/SellerLogin";
+import SellerOverview from "./pages/SellerOverview";
+import SellerReports from "./pages/SellerReports";
+import SellerNotices from "./pages/SellerNotices";
+import { SellerApplicationNotices } from "./pages/SellerApplicationNotices";
+import { SellerAreaGuard } from "./components/sellers/SellerMarketplaceLayout";
+import { SellerDiscovery, SellerDiscoveryDetail } from "./pages/SellerDiscovery";
+import { SellerApplications, SellerApplicationDetail } from "./pages/SellerApplications";
+import { SellerDiscoveryPreferences, SellerIndicationLink, SellerSpaces } from "./pages/SellerSpaces";
 import { isPrivatePortalPath } from "./lib/partner-portal-fragment";
 import CrewForm from "./pages/CrewForm";
 
@@ -141,7 +151,13 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/venue/:id/photos" element={<ProtectedRoute requiredPermission="VIEW_VENUE_PHOTOS"><VenuePhotos /></ProtectedRoute>} />
                 <Route path="/venue/:id/contacts" element={<ProtectedRoute requiredPermission="VIEW_VENUE_CONTACTS"><VenueContacts /></ProtectedRoute>} />
                 <Route path="/venue/:id/sellers" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SELLERS"><VenueSellers /></ProtectedRoute>} />
+                <Route path="/venue/:id/sellers/procurar" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SELLERS"><SellerDiscovery side="VENUE" /></ProtectedRoute>} />
+                <Route path="/venue/:id/sellers/procurar/:profileId" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SELLERS"><SellerDiscoveryDetail side="VENUE" /></ProtectedRoute>} />
+                <Route path="/venue/:id/sellers/solicitacoes" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SELLERS"><SellerApplications side="VENUE" /></ProtectedRoute>} />
+                <Route path="/venue/:id/sellers/solicitacoes/:applicationId" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SELLERS"><SellerApplicationDetail side="VENUE" /></ProtectedRoute>} />
+                <Route path="/venue/:id/sellers/preferencias" element={<ProtectedRoute requiredPermission="MANAGE_VENUE_SELLERS"><SellerDiscoveryPreferences side="VENUE" /></ProtectedRoute>} />
                 <Route path="/venue/:id/sellers/:sellerId" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SELLERS"><VenueSellers /></ProtectedRoute>} />
+                <Route path="/venue/:id/access-users" element={<ProtectedRoute requiredPermission="MANAGE_VENUE_ACCESS"><VenueAccessUsers /></ProtectedRoute>} />
                 <Route path="/venue/:id/schedule" element={<ProtectedRoute requiredPermission="VIEW_VENUE_CALENDAR"><VenueSchedule /></ProtectedRoute>} />
                 <Route path="/venue/:id/settings" element={<ProtectedRoute requiredPermission="EDIT_VENUE_INFO"><VenueSettings /></ProtectedRoute>} />
                 <Route path="/venue/:id/website/faq" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SITES"><VenueWebsiteFaq /></ProtectedRoute>} />
@@ -191,6 +207,24 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/espaco/:id/vendedor" element={<SellerPublicForm />} />
                 <Route path="/espaco/:id/painel-parceiro" element={<PartnerPortal />} />
                 <Route path="/espaco/:id/painel-vendedor" element={<SellerPortal />} />
+                <Route path="/vendedor/entrar" element={<SellerLogin />} />
+                <Route path="/vendedor" element={<SellerAreaGuard allowLegacy />}>
+                  <Route index element={<SellerSpaces />} />
+                  <Route path=":venueId" element={<SellerAreaGuard allowLegacy />}>
+                    <Route index element={<SellerOverview />} />
+                    <Route path="relatorios" element={<SellerReports />} />
+                    <Route path="notificacoes" element={<SellerNotices />} />
+                    <Route path="link" element={<SellerIndicationLink />} />
+                  </Route>
+                  <Route element={<SellerAreaGuard />}>
+                    <Route path="procurar-espacos" element={<SellerDiscovery side="SELLER" />} />
+                    <Route path="procurar-espacos/:profileId" element={<SellerDiscoveryDetail side="SELLER" />} />
+                    <Route path="solicitacoes" element={<SellerApplications side="SELLER" />} />
+                    <Route path="notificacoes" element={<SellerApplicationNotices />} />
+                    <Route path="solicitacoes/:applicationId" element={<SellerApplicationDetail side="SELLER" />} />
+                    <Route path="perfil" element={<SellerDiscoveryPreferences side="SELLER" />} />
+                  </Route>
+                </Route>
                 <Route path="/espaco/:id/colaborador" element={<CrewForm />} />
                 <Route path="/venue/:id/form" element={<ProposalForm />} />
                 <Route path="/venue/:id/rules/view" element={<PublicVenueRulesPage />} />

@@ -15,6 +15,7 @@ export interface VenueCardProps {
   upcomingEvents: number;
   organizationId: string;
   logoUrl?: string | null;
+  slogan?: string | null;
   primaryColor?: string | null;
   secondaryColor?: string | null;
   textColor?: string | null;
@@ -27,6 +28,7 @@ export function VenueCard({
   nextEvent,
   organizationId,
   logoUrl,
+  slogan,
   primaryColor,
   secondaryColor,
   textColor,
@@ -37,6 +39,7 @@ export function VenueCard({
   const [logoFailed, setLogoFailed] = useState(false);
   const brand = venueCardBrand({ primaryColor, secondaryColor, textColor });
   const showLogo = Boolean(logoUrl) && !logoFailed;
+  const sloganText = slogan?.trim() ?? "";
   const mutedText = brand ? "opacity-75" : "text-gray-500";
   const emptyText = brand ? "opacity-60" : "text-gray-400";
 
@@ -66,7 +69,7 @@ export function VenueCard({
       }`}
       style={brand?.card}
     >
-      <CardHeader className="flex flex-row items-center justify-between mb-4 pb-2">
+      <CardHeader className="mb-4 flex flex-col items-start gap-3 pb-2">
         <CardTitle className="text-sm font-medium">
           {showLogo ? (
             <img
@@ -79,6 +82,9 @@ export function VenueCard({
             name
           )}
         </CardTitle>
+        {sloganText ? (
+          <p className="text-sm font-normal leading-relaxed whitespace-pre-line">{sloganText}</p>
+        ) : null}
       </CardHeader>
       <CardContent>
         <div className="eventhub-stat" style={brand?.inner}>
