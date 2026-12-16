@@ -31,8 +31,8 @@ export function sellerDraft(input: SellerDraft): SellerDraftResult {
     return { ok: false, message: "Informe um percentual com até duas casas decimais." };
   }
   const rateBps = input.rate.trim() ? Math.round(Number(input.rate.trim().replace(",", ".")) * 100) : null;
-  if ((input.active && rateBps === null) || (rateBps !== null && rateBps > 10000)) {
-    return { ok: false, message: "Defina uma comissão de 0% a 100% para ativar o vendedor." };
+  if (rateBps === null || rateBps > 10000) {
+    return { ok: false, message: "Defina uma comissão padrão de 0% a 100%." };
   }
   if (input.active && !input.email.trim()) {
     return { ok: false, message: "Informe o e-mail para ativar o vendedor." };

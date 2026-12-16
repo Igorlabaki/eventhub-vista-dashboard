@@ -4,6 +4,7 @@ import { Route, Routes } from "react-router-dom";
 import { StaticRouter } from "react-router-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SellerAreaGuard } from "@/components/sellers/SellerMarketplaceLayout";
+import { VenueSellerMarketTabs } from "@/components/sellers/seller-market-scope";
 import { storeSellerAccount, type MarketApplication, type MarketNoticePage } from "@/lib/seller-marketplace";
 import { SellerApplicationNotices } from "./SellerApplicationNotices";
 import { SellerApplications, SellerApplicationDetail } from "./SellerApplications";
@@ -52,6 +53,7 @@ function renderInbox(path: string, discovery: boolean | null, loading?: "session
     if (loading !== "session") {
       client.setQueryData([...prefix, "me"], { account, capabilities });
       client.setQueryData([...prefix, "notice-count"], noticePage);
+      client.setQueryData([...prefix, "application-pending-count"], { count: 2 });
     }
     if (loading !== "session" && loading !== "content") {
       const cursor = loading === "next" ? "next-page" : null;
@@ -134,7 +136,7 @@ it("mostra os totais do catálogo, o percurso para o perfil e a marca cadastrada
 });
 
 describe("solicitações e notificações da conta do vendedor", () => {
-  it("mostra a comissão da oferta vigente e deixa o contador no item Notificações", () => {
+  it("mostra a comissão vigente e os contadores de pendências e notificações", () => {
     const html = renderInbox("/vendedor/solicitacoes", true);
     expect(html).toContain('aria-label="Solicitações do vendedor"');
     expect(html).toContain("AR756");
@@ -143,6 +145,7 @@ describe("solicitações e notificações da conta do vendedor", () => {
     expect(html).not.toContain("5%");
     expect(html).not.toContain("Acordo concluído");
     expect(html).toContain('aria-label="Notificações, 1 não lidas"');
+    expect(html).toContain('aria-label="Solicitações, 2 pendentes"');
     expect(html).toContain('href="/vendedor/notificacoes"');
   });
 
@@ -167,6 +170,47 @@ describe("solicitações e notificações da conta do vendedor", () => {
     expect(html).toContain('href="/vendedor"');
     expect(html).not.toContain("Acordo concluído");
   });
+});
+
+it.each([0, 3])("atualiza a bolinha da aba Solicitações para o total %s", (count) => {
+  const client = new QueryClient();
+  client.setQueryData(["venue-seller-market", "venue-1", "application-pending-count"], { count });
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <StaticRouter location="/venue/venue-1/sellers">
+        <Routes>
+          <Route path="/venue/:id/sellers" element={<VenueSellerMarketTabs />} />
+        </Routes>
+      </StaticRouter>
+    </QueryClientProvider>,
+  );
+  expect(html.includes('aria-label="Solicitações, 3 pendentes"')).toBe(count > 0);
+  expect(html.includes("bg-red-600")).toBe(count > 0);
+  expect(html).toContain('href="/venue/venue-1/sellers/solicitacoes"');
+  expect(html).toContain('href="/venue/venue-1/sellers/incentivos"');
+  expect(anchor(html, "/venue/venue-1/sellers/incentivos")).not.toContain("aria-current");
+});
+
+function anchor(html: string, href: string) {
+  const at = html.indexOf(`href="${href}"`);
+  const start = html.lastIndexOf("<a ", at);
+  return html.slice(start, html.indexOf("</a>", start));
+}
+
+it("marca a aba Incentivos na rota de incentivos", () => {
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <StaticRouter location="/venue/venue-1/sellers/incentivos">
+        <Routes>
+          <Route path="/venue/:id/sellers/incentivos" element={<VenueSellerMarketTabs />} />
+        </Routes>
+      </StaticRouter>
+    </QueryClientProvider>,
+  );
+  const tab = anchor(html, "/venue/venue-1/sellers/incentivos");
+  expect(tab).toContain("aria-current=\"page\"");
+  expect(tab).toContain("Incentivos");
+  expect(anchor(html, "/venue/venue-1/sellers")).not.toContain("aria-current");
 });
 
 describe("espera no painel do vendedor", () => {

@@ -18,6 +18,7 @@ import { publicVenueBudgetFormShareUrl } from "@/lib/public-venue-presentation";
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useVenueShareHost } from "@/lib/use-venue-share-host";
 import { SellerPortalAccess } from "@/components/sellers/SellerPortalAccess";
+import { SellerCategoryCommission } from "@/components/sellers/SellerCommissionSettings";
 import { VenueSellerMarketTabs } from "@/components/sellers/seller-market-scope";
 import { Seller, SellerPage, sellerService } from "@/services/sellers.service";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
@@ -91,7 +92,7 @@ function SellerEditor({ venueId, seller, onSave, onCancel }: { venueId: string; 
     event.preventDefault();
     setSaveError("");
     const ready = sellerDraft({ name, legalName, whatsapp, email, pix, document, otherHolder, holderName, linkPartner, contactId, rate, active });
-    if (!ready.ok) {
+    if (ready.ok === false) {
       setSaveError(ready.message);
       return;
     }
@@ -161,7 +162,7 @@ function SellerEditor({ venueId, seller, onSave, onCancel }: { venueId: string; 
       {otherHolder && <label className="grid gap-1 text-sm">Nome do titular
         <Input required maxLength={120} autoComplete="off" value={holderName} onChange={(event) => setHolderName(event.target.value)} />
       </label>}
-      <label className="grid gap-1 text-sm">Comissão (%)
+      <label className="grid gap-1 text-sm">Comissão padrão (%)
         <Input inputMode="decimal" value={rate} onChange={(event) => setRate(event.target.value)} />
       </label>
       <label className="flex items-center gap-2 text-sm">
@@ -227,7 +228,7 @@ export default function VenueSellers() {
 
   return (
     <DashboardLayout title="Vendedores" subtitle="Gerencie indicações e comissões do espaço">
-      {!sellerId && <VenueSellerMarketTabs compact />}
+      <VenueSellerMarketTabs />
       <div className="grid gap-4">
         {sellerId && !current ? <Button asChild variant="ghost" className="w-fit"><Link to={base}>Voltar para Vendedores</Link></Button> : null}
         {error ? <div role="alert" className="rounded-lg border p-4"><p>{error}</p><Button variant="outline" className="mt-2" onClick={() => setReload((value) => value + 1)}>Tentar novamente</Button></div> : null}
@@ -263,6 +264,7 @@ export default function VenueSellers() {
                     }}>Copiar link de orçamento</CopyLinkButton>
                   </div>}
                 </div>
+                <SellerCategoryCommission key={`${current.sellerId}:${current.version}`} venueId={venueId} sellerId={current.sellerId} canManage={canManage} />
                 {permissions?.includes(Permissions.VIEW_SELLER_COMMISSIONS) && <PartnerLedger key={current.sellerId} venueId={venueId} contactId={current.sellerId} scope="seller" canPay={permissions.includes(Permissions.PAY_SELLER_COMMISSION)} canCorrect={permissions.includes(Permissions.CORRECT_SELLER_COMMISSION)} />}
                 {canManage && venue?.id === venueId && <SellerPortalAccess
                   key={current.sellerId}

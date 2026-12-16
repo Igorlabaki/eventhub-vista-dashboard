@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { Calendar } from "lucide-react";
+import { EventHubMark } from "@/components/EventHubMark";
 import { FaFacebook, FaGlobe, FaInstagram, FaTiktok, FaWhatsapp } from "react-icons/fa";
 import { useVenueStore } from "@/store/venueStore";
 import { RentalCategoryPicker } from "@/components/proposal/RentalCategoryPicker";
@@ -295,11 +295,8 @@ export function ProposalForm() {
               className="max-h-24 max-w-64 object-contain motion-safe:animate-logo-in"
             />
           ) : (
-            <div className="flex items-center justify-center motion-safe:animate-logo-in">
-              <Calendar className="h-8 w-8" style={{ color: pageText }} />
-              <span className="ml-2 text-3xl font-bold" style={{ color: pageText }}>
-                EventHub
-              </span>
+            <div className="motion-safe:animate-logo-in" style={{ color: pageText }}>
+              <EventHubMark tone="current" symbolClassName="size-10" wordClassName="text-3xl" />
             </div>
           )}
           {venue?.slogan?.trim() ? (

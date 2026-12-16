@@ -28,6 +28,7 @@ export type RentalCategory = RentalChoice & RentalDraft & {
   archivedAt: string | null;
   rules: RentalRule[];
   version: number;
+  publicEnabled: boolean;
 };
 type RentalCatalog = {
   publicEnabled: boolean;
@@ -51,7 +52,7 @@ export const rentalCategoriesService = {
   async create(venueId: string, data: RentalDraft & { useCurrentPricing?: boolean; copyFromId?: string }) {
     return (await api.post<{ data: RentalCategory }>(endpoint(venueId), data)).data.data;
   },
-  async update(venueId: string, id: string, data: Partial<RentalDraft> & { version: number; rules?: RentalRule[]; archive?: true }) {
+  async update(venueId: string, id: string, data: Partial<RentalDraft> & { version: number; rules?: RentalRule[]; archive?: true; publicEnabled?: boolean }) {
     return (await api.patch<{ data: RentalCategory }>(`${endpoint(venueId)}/${id}`, data)).data.data;
   },
   async publicEnabled(venueId: string, enabled: boolean) {

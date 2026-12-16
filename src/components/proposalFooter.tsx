@@ -6,7 +6,7 @@ import {
   FaTiktok,
   FaGlobe,
 } from "react-icons/fa";
-import { Calendar } from "lucide-react";
+import { EventHubMark } from "@/components/EventHubMark";
 import { venueSocialIcons } from "@/lib/venue-social-icons";
 
 interface ProposalFooterVenue {
@@ -25,13 +25,11 @@ export function ProposalFooter({ selectedVenue }: ProposalFooterProps) {
         {/* Logo EventHub - canto direito no desktop, acima das redes sociais no mobile */}
         <div className="flex flex-col items-center justify-center md:flex-1  md:mt-0 ">
           {/* SVG do logo EventHub versão branca */}
-          <div className="flex justify-center items-center gap-2 mb-2">
-            {/* Ícone Calendar estilizado em branco */}
-            <Calendar className="h-8 w-8 text-white" />
-            <h1 className="text-3xl font-bold text-white">EventHub</h1>
+          <div className="mb-2 flex items-center justify-center">
+            <EventHubMark tone="white" symbolClassName="size-10" wordClassName="text-3xl" />
           </div>
-          <p className="text-white text-center text-base">
-            Seu hub para gestão de eventos
+          <p className="text-center text-base text-white">
+            Seu hub central para gestão de eventos
           </p>
         </div>
       </div>

@@ -1,11 +1,13 @@
 import { useMemo, type ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
+import { Inbox, Percent, Search, Settings, Users } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { SellerMarketplaceLayout } from "./SellerMarketplaceLayout";
-import { readSellerAccount, vendorMarketApi, venueMarketApi, type MarketApi, type MarketNoticePage, type MarketSide, type VenueRecruitment } from "@/lib/seller-marketplace";
+import { readSellerAccount, vendorMarketApi, venueMarketApi, type MarketApi, type MarketSide } from "@/lib/seller-marketplace";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { Permissions } from "@/types/permissions";
+import { usePendingSellerApplications } from "@/hooks/usePendingSellerApplications";
+import { notificationBadgeLabel } from "@/components/sidebar/notification-nav-badge";
 
 export type MarketplaceScope = {
   key: string[];
@@ -38,32 +40,30 @@ export function useSellerMarketScope(side: MarketSide): MarketplaceScope {
   }, [account?.account.id, association, session, side, venueId]);
 }
 
-export function VenueSellerMarketTabs({ compact = false }: { compact?: boolean }) {
+export function VenueSellerMarketTabs() {
   const { id: venueId = "" } = useParams();
   const scope = useSellerMarketScope("VENUE");
+  const pendingApplications = usePendingSellerApplications(scope.key, scope.api, scope.applicationsPath, Boolean(venueId));
   const location = useLocation();
-  const feature = useQuery({
-    queryKey: [...scope.key, "publication"], queryFn: ({ signal }) => scope.api<VenueRecruitment>("/seller-recruitment", { signal }),
-    enabled: Boolean(venueId), retry: false,
-  });
-  const notices = useQuery({
-    queryKey: [...scope.key, "notice-count"], queryFn: ({ signal }) => scope.api<MarketNoticePage>(`${scope.noticesPath}?limit=1`, { signal }),
-    enabled: feature.isSuccess, retry: false,
-  });
-  if (compact && !feature.isSuccess) return null;
+  const base = `/venue/${venueId}/sellers`;
   const links = [
-    { url: `/venue/${venueId}/sellers`, label: "Vendedores" },
-    { url: scope.discoveryUrl, label: "Procurar vendedores" },
-    { url: scope.inboxUrl, label: "Solicitações", count: notices.data?.unreadCount },
-    ...(scope.canManage ? [{ url: scope.settingsUrl, label: "Preferências" }] : []),
+    { url: base, label: "Vendedores", icon: Users },
+    { url: `${base}/incentivos`, label: "Incentivos", icon: Percent },
+    { url: scope.discoveryUrl, label: "Procurar vendedores", icon: Search },
+    { url: scope.inboxUrl, label: "Solicitações", icon: Inbox, badge: pendingApplications },
+    ...(scope.canManage ? [{ url: scope.settingsUrl, label: "Preferências", icon: Settings }] : []),
   ];
+  const pathname = location.pathname.replace(/\/$/, "");
+  const activeUrl = links.slice(1).find(({ url }) => pathname === url || pathname.startsWith(`${url}/`))?.url ?? base;
   return (
-    <nav aria-label="Área de vendedores" className="mb-4 flex flex-wrap gap-2 border-b pb-3">
-      {links.map(({ url, label, count }) => {
-        const active = location.pathname === url || (url !== links[0].url && location.pathname.startsWith(`${url}/`));
+    <nav aria-label="Área de vendedores" className="mb-4 flex w-fit max-w-full flex-wrap gap-1 rounded-lg border bg-white/80 p-1 shadow-sm">
+      {links.map(({ url, label, icon: Icon, badge = 0 }) => {
+        const active = url === activeUrl;
         return <Link key={url} to={url} aria-current={active ? "page" : undefined}
-          className={`rounded-lg px-3 py-2 text-sm font-medium ${active ? "bg-indigo-50 text-indigo-700" : "hover:bg-slate-100"}`}>
-          {label} {Boolean(count) && <span className="ml-1 rounded-full bg-indigo-100 px-2 py-0.5 text-xs">{count}</span>}
+          aria-label={badge > 0 ? `${label}, ${badge > 99 ? "mais de 99" : badge} ${badge === 1 ? "pendente" : "pendentes"}` : undefined}
+          className={`inline-flex min-h-10 items-center gap-2 rounded-md border-b-4 px-3 pb-1 pt-2 text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${active ? "border-violet-500 bg-violet-100 text-violet-700 shadow-sm" : "border-transparent hover:bg-slate-100"}`}>
+          <Icon size={16} className="shrink-0" aria-hidden="true" /> {label}
+          {badge > 0 && <span aria-hidden="true" className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-red-600 px-1 text-[11px] font-semibold leading-none text-white">{notificationBadgeLabel(badge)}</span>}
         </Link>;
       })}
     </nav>

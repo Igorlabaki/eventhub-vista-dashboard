@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useId, useRef, useState, type FormEvent } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Building2, Download, Printer, Search } from "lucide-react";
@@ -11,7 +11,9 @@ import { SellerCardGridSkeleton, SellerFieldSkeleton } from "@/components/seller
 import { Button } from "@/components/ui/button";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { useListFilterState } from "@/hooks/useListFilterState";
+import { notifySuccess } from "@/lib/user-feedback";
 import { readSellerAccount, type MarketPage, type MarketSide, type SellerPublication, type SellerSpace, type SellerSpaceLink, type VenueRecruitment } from "@/lib/seller-marketplace";
 import { loadSellerSpace, readSellerOverview, sellerSpaceAccess } from "@/lib/seller-session";
 import { copyIndication } from "@/services/partner-portal.service";
@@ -205,6 +207,7 @@ export function SellerIndicationLink() {
 type Publication = SellerPublication | VenueRecruitment;
 function PublicationForm({ scope, path, publication }: { scope: MarketplaceScope; path: string; publication: Publication }) {
   const client = useQueryClient();
+  const id = useId();
   const isSeller = "discoverable" in publication;
   const [visible, setVisible] = useState(isSeller ? publication.discoverable : publication.acceptingApplications);
   const [metrics, setMetrics] = useState(publication.shareMetrics);
@@ -217,6 +220,7 @@ function PublicationForm({ scope, path, publication }: { scope: MarketplaceScope
   const update = useMutation({
     mutationFn: (body: object) => scope.api<Publication>(path, { method: "PATCH", body }),
     onSuccess: async () => {
+      if (!isSeller) notifySuccess({ title: "Preferências salvas" });
       await client.invalidateQueries({ queryKey: scope.key });
     },
   });
@@ -228,24 +232,67 @@ function PublicationForm({ scope, path, publication }: { scope: MarketplaceScope
       { ...common, acceptingApplications: visible, shareSellerMetrics, rentalRange: range.trim() || null });
   }
 
+  const feedback = update.error && (
+    <div role="alert" className="space-y-2 text-sm text-red-800">
+      <p>{update.error.message}</p>
+      <Button type="button" size="sm" variant="outline" onClick={() => void client.invalidateQueries({ queryKey: [...scope.key, "publication"] })}>Recarregar preferências</Button>
+    </div>
+  );
+
+  if (!isSeller) {
+    const disabled = update.isPending || !scope.canManage;
+    const switches = [
+      { key: "publication", label: "Mostrar o espaço na busca e receber propostas de vendedores", checked: visible, onChange: setVisible },
+      { key: "metrics", label: "Publicar os indicadores permitidos dos últimos 90 dias", checked: metrics, onChange: setMetrics },
+      { key: "seller-metrics", label: "Autorizar que indicações desta casa componham os agregados dos seus vendedores", checked: shareSellerMetrics, onChange: setShareSellerMetrics },
+    ];
+    return (
+      <form onSubmit={submit} className="max-w-4xl overflow-hidden rounded-2xl border bg-white shadow-sm">
+        <fieldset disabled={disabled} className="divide-y">
+          <section aria-labelledby={`${id}-visibility`} className="px-5 py-4">
+            <h2 id={`${id}-visibility`} className="mb-2 font-semibold">Visibilidade e indicadores</h2>
+            <div className="divide-y">
+              {switches.map((item) => (
+                <div key={item.key} className="flex min-h-12 items-center justify-between gap-4 py-2">
+                  <label htmlFor={`${id}-${item.key}`} className="text-sm">{item.label}</label>
+                  <Switch id={`${id}-${item.key}`} checked={item.checked} onCheckedChange={item.onChange} disabled={disabled} />
+                </div>
+              ))}
+            </div>
+          </section>
+          <section aria-labelledby={`${id}-details`} className="space-y-3 px-5 py-4">
+            <h2 id={`${id}-details`} className="font-semibold">Informações divulgadas</h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="block space-y-1 text-sm font-medium">Tipos de evento
+                <Input maxLength={240} value={eventTypes} onChange={(event) => setEventTypes(event.target.value)} placeholder="Ex.: Casamentos, eventos corporativos" />
+              </label>
+              <label className="block space-y-1 text-sm font-medium">Faixa de locação que deseja divulgar
+                <Input maxLength={120} value={range} onChange={(event) => setRange(event.target.value)} placeholder="Opcional" />
+              </label>
+            </div>
+          </section>
+          {scope.canManage && <div className="flex justify-end px-5 py-4"><Button type="submit">{update.isPending ? "Salvando…" : "Salvar preferências"}</Button></div>}
+        </fieldset>
+        {feedback && <div className="border-t px-5 py-4">{feedback}</div>}
+      </form>
+    );
+  }
+
   return <form onSubmit={submit} className="max-w-2xl space-y-4 rounded-2xl border bg-white p-5">
     <fieldset disabled={update.isPending || !scope.canManage} className="space-y-4">
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={visible} onChange={(event) => setVisible(event.target.checked)} />
-        {isSeller ? "Aparecer na busca e receber propostas de espaços" : "Mostrar o espaço na busca e receber propostas de vendedores"}</label>
+        Aparecer na busca e receber propostas de espaços</label>
       <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={metrics} onChange={(event) => setMetrics(event.target.checked)} />
         Publicar os indicadores permitidos dos últimos 90 dias</label>
-      {!isSeller && <label className="flex items-start gap-2 text-sm"><input type="checkbox" checked={shareSellerMetrics} onChange={(event) => setShareSellerMetrics(event.target.checked)} />
-        Autorizar que indicações desta casa componham os agregados dos seus vendedores</label>}
-      {isSeller && <div className="grid gap-3 sm:grid-cols-[1fr_1fr_5rem]">
+      <div className="grid gap-3 sm:grid-cols-[1fr_1fr_5rem]">
         <label className="block text-sm font-medium">Nome do perfil<Input required maxLength={120} value={name} onChange={(event) => setName(event.target.value)} /></label>
         <label className="block text-sm font-medium">Cidade de atuação<Input maxLength={120} value={city} onChange={(event) => setCity(event.target.value)} /></label>
         <label className="block text-sm font-medium">UF<Input maxLength={2} pattern="[A-Za-z]{2}" value={state} onChange={(event) => setState(event.target.value.toUpperCase())} /></label>
-      </div>}
+      </div>
       <label className="block text-sm font-medium">Tipos de evento<Input maxLength={240} value={eventTypes} onChange={(event) => setEventTypes(event.target.value)} placeholder="Ex.: Casamentos, eventos corporativos" /></label>
-      {!isSeller && <label className="block text-sm font-medium">Faixa de locação que deseja divulgar<Input maxLength={120} value={range} onChange={(event) => setRange(event.target.value)} placeholder="Opcional" /></label>}
       {scope.canManage && <Button type="submit">{update.isPending ? "Salvando…" : "Salvar preferências"}</Button>}
     </fieldset>
-    {update.error && <div role="alert" className="space-y-2 text-sm text-red-800"><p>{update.error.message}</p><Button type="button" size="sm" variant="outline" onClick={() => void client.invalidateQueries({ queryKey: [...scope.key, "publication"] })}>Recarregar preferências</Button></div>}
+    {feedback}
   </form>;
 }
 

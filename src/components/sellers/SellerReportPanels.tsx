@@ -1,11 +1,13 @@
 import { Bar, BarChart, CartesianGrid, Legend, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { BarChart3, Calendar, CheckCircle2, ClipboardList, Clock3, Layers, Percent, Users, Wallet } from "lucide-react";
+import { BarChart3, Calendar, CheckCircle2, ClipboardList, Clock3, Layers, Percent, Search, Users, Wallet } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { ReportCategoryChart, ReportMetricCard } from "@/components/reports/ReportsChartCard";
 import { buildCategorySlices } from "@/components/reports/report-metrics";
 import { categoryLabel, formatRate } from "@/components/reports/report-blocks";
 import { reportCivilLabel, sellerChartDates, type SellerReportTab, type SellerTabReport } from "@/lib/seller-report-tabs";
-import { SellerKpiSkeletonGrid, sellerMoney } from "./seller-panel-chrome";
+import { sellerRateOrigin } from "@/types/partner";
+import { SellerKpiSkeletonGrid, SellerLoadError, sellerMoney } from "./seller-panel-chrome";
 import { SellerLoading, SellerLoadingBar } from "./seller-loading";
 
 const number = new Intl.NumberFormat("pt-BR");
@@ -114,7 +116,7 @@ function Statement({ statement, onPage, hasPrevious }: {
               <div className="min-w-0 space-y-1">
                 <p className="font-medium text-slate-900">{kindLabels[item.kind]} · {categoryLabel(item.category)}</p>
                 <p>{reportCivilLabel(item.date)} · Ref. {item.reference.slice(0, 8)}</p>
-                <p>Base {sellerMoney(item.basisCents)} · Taxa {formatRate(item.rateBps / 10000)}</p>
+                <p>Base {sellerMoney(item.basisCents)} · Taxa {formatRate(item.rateBps / 10000)}{item.rateOrigin && ` · ${sellerRateOrigin(item.rateOrigin)}`}</p>
               </div>
               <div className="space-y-1 sm:text-right">
                 <p className={`font-semibold ${item.kind === "REVERSE" ? "text-red-700" : "text-slate-900"}`}>{sellerMoney(item.amountCents)}</p>
@@ -200,6 +202,115 @@ export function SellerReportsView({ report, onPage, hasPrevious = false }: {
     </div>
     <Trend title="Evolução das comissões" period={report.period} series={series} fields={groups.commissions} currency />
     <Statement statement={statement} onPage={onPage} hasPrevious={hasPrevious} />
+  </div>;
+}
+
+const statementStatuses = [
+  { value: "", label: "Todos os status" },
+  { value: "DUE", label: "A receber" },
+  { value: "PAID", label: "Paga" },
+  { value: "REVIEW", label: "Em revisão" },
+  { value: "VOID", label: "Cancelada" },
+  { value: "ZERO", label: "Sem comissão" },
+] as const;
+
+export type SellerExtractFilters = { q: string; status: string; category: string };
+
+function optionLabel(key: string) {
+  return key === "NONE" ? categoryLabel(null) : categoryLabel(key);
+}
+
+export function SellerCommissionExtract({
+  report, pending, failed, filters, hasPrevious, onFilters, onClear, onPage, onRetry,
+}: {
+  report: Extract<SellerTabReport, { tab: "comissoes" }> | null;
+  pending: boolean;
+  failed: boolean;
+  filters: SellerExtractFilters;
+  hasPrevious: boolean;
+  onFilters: (filters: SellerExtractFilters) => void;
+  onClear: () => void;
+  onPage: (cursor?: string) => void;
+  onRetry: () => void;
+}) {
+  if (pending) return <SellerReportPanelSkeleton tab="comissoes" />;
+  if (failed || !report) return <SellerLoadError message="Não foi possível carregar as comissões." onRetry={onRetry} />;
+  if (!report.data) {
+    return <p role="status" className="rounded-2xl border bg-white p-5 text-sm text-slate-600">
+      {report.status === "activation-unknown"
+        ? "A data de início como vendedor neste espaço ainda precisa ser confirmada."
+        : "O período selecionado é anterior ao início como vendedor neste espaço."}
+    </p>;
+  }
+  const { generatedCents, netReceivedCents, currentPendingCents, balanceAsOf, statement, categoryOptions } = report.data;
+  const filtered = Boolean(filters.q.trim() || filters.status || filters.category);
+  return <div className="space-y-4">
+    <div className="rounded-3xl border bg-white p-4 shadow-sm sm:p-5">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
+        <div className="relative min-w-0 flex-1">
+          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input aria-label="Busca" value={filters.q} maxLength={100} placeholder="Evento ou referência"
+            className="h-10 rounded-full bg-white pl-9"
+            onChange={(event) => onFilters({ ...filters, q: event.target.value })} />
+        </div>
+        <label className="flex h-10 shrink-0 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
+          Categoria
+          <select aria-label="Categoria" value={filters.category} className="bg-transparent pr-1 outline-none"
+            onChange={(event) => onFilters({ ...filters, category: event.target.value })}>
+            <option value="">Todas as categorias</option>
+            {categoryOptions.map((option) => <option key={option.key} value={option.key}>{optionLabel(option.key)}</option>)}
+          </select>
+        </label>
+        <label className="flex h-10 shrink-0 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
+          Status
+          <select aria-label="Status" value={filters.status} className="bg-transparent pr-1 outline-none"
+            onChange={(event) => onFilters({ ...filters, status: event.target.value })}>
+            {statementStatuses.map((option) => <option key={option.value || "all"} value={option.value}>{option.label}</option>)}
+          </select>
+        </label>
+      </div>
+    </div>
+    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <ReportMetricCard label="Gerada no período" value={sellerMoney(generatedCents)} icon={<Wallet className="h-5 w-5" aria-hidden />} />
+      <ReportMetricCard label="Recebida no período" value={sellerMoney(netReceivedCents)} accent icon={<CheckCircle2 className="h-5 w-5" aria-hidden />}>
+        <p className="mt-2 text-xs text-slate-500">Valor líquido de estornos</p>
+      </ReportMetricCard>
+      <ReportMetricCard label="Saldo atual a receber" value={sellerMoney(currentPendingCents)} icon={<Clock3 className="h-5 w-5" aria-hidden />}>
+        <p className="mt-2 text-xs text-slate-500">Posição em {reportCivilLabel(balanceAsOf)}</p>
+      </ReportMetricCard>
+    </div>
+    <section className="rounded-2xl border bg-white p-5 shadow-sm">
+      <h2 className="text-base font-semibold text-slate-800">Extrato de comissões</h2>
+      {!statement.items.length ? (
+        <div className="py-8 text-center text-sm text-slate-500">
+          <p>{filtered ? "Nenhum lançamento neste recorte." : "Nenhum lançamento neste período."}</p>
+          {filtered && <Button type="button" variant="outline" className="mt-3" onClick={onClear}>Limpar filtros</Button>}
+        </div>
+      ) : (
+        <ul className="mt-3 divide-y">
+          {statement.items.map((item) => (
+            <li key={item.rowKey} className="grid gap-2 py-3 text-sm text-slate-600 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <div className="min-w-0 space-y-1 break-words">
+                <p className="font-medium text-slate-900">{item.publicRef || item.reference} · {item.eventLabel || categoryLabel(item.category)}</p>
+                <p>{kindLabels[item.kind]} · {reportCivilLabel(item.date)}{item.category ? ` · ${categoryLabel(item.category)}` : ""}</p>
+                <p>Taxa {formatRate(item.rateBps / 10000)}</p>
+              </div>
+              <div className="space-y-1 sm:text-right">
+                <p className={`font-semibold ${item.kind === "REVERSE" ? "text-red-700" : "text-slate-900"}`}>{sellerMoney(item.amountCents)}</p>
+                <p className={item.status === "REVIEW" ? "font-medium text-amber-700" : undefined}>{statusLabels[item.status]}</p>
+                {item.pendingAmountCents && <p>Saldo a receber {sellerMoney(item.pendingAmountCents)}</p>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {(hasPrevious || statement.nextCursor) && (
+        <div className="mt-3 flex flex-wrap justify-end gap-2">
+          <Button variant="outline" size="sm" disabled={!hasPrevious} onClick={() => onPage()}>Anterior</Button>
+          <Button variant="outline" size="sm" disabled={!statement.nextCursor} onClick={() => statement.nextCursor && onPage(statement.nextCursor)}>Próxima</Button>
+        </div>
+      )}
+    </section>
   </div>;
 }
 

@@ -49,7 +49,7 @@ interface PermissionManagerProps {
   organizationId?: string; // ID da organização (opcional)
   userOrganizationId?: string; // ID da relação usuário-organização (opcional)
   initialPermissions?: string[];
-  initialRole?: string;
+  initialRole?: string | null;
 }
 
 export function PermissionVenueManager({
@@ -77,7 +77,7 @@ export function PermissionVenueManager({
   // Remover o useMemo problemático
 
   // Estado que controla o papel do usuário (admin/user)
-  const [role, setRole] = React.useState<string>(initialRole);
+  const [role, setRole] = React.useState<string | null>(initialRole);
   const [functionChoice, setFunctionChoice] = React.useState("custom");
   const functionsQuery = useQuery({
     queryKey: ["permission-function", organizationId],
@@ -193,6 +193,7 @@ export function PermissionVenueManager({
         return;
       }
       const flatPermissions = tempPermissions;
+      const label = typeof role === "string" && role.trim() ? role.trim() : undefined;
 
       if (userVenuePermissionId && userVenuePermissionId !== "") {
         // UPDATE
@@ -200,7 +201,7 @@ export function PermissionVenueManager({
           userVenuePermissionId: userVenuePermissionId,
           venueId,
           permissions: flatPermissions,
-          role, // Adicionado para garantir que a role seja enviada na atualização
+          ...(label ? { role: label } : {}),
         };
         await updateUserVenuePermission(updateData, organizationId || "");
         notifySuccess({
@@ -211,7 +212,7 @@ export function PermissionVenueManager({
       } else {
         // CREATE
         const createData = {
-          role, // role só para UserVenuePermission/UserOrganizationPermission
+          ...(label ? { role: label } : {}),
           venueId,
           userOrganizationId: userOrganizationId || "",
           userId: userId,

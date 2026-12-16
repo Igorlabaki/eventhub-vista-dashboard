@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Bell, Search } from "lucide-react";
 import { NotificationListSummaryCards } from "@/components/notification/notification-list-summary";
@@ -20,14 +20,15 @@ import {
 import type { PortalItem } from "@/services/partner-portal.service";
 
 const noticeDate = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" });
-const typeOptions = { all: "Todos", proposal: "Orçamento", commission: "Comissão", access: "Acesso" };
+const typeOptions = { all: "Todos", proposal: "Orçamento", commission: "Comissão", incentive: "Incentivo", access: "Acesso" };
 const readOptions = { all: "Todas", unread: "Não lidas", read: "Lidas" };
 const commissionStatus: Record<PortalItem["status"], string> = {
   OPEN: "Em aberto", DUE: "A receber", ZERO: "Sem valor", PAID: "Recebido", VOID: "Anulado", REVIEW: "Em revisão",
 };
 
-export function SellerNoticesView({ page, onMark, onProposal, onClear, busy = false }: {
+export function SellerNoticesView({ page, venueId, onMark, onProposal, onClear, busy = false }: {
   page: SellerNoticePage;
+  venueId: string;
   onMark: (id: string) => void;
   onProposal: (id: string, trigger: HTMLButtonElement) => void;
   onClear: () => void;
@@ -44,7 +45,7 @@ export function SellerNoticesView({ page, onMark, onProposal, onClear, busy = fa
   return (
     <ul className="grid gap-3">
       {page.items.map((item) => {
-        const type = item.kind === "REFERRAL" ? "proposal" : item.kind === "ACCESS_DISABLED" ? "access" : "commission";
+        const type = item.kind === "REFERRAL" ? "proposal" : item.kind === "ACCESS_DISABLED" ? "access" : item.kind === "INCENTIVE_OFFER" ? "incentive" : "commission";
         return (
           <li key={item.id} className="flex flex-wrap items-center gap-3 rounded-2xl border bg-white p-4">
             <span className="rounded-full bg-violet-100 p-2 text-violet-700"><Bell size={18} aria-hidden="true" /></span>
@@ -57,6 +58,7 @@ export function SellerNoticesView({ page, onMark, onProposal, onClear, busy = fa
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
+              {item.kind === "INCENTIVE_OFFER" && <Button variant="outline" size="sm" asChild><Link to={`/vendedor/${venueId}`}>Ver oferta</Link></Button>}
               {item.reference && <Button type="button" variant="outline" size="sm" onClick={(event) => onProposal(item.id, event.currentTarget)}>Ver orçamento</Button>}
               {!item.read && <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => onMark(item.id)}>Marcar como lida</Button>}
             </div>
@@ -180,7 +182,7 @@ export default function SellerNotices() {
         {loading ? <SellerNoticesSkeleton /> : result && (
           <>
             <p className="text-sm text-muted-foreground" role="status">{result.total} {result.total === 1 ? "notificação" : "notificações"}</p>
-            <SellerNoticesView page={result} busy={mark.isPending} onMark={(id) => mark.mutate({ ids: [id] })}
+            <SellerNoticesView page={result} venueId={venueId} busy={mark.isPending} onMark={(id) => mark.mutate({ ids: [id] })}
               onProposal={(id, trigger) => { proposalTrigger.current = trigger; setNoticeId(id); }} onClear={() => setFilter(initialFilter)} />
             <ProposalListPager page={page} totalPages={result.totalPages} onPageChange={(next) => setFilter((current) => ({ ...current, page: next }))} />
           </>

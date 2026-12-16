@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { SellerMarketplaceLayout } from "@/components/sellers/SellerMarketplaceLayout";
+import { sellerRateOrigin } from "@/types/partner";
 import { sellerLoginTarget } from "@/lib/seller-marketplace";
 import { Link2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,11 +10,13 @@ import {
   SellerLoadError,
   SellerOverviewSkeleton,
   SellerPeriodFilter,
+  SELLER_CONVERSION_ICON,
   SELLER_PERIOD_CARDS,
   SELLER_RATE_ICON,
   SELLER_REVIEW_ICON,
   sellerMoney,
   sellerPercent,
+  sellerQuotesPerClose,
 } from "@/components/sellers/seller-panel-chrome";
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import {
@@ -25,6 +28,27 @@ import {
 } from "@/lib/seller-session";
 import { indicationShareUrl } from "@/pages/PartnerPortal";
 import { copyIndication, type PortalProjection } from "@/services/partner-portal.service";
+
+const PERIOD_KEYS = ["requests", "closed", "generated", "pending", "paid"] as const;
+
+function periodCards(keys: Array<(typeof PERIOD_KEYS)[number]>, report: SellerReport | null, numbersLoading: boolean) {
+  return keys.map((key) => {
+    const card = SELLER_PERIOD_CARDS.find((item) => item.key === key);
+    if (!card) return null;
+    const raw = report ? report[card.key] : null;
+    const value = raw === null ? "—" : card.money ? sellerMoney(String(raw)) : String(raw);
+    return (
+      <SellerKpiCard
+        key={card.key}
+        label={card.label}
+        value={value}
+        icon={card.icon}
+        iconClass={card.iconClass}
+        loading={numbersLoading}
+      />
+    );
+  });
+}
 
 export function SellerCopyIndication({ projection }: { projection: PortalProjection }) {
   async function share() {
@@ -75,20 +99,15 @@ export function SellerOverviewView({
       {numbersLoading && <span role="status" className="sr-only">Buscando indicadores do período</span>}
       <section aria-busy={numbersLoading || undefined} className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <SellerKpiCard label="Taxa atual" hint="Total" value={sellerPercent(projection.rateBps)} icon={SELLER_RATE_ICON.icon} iconClass={SELLER_RATE_ICON.iconClass} />
-        {SELLER_PERIOD_CARDS.map((card) => {
-          const raw = report ? report[card.key] : null;
-          const value = raw === null ? "—" : card.money ? sellerMoney(String(raw)) : String(raw);
-          return (
-            <SellerKpiCard
-              key={card.key}
-              label={card.label}
-              value={value}
-              icon={card.icon}
-              iconClass={card.iconClass}
-              loading={numbersLoading}
-            />
-          );
-        })}
+        {periodCards(["requests", "closed"], report, numbersLoading)}
+        <SellerKpiCard
+          label="Conversão"
+          value={report ? sellerQuotesPerClose(report.requests, report.closed) : "—"}
+          icon={SELLER_CONVERSION_ICON.icon}
+          iconClass={SELLER_CONVERSION_ICON.iconClass}
+          loading={numbersLoading}
+        />
+        {periodCards(["pending", "paid"], report, numbersLoading)}
         <SellerKpiCard
           label="Revisão"
           hint="Total"
@@ -96,7 +115,17 @@ export function SellerOverviewView({
           icon={SELLER_REVIEW_ICON.icon}
           iconClass={SELLER_REVIEW_ICON.iconClass}
         />
+        {periodCards(["generated"], report, numbersLoading)}
       </section>
+      {projection.items.some((item) => item.rateOrigin) && <section className="grid gap-3 rounded-xl border bg-card p-5">
+        <h2 className="font-semibold">Comissão dos orçamentos recentes</h2>
+        <ul className="grid gap-2 text-sm">
+          {projection.items.filter((item) => item.rateOrigin).map((item) => <li key={item.ref} className="flex flex-wrap justify-between gap-2">
+            <span>{item.event} · {item.date.split("-").reverse().join("/")}</span>
+            <span>{item.closed ? "Taxa aplicada" : "Taxa estimada"} {sellerPercent(item.rateBps)} · {sellerRateOrigin(item.rateOrigin)}</span>
+          </li>)}
+        </ul>
+      </section>}
     </div>
   );
 }
@@ -185,18 +214,23 @@ export default function SellerOverview() {
       {showSkeleton ? <SellerOverviewSkeleton /> : !projection ? (
         <SellerLoadError message="Não foi possível carregar a visão geral." onRetry={() => setReload((value) => value + 1)} />
       ) : (
-        <SellerOverviewView
-          projection={projection}
-          report={report}
-          year={year}
-          month={month}
-          numbersLoading={numbersLoading}
-          failed={periodFailed}
-          onYearChange={setYear}
-          onMonthChange={setMonth}
-          onSelectAll={() => setMonth(null)}
-          onRetry={() => setReload((value) => value + 1)}
-        />
+        <div className="space-y-6">
+          <SellerOverviewView
+            projection={projection}
+            report={report}
+            year={year}
+            month={month}
+            numbersLoading={numbersLoading}
+            failed={periodFailed}
+            onYearChange={setYear}
+            onMonthChange={setMonth}
+            onSelectAll={() => setMonth(null)}
+            onRetry={() => setReload((value) => value + 1)}
+          />
+          <Button asChild variant="outline" className="w-fit">
+            <Link to={`/vendedor/${encodeURIComponent(venueId)}/comissoes`}>Ver comissões</Link>
+          </Button>
+        </div>
       )}
     </SellerMarketplaceLayout>
   );

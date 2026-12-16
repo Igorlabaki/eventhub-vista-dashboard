@@ -12,6 +12,7 @@ import { resolveTourVideo } from "@/lib/tour-video";
 import { venueSocialIcons, venueSocialLinks } from "@/lib/venue-social-icons";
 import { EVENTHUB_TAB_TITLE, venueTabTitle } from "@/lib/venue-tab-title";
 import { applyVenueTabIcon } from "@/lib/venue-tab-icon";
+import { EventHubMark } from "@/components/EventHubMark";
 import {
   venuePresentationView,
   type VenuePresentation,
@@ -177,11 +178,12 @@ export default function VenuePresentation() {
             {house.logoUrl ? (
               <img src={house.logoUrl} alt={`Logo ${house.name}`} className="mb-4 max-h-24 max-w-64 object-contain" />
             ) : (
-              <div className="mb-4 flex items-center justify-center">
-                <Calendar className="h-8 w-8 text-eventhub-primary" style={house.proposalTextColor ? { color: house.proposalTextColor } : undefined} />
-                <span className="ml-2 text-3xl font-bold text-eventhub-primary" style={house.proposalTextColor ? { color: house.proposalTextColor } : undefined}>
-                  EventHub
-                </span>
+              <div className="mb-4" style={house.proposalTextColor ? { color: house.proposalTextColor } : undefined}>
+                <EventHubMark
+                  tone={house.proposalTextColor ? "current" : "brand"}
+                  symbolClassName="size-10"
+                  wordClassName="text-3xl"
+                />
               </div>
             )}
             {view.slogan ? (

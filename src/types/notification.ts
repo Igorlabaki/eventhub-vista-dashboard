@@ -5,20 +5,33 @@ export type NotificationType =
   | "BARTER"
   | "PROPOSAL"
   | "OVERNIGHT"
-  | "PRODUCTION";
+  | "PRODUCTION"
+  | "SELLER_APPLICATION";
 
 export type NotificationDateAvailability = "available" | "occupied";
+
+export interface NotificationReferrer {
+  name: string;
+  sellerId: string;
+}
+
+export interface NotificationSellerOption {
+  sellerId: string;
+  name: string;
+}
 
 export interface Notification {
   id: string;
   venueId: string;
   proposalId?: string | null;
+  applicationId?: string | null;
   dateEventId?: string | null;
   content: string;
   type: NotificationType;
   createdAt: Date;
   isRead: boolean;
   dateAvailability?: NotificationDateAvailability | null;
+  referrer?: NotificationReferrer | null;
 }
 
 export interface NotificationListSummaryChange {
@@ -44,9 +57,12 @@ export interface NotificationListPagination {
 }
 
 export interface NotificationListQuery {
+  includeSellerApplications?: boolean;
   q?: string;
   type?: NotificationType;
   isRead?: boolean;
+  sellerId?: string;
+  sellers?: boolean;
   page: number;
   summary: true;
 }
@@ -57,6 +73,7 @@ export interface NotificationListResponse {
   data: {
     notificationList: Notification[];
     summary?: NotificationListSummary;
+    sellerOptions?: NotificationSellerOption[];
   };
   count: number;
   type: string;

@@ -1,0 +1,24 @@
+{
+  "origem": "src/components/AuthBrand.tsx — CalendarCheck2, Inter Bold, tracking -0.045em, Event #111827, Hub #4338ca, degradê #6366f1 a #4338ca.",
+  "slogan": "Seu hub central para gestão de eventos",
+  "favicon": "favicon.svg usa o mesmo símbolo com traço mais espesso para continuar legível a 16 px.",
+  "arquivos": {
+    "eventhub-symbol.svg": "Ícone, menu recolhido e avatar",
+    "eventhub-symbol.png": "Símbolo em PNG transparente, 1024 px",
+    "eventhub-logo.svg": "Logo horizontal para fundo claro. O nome está em contornos.",
+    "eventhub-logo.png": "Logo horizontal em PNG transparente",
+    "eventhub-logo-white.svg": "Logo horizontal monocromático para fundo escuro",
+    "eventhub-logo-white.png": "Logo branco em PNG transparente",
+    "eventhub-logo.pdf": "Logo vetorial para impressão",
+    "favicon.svg": "Favicon vetorial",
+    "favicon.ico": "Favicon com 16, 32 e 48 px",
+    "favicon-96.png": "Favicon de 96 px",
+    "eventhub-social.jpg": "Capa institucional de 1200×630",
+    "eventhub-social-20261215.jpg": "Mesma capa, nome versionado para a prévia",
+    "eventhub-organization.png": "Logo quadrado de 512 px para Organization.logo",
+    "apple-touch-icon.png": "Atalho iOS de 180 px, ainda não publicado no HTML",
+    "eventhub-icon-192.png": "Ícone de 192 px para manifesto, ainda não publicado",
+    "eventhub-icon-512.png": "Ícone de 512 px para manifesto, ainda não publicado",
+    "eventhub-icon-512-maskable.png": "Variante maskable com margem de segurança"
+  }
+}

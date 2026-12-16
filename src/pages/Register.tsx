@@ -6,7 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useToast } from "@/components/ui/use-toast";
 import { Separator } from "@/components/ui/separator";
-import { Calendar, EyeIcon, EyeOffIcon } from "lucide-react";
+import { EyeIcon, EyeOffIcon } from "lucide-react";
+import { AuthBrand } from "@/components/AuthBrand";
 import { authService } from "@/services/auth.service";
 import { useQueryClient } from "@tanstack/react-query";
 import { GoogleLogin } from "@react-oauth/google";
@@ -67,15 +68,7 @@ export default function Register() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-eventhub-background p-4">
       <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="flex justify-center items-center gap-2 mb-2">
-            <Calendar className="h-8 w-8 text-eventhub-primary" />
-            <h1 className="text-3xl font-bold text-eventhub-primary">EventHub</h1>
-          </div>
-          <p className="text-eventhub-primary font-semibold">
-            Seu hub central para gestão de eventos
-          </p>
-        </div>
+        <AuthBrand />
 
         <Card className="eventhub-card shadow-lg">
           <CardHeader>

@@ -1,15 +1,17 @@
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, Bell, Building2, Calendar, ChartNoAxesColumnIncreasing, LayoutDashboard, Link2, LogOut, Mail, Menu, Search } from "lucide-react";
+import { ArrowLeft, Bell, Building2, ChartNoAxesColumnIncreasing, LayoutDashboard, Link2, LogOut, Mail, Menu, Search, Wallet } from "lucide-react";
+import { EventHubMark, EventHubSymbol } from "@/components/EventHubMark";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { SectionedNav } from "@/components/sidebar/SectionedNav";
 import { SellerLoadError } from "./seller-panel-chrome";
 import { SellerPanelSkeleton } from "./seller-loading";
-import { accountRequest, clearSellerAccount, readSellerAccount, sellerLoginTarget, SellerMarketRequestError, type MarketNoticePage, type SellerAccountSession, type SellerSpaceLink } from "@/lib/seller-marketplace";
+import { accountRequest, clearSellerAccount, readSellerAccount, sellerLoginTarget, SellerMarketRequestError, vendorMarketApi, type MarketNoticePage, type SellerAccountSession, type SellerSpaceLink } from "@/lib/seller-marketplace";
 import { clearSellerSession, defaultSellerNoticeQuery, loadSellerNotices, sellerNoticeKey, sellerSpaceAccess } from "@/lib/seller-session";
 import { notificationBadgeLabel } from "@/components/sidebar/notification-nav-badge";
+import { usePendingSellerApplications } from "@/hooks/usePendingSellerApplications";
 
 function sellerSpaceKey(accountId: string, venueId: string) {
   return ["seller-market", accountId, "space", venueId] as const;
@@ -68,6 +70,12 @@ export function SellerMarketplaceLayout({ children, title, subtitle, action }: {
   const [logoutError, setLogoutError] = useState("");
   const me = client.getQueryData<Pick<SellerAccountSession, "account" | "capabilities">>(["seller-market", account?.account.id, "me"]);
   const discovery = (me?.capabilities ?? account?.capabilities)?.discovery;
+  const pendingApplications = usePendingSellerApplications(
+    ["seller-market", account?.account.id ?? ""],
+    vendorMarketApi(account?.session ?? ""),
+    "/applications",
+    Boolean(account && discovery && !venueId),
+  );
   const alerts = useQuery({
     queryKey: ["seller-market", account?.account.id, "notice-count"],
     enabled: Boolean(account && discovery && !venueId),
@@ -86,6 +94,7 @@ export function SellerMarketplaceLayout({ children, title, subtitle, action }: {
   const heading = space.data?.venue.name;
   const items = venueId ? [
     { title: "Visão geral", href: prefix, icon: LayoutDashboard },
+    { title: "Comissões", href: `${prefix}/comissoes`, icon: Wallet },
     { title: "Notificações", href: `${prefix}/notificacoes`, icon: Bell, badge: unread },
     { title: "Link de indicação", href: `${prefix}/link`, icon: Link2 },
     { title: "Relatórios", href: `${prefix}/relatorios`, icon: ChartNoAxesColumnIncreasing },
@@ -94,7 +103,7 @@ export function SellerMarketplaceLayout({ children, title, subtitle, action }: {
     { title: "Espaços", href: "/vendedor", icon: Building2 },
     ...(discovery ? [
       { title: "Procurar espaços", href: "/vendedor/procurar-espacos", icon: Search },
-      { title: "Solicitações", href: "/vendedor/solicitacoes", icon: Mail },
+      { title: "Solicitações", href: "/vendedor/solicitacoes", icon: Mail, badge: pendingApplications, badgeDescription: pendingApplications === 1 ? "pendente" : "pendentes" },
       { title: "Notificações", href: "/vendedor/notificacoes", icon: Bell, badge: alerts.data?.unreadCount },
     ] : []),
   ];
@@ -131,7 +140,11 @@ export function SellerMarketplaceLayout({ children, title, subtitle, action }: {
     <div className="flex min-h-screen bg-eventhub-background">
       <aside className={`sticky top-0 hidden h-screen shrink-0 flex-col border-r bg-white transition-[width] lg:flex ${collapsed ? "w-16" : "w-60"}`}>
         <div className="flex h-16 items-center justify-between gap-2 border-b px-3">
-          {!collapsed && <Link to="/vendedor" className="flex items-center gap-2 font-bold text-indigo-700"><Calendar size={22} aria-hidden="true" /> EventHub</Link>}
+          {collapsed ? (
+            <Link to="/vendedor" aria-label="EventHub" className="grid place-items-center"><EventHubSymbol className="size-8" /></Link>
+          ) : (
+            <Link to="/vendedor"><EventHubMark symbolClassName="size-7" wordClassName="text-lg" /></Link>
+          )}
           <Button variant="ghost" size="icon" aria-label={collapsed ? "Expandir menu" : "Recolher menu"} onClick={() => setCollapsed(!collapsed)}>
             <Menu size={20} aria-hidden="true" />
           </Button>
@@ -144,7 +157,7 @@ export function SellerMarketplaceLayout({ children, title, subtitle, action }: {
             <Sheet open={drawer} onOpenChange={setDrawer}>
               <SheetTrigger asChild><Button variant="ghost" size="icon" aria-label="Abrir menu" className="lg:hidden"><Menu size={22} /></Button></SheetTrigger>
               <SheetContent side="left" className="flex flex-col p-0">
-                <SheetTitle className="border-b px-4 py-5 font-bold text-indigo-700">EventHub</SheetTitle>
+                <SheetTitle className="border-b px-4 py-5"><EventHubMark symbolClassName="size-8" wordClassName="text-xl" /></SheetTitle>
                 {nav(false)}
               </SheetContent>
             </Sheet>

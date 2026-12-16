@@ -1,6 +1,6 @@
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import React, { useState } from "react";
-import { Calendar } from "lucide-react";
+import { EventHubMark } from "@/components/EventHubMark";
 import { ProposalFooter } from "@/components/proposalFooter";
 import { useContactStore } from "@/store/contactStore";
 import { useForm, FormProvider } from "react-hook-form";
@@ -136,11 +136,8 @@ export default function PartnerForm() {
   return (
     <div className="flex flex-col min-h-screen">
       <main className="flex flex-1 flex-col bg-eventhub-background py-14 px-2 md:px-8">
-        <div className="flex items-center w-full justify-center mb-10">
-          <Calendar className="h-8 w-8 text-eventhub-primary" />
-          <span className="ml-2 font-bold text-3xl text-eventhub-primary">
-            EventHub
-          </span>
+        <div className="mb-10 flex w-full items-center justify-center">
+          <EventHubMark symbolClassName="size-10" wordClassName="text-3xl" />
         </div>
         <div className="max-w-xl mx-auto w-full bg-white rounded-lg shadow-lg p-8">
           <h2 className="text-2xl font-bold mb-6 text-center text-eventhub-primary">Cadastro de Parceiro</h2>

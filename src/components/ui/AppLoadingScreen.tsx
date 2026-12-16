@@ -1,12 +1,12 @@
-import { Calendar, AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
+import { EventHubMark } from "@/components/EventHubMark";
 
 export function AppLoadingScreen() {
   return (
     <div className="min-h-screen w-full flex items-center justify-center bg-gradient-to-br from-gray-50 to-indigo-100">
       <div className="flex flex-col items-center">
-        <div className="flex items-center gap-3 mb-6">
-          <Calendar className="h-14 w-14 text-eventhub-primary animate-pulse" />
-          <span className="font-bold text-4xl text-eventhub-primary tracking-wide select-none animate-pulse">EventHub</span>
+        <div className="mb-6 animate-pulse">
+          <EventHubMark symbolClassName="size-14" wordClassName="text-4xl" />
         </div>
         <div className="flex items-center justify-center mb-4">
           <span className="relative flex h-10 w-10">

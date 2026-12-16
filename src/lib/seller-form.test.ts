@@ -26,9 +26,14 @@ describe("ficha de pagamento do vendedor", () => {
   it("ativar sem e-mail não produz payload", () => {
     const result = sellerDraft(draft);
     expect(result.ok).toBe(false);
-    if (result.ok) return;
+    if (result.ok !== false) return;
     expect(result.message).toBe("Informe o e-mail para ativar o vendedor.");
     expect(sellerDraft({ ...draft, active: false }).ok).toBe(true);
+  });
+
+  it("exige comissão padrão no cadastro e aceita zero explícito", () => {
+    expect(sellerDraft({ ...draft, rate: "", active: false }).ok).toBe(false);
+    expect(sellerDraft({ ...draft, rate: "0", active: false })).toMatchObject({ ok: true, payload: { rateBps: 0 } });
   });
 
   it("titular oculto envia nulo e nome na lista vazio segue vazio", () => {
@@ -58,6 +63,6 @@ describe("ficha de pagamento do vendedor", () => {
     const save = page.slice(saveStart, page.indexOf("return (", saveStart));
     expect(save.indexOf("sellerDraft")).toBeGreaterThan(-1);
     expect(save.indexOf("sellerDraft")).toBeLessThan(save.indexOf("sellerService"));
-    expect(save).toContain("if (!ready.ok)");
+    expect(save).toContain("if (ready.ok === false)");
   });
 });

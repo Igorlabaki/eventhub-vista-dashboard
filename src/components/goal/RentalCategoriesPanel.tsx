@@ -2,6 +2,7 @@ import { notifyError } from "@/lib/user-feedback";
 import { FormEvent, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { CategoryPublicSwitch } from "@/components/goal/rental-catalog-editor";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -165,11 +166,8 @@ export function RentalCategoriesPanel({ venueId, canEdit, onOpenCurrent }: { ven
         </article>}
       </div>
     </div>
-    {categories.length > 0 && <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" checked={query.data.publicEnabled} disabled={!canEdit || saving}
-        onChange={(event) => { const enabled = event.target.checked; void save(() => rentalCategoriesService.publicEnabled(venueId, enabled)); }} />
-      Mostrar categorias no formulário público
-    </label>}
+    {selected && <CategoryPublicSwitch category={selected} canEdit={canEdit} saving={saving}
+      onToggle={(enabled) => { void save(() => rentalCategoriesService.update(venueId, selected.id, { version: selected.version, publicEnabled: enabled })); }} />}
     <Dialog open={Boolean(editor)} onOpenChange={(value) => { if (!value && !saving) setEditor(null); }}>
       <DialogContent className="max-h-[85dvh] overflow-y-auto">
         <DialogTitle>{editor?.kind === "category" ? categoryTitle : editor?.kind === "rule" ? "Regra de preço" : "Arquivar categoria"}</DialogTitle>

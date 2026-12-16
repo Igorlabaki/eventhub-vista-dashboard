@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Loader2 } from "lucide-react";
 import { useUserStore } from "@/store/userStore";
 import { useProposalStore } from "@/store/proposalStore";
 import { useVenueStore } from "@/store/venueStore";
@@ -10,6 +9,7 @@ import { useUserOrganizationPermissionStore } from "@/store/userOrganizationPerm
 import { AppLoadingScreen } from "@/components/ui/AppLoadingScreen";
 import { DashboardLayout } from "./DashboardLayout";
 import AccessDenied from "./accessDenied";
+import { PanelContentLoading } from "./panel-content-loading";
 import { PanelRouteGateInput, panelRouteGate } from "./panel-route-gate";
 import { userVenuePermissionService } from "@/services/userVenuePermissions.service";
 import { queryClient } from "@/lib/query-client";
@@ -305,14 +305,7 @@ export function ProtectedRoute({ children, requiredPermission }: ProtectedRouteP
   if (gate === "content") {
     return (
       <DashboardLayout>
-        <div
-          className="flex min-h-[50vh] items-center justify-center"
-          data-panel-loading="content"
-          role="status"
-        >
-          <Loader2 className="h-8 w-8 animate-spin text-eventhub-primary" />
-          <span className="sr-only">Carregando</span>
-        </div>
+        <PanelContentLoading />
       </DashboardLayout>
     );
   }

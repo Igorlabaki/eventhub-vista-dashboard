@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { StaticRouter } from "react-router-dom/server";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import { describe, expect, it } from "vitest";
-import { SellerOverviewSkeleton, SellerNoticesSkeleton } from "@/components/sellers/seller-panel-chrome";
+import { SellerOverviewSkeleton, SellerNoticesSkeleton, sellerQuotesPerClose } from "@/components/sellers/seller-panel-chrome";
 import { SellerCopyIndication, SellerOverviewView } from "@/pages/SellerOverview";
 import { SellerReportsView, SellerReportPanelSkeleton } from "@/components/sellers/SellerReportPanels";
 import { sellerReportPeriod } from "@/lib/seller-report-tabs";
@@ -81,7 +81,7 @@ describe("páginas do vendedor", () => {
     expect(html).not.toContain("Carregando…");
   });
 
-  it("a visão geral usa o filtro e os sete cards do espaço", () => {
+  it("a visão geral usa o filtro e os oito cards do espaço", () => {
     const html = renderToStaticMarkup(
       <SellerOverviewView
         projection={projection}
@@ -96,15 +96,16 @@ describe("páginas do vendedor", () => {
         onRetry={() => undefined}
       />,
     );
+    const order = ["Taxa atual", "Orçamentos", "Fechados", "Conversão", "Pendente", "Recebido", "Revisão", "Gerado"];
+    let cursor = -1;
+    for (const label of order) {
+      const at = html.indexOf(label);
+      expect(at).toBeGreaterThan(cursor);
+      cursor = at;
+    }
     expect(html).toContain("rounded-3xl");
-    expect(html).toContain("Taxa atual");
+    expect(html).toContain("1 a cada 2");
     expect(html).toContain("—");
-    expect(html).toContain("Orçamentos");
-    expect(html).toContain("Fechados");
-    expect(html).toContain("Gerado");
-    expect(html).toContain("Pendente");
-    expect(html).toContain("Recebido");
-    expect(html).toContain("Revisão");
     expect(html).toContain("R$ 4,00");
     expect(html).toContain("R$ 15,00");
     expect(html).not.toContain("Nenhum orçamento ainda");
@@ -112,9 +113,32 @@ describe("páginas do vendedor", () => {
     expect(html).toContain("são valores gerais");
   });
 
+  it("a conversão conta orçamentos por evento fechado", () => {
+    expect(sellerQuotesPerClose(2, 1)).toBe("1 a cada 2");
+    expect(sellerQuotesPerClose(7, 2)).toBe("1 a cada 3,5");
+    expect(sellerQuotesPerClose(0, 0)).toBe("—");
+    expect(sellerQuotesPerClose(4, 0)).toBe("—");
+    const empty = renderToStaticMarkup(
+      <SellerOverviewView
+        projection={projection}
+        report={{ requests: 0, closed: 0, generated: "0", pending: "0", paid: "0" }}
+        year={2026}
+        month={12}
+        numbersLoading={false}
+        failed={false}
+        onYearChange={() => undefined}
+        onMonthChange={() => undefined}
+        onSelectAll={() => undefined}
+        onRetry={() => undefined}
+      />,
+    );
+    expect(empty).toContain("Conversão");
+    expect(empty).not.toContain("1 a cada");
+  });
+
   it("o skeleton da visão geral tem o filtro e a grade", () => {
     const html = renderToStaticMarkup(<SellerOverviewSkeleton />);
-    expect(html.match(/h-11 w-11 shrink-0/g)?.length).toBe(7);
+    expect(html.match(/h-11 w-11 shrink-0/g)?.length).toBe(8);
     expect(html).toContain("rounded-3xl");
     expect(html).not.toContain("Buscando orçamentos");
   });
@@ -183,21 +207,25 @@ describe("páginas do vendedor", () => {
       period: { year: "2027", month: 1, start: "2027-01-01", end: "2027-02-01" },
       data: {
         generatedCents: "0", netReceivedCents: "-15000", currentPendingCents: "10000",
-        balanceAsOf: "2027-01-07", series: [], statement: { nextCursor: null, items: [{
-          rowKey: "row", reference: "reference", category: null, date: "2027-01-05", kind: "REVERSE",
-          status: "REVIEW", rateBps: 1000, basisCents: "150000", amountCents: "-15000", endedDate: null,
+        balanceAsOf: "2027-01-07", categoryOptions: [], series: [], statement: { nextCursor: null, items: [{
+          rowKey: "row", reference: "reference", eventLabel: "", publicRef: "", category: null, date: "2027-01-05", kind: "REVERSE",
+          status: "REVIEW", rateBps: 1000, rateOrigin: "INCENTIVE", basisCents: "150000", amountCents: "-15000",
+          endedDate: null, pendingAmountCents: undefined,
         }] },
       },
     }} />);
     expect(html).toContain("Estorno");
     expect(html).toContain("Em revisão");
+    expect(html).toContain("Incentivo");
     expect(html).toContain("Saldo atual a receber");
     expect(html).toContain("150,00");
   });
 
   it("a lista de avisos mostra o texto do dono e a ação de lida", () => {
     const html = renderToStaticMarkup(
+      <StaticRouter location="/vendedor/venue-1/notificacoes">
       <SellerNoticesView
+        venueId="venue-1"
         page={{
           items: [{ id: "a", kind: "REFERRAL", text: "Novo orçamento por indicação", createdAt: "2026-12-12T15:00:00.000Z", read: false, reference: "ref" }],
           summary: { total: 1, unread: 1, read: 0, last1Day: 1, last7Days: 1, last30Days: 1 },
@@ -208,12 +236,39 @@ describe("páginas do vendedor", () => {
         onMark={() => undefined}
         onProposal={() => undefined}
         onClear={() => undefined}
-      />,
+      />
+      </StaticRouter>,
     );
     expect(html).toContain("Novo orçamento por indicação");
     expect(html).toContain("Marcar como lida");
     expect(html).toContain("Não lida");
     expect(html).toContain("Ver orçamento");
     expect(html).not.toContain("Visita");
+  });
+
+  it("a oferta abre a visão geral com o rótulo Incentivo e sem taxa no texto", () => {
+    const html = renderToStaticMarkup(
+      <StaticRouter location="/vendedor/venue-1/notificacoes">
+      <SellerNoticesView
+        venueId="venue-1"
+        page={{
+          items: [{ id: "i", kind: "INCENTIVE_OFFER", text: "Nova oferta de comissão", createdAt: "2026-12-15T15:00:00.000Z", read: false, reference: null }],
+          summary: { total: 1, unread: 1, read: 0, last1Day: 1, last7Days: 1, last30Days: 1 },
+          total: 1,
+          page: 1,
+          totalPages: 1,
+        }}
+        onMark={() => undefined}
+        onProposal={() => undefined}
+        onClear={() => undefined}
+      />
+      </StaticRouter>,
+    );
+    expect(html).toContain("Nova oferta de comissão");
+    expect(html).toContain("Incentivo");
+    expect(html).toContain("Ver oferta");
+    expect(html).toContain('href="/vendedor/venue-1"');
+    expect(html).not.toContain(">Comissão<");
+    expect(html).not.toContain("%");
   });
 });

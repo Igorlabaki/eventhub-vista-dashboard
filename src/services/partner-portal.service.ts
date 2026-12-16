@@ -4,6 +4,7 @@ export type PortalItem = {
     date: string;
     closed: boolean;
     rateBps: number;
+    rateOrigin?: string;
     basis: string;
     amount: string;
     status: "OPEN" | "DUE" | "ZERO" | "PAID" | "VOID" | "REVIEW";

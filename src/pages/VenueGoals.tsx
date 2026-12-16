@@ -314,14 +314,13 @@ export default function VenueGoals() {
       title="Metas e Preços"
       subtitle="Gerencie as metas e preços do espaço"
     >
-      {venueId && (
+      {venueId ? (
         <RentalCategoryStrip
           ref={categoryActions}
           venueId={venueId}
           canEdit={hasEditPermission()}
           onSelected={(next, state) => setCategoryState({ category: next, ...state })}
-        />
-      )}
+        >
       <div className="w-full">
           <GoalHeader
             activeTab={viewMode === "panel" ? "panel" : activeTab}
@@ -545,6 +544,8 @@ export default function VenueGoals() {
             )}
 
       </div>
+        </RentalCategoryStrip>
+      ) : null}
     </DashboardLayout>
   );
 }

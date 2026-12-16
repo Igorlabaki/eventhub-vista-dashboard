@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Bell, CheckCircle2, ChevronRight, MessageSquare, SlidersHorizontal } from "lucide-react";
 import { SellerMarketFrame, useSellerMarketScope, type MarketplaceScope } from "@/components/sellers/seller-market-scope";
@@ -24,7 +24,6 @@ function loadNotices(scope: MarketplaceScope, signal: AbortSignal, cursor: strin
   if (read) query.set("read", read);
   return scope.api<MarketNoticePage>(`${scope.noticesPath}?${query}`, { signal });
 }
-
 function useMarkRead(scope: MarketplaceScope) {
   const client = useQueryClient();
   return useMutation({
@@ -106,39 +105,5 @@ export function SellerApplicationNotices() {
         {notices.hasNextPage && <Button variant="outline" disabled={notices.isFetchingNextPage || markRead.isPending} onClick={() => void notices.fetchNextPage()}>Carregar mais</Button>}
       </section>
     </SellerMarketFrame>
-  );
-}
-
-export function VenueApplicationNotices({ scope }: { scope: MarketplaceScope }) {
-  const [cursor, setCursor] = useState<string | null>(null);
-  const notices = useQuery({
-    queryKey: [...scope.key, "application-notices", cursor],
-    queryFn: ({ signal }) => loadNotices(scope, signal, cursor),
-    retry: false,
-  });
-  const markRead = useMarkRead(scope);
-  return (
-    <section aria-label="Avisos de propostas" className="rounded-2xl border bg-white p-4">
-      <h2 className="flex items-center gap-2 font-semibold">
-        <Bell size={18} aria-hidden="true" /> Avisos
-        {Boolean(notices.data?.unreadCount) && <span className="rounded bg-indigo-50 px-2 text-sm text-indigo-700">{notices.data?.unreadCount} não lidos</span>}
-      </h2>
-      {notices.isPending && <div className="mt-3"><SellerNoticeRowsSkeleton label="Buscando avisos" count={2} /></div>}
-      {notices.error && <SellerLoadError message={notices.error.message} onRetry={() => void notices.refetch()} />}
-      {notices.isSuccess && !notices.data.items.length && <p className="mt-3 text-sm text-muted-foreground">Nenhum aviso nesta página.</p>}
-      {markRead.error && <p role="alert" className="mt-2 text-sm text-red-800">{markRead.error.message}</p>}
-      <ul className="mt-2 divide-y">
-        {notices.data?.items.map((item) => (
-          <li key={item.id} className="space-y-1 py-2">
-            <Link className="font-medium text-indigo-700 hover:underline" to={`${scope.inboxUrl}/${encodeURIComponent(item.applicationId)}`}>{noticeLabel[item.kind] ?? "Atualização na proposta"}</Link>
-            {!item.read && <Button variant="ghost" size="sm" className="block" disabled={markRead.isPending} onClick={() => markRead.mutate(item.id)}>Marcar como lido</Button>}
-          </li>
-        ))}
-      </ul>
-      <div className="mt-2 flex gap-2">
-        {cursor && <Button size="sm" variant="outline" onClick={() => setCursor(null)}>Primeira página</Button>}
-        {notices.data?.nextCursor && <Button size="sm" variant="outline" onClick={() => setCursor(notices.data.nextCursor)}>Mais avisos</Button>}
-      </div>
-    </section>
   );
 }

@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useParams } from "react-router-dom";
 import { PublicShareButton } from "@/components/venue/PublicShareButton";
-import { ArrowUpRight, Calendar, ClipboardList, GripVertical, Link2, Mail, MapPin, Play, Presentation, ScrollText, Store, Trash2, UtensilsCrossed } from "lucide-react";
+import { ArrowUpRight, ClipboardList, GripVertical, Link2, Mail, MapPin, Play, Presentation, ScrollText, Store, Trash2, UtensilsCrossed } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { LucideIcon } from "lucide-react";
 import { FaAirbnb, FaFacebook, FaGlobe, FaInstagram, FaLinkedin, FaPinterest, FaTiktok, FaTripadvisor, FaWhatsapp, FaYoutube } from "react-icons/fa";
 import { HouseBrandIcon, type HouseSocialLink } from "@/components/venue/HouseSocialLinks";
 import { venueSocialIcons } from "@/lib/venue-social-icons";
 import { venueTabTitle } from "@/lib/venue-tab-title";
+import { applyVenueTabIcon } from "@/lib/venue-tab-icon";
+import { EventHubMark } from "@/components/EventHubMark";
 import { ProposalTourVideo } from "@/components/proposal/ProposalTourVideo";
 import { resolveTourVideo } from "@/lib/tour-video";
 import { venueService, type PublicVenueLink, type PublicVenueLinks } from "@/services/venue.service";
@@ -187,11 +189,8 @@ export function VenueLinksView({
                     {house.logoUrl ? (
                         <img src={house.logoUrl} alt={`Logo ${house.name}`} className="max-h-24 max-w-64 object-contain" />
                     ) : (
-                        <div className="flex items-center justify-center">
-                            <Calendar className="h-8 w-8" style={{ color: pageText }} aria-hidden="true" />
-                            <span className="ml-2 text-3xl font-bold" style={{ color: pageText }}>
-                                EventHub
-                            </span>
+                        <div style={{ color: pageText }}>
+                            <EventHubMark tone="current" symbolClassName="size-10" wordClassName="text-3xl" />
                         </div>
                     )}
                     {slogan ? (
@@ -416,6 +415,10 @@ export default function VenueLinks({ venueKey }: { venueKey?: string } = {}) {
             document.title = "EventHub";
         };
     }, [house?.name, house?.slogan]);
+
+    useEffect(() => {
+        return applyVenueTabIcon(house?.faviconUrl);
+    }, [house?.faviconUrl]);
 
     useEffect(() => {
         if (loading || !house || !id) return;
