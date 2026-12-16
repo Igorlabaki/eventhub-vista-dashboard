@@ -30,7 +30,7 @@ export function clearSellerAccount() {
   localStorage.removeItem(ACCOUNT_KEY);
 }
 
-type RequestOptions = { method?: "GET" | "POST" | "PATCH"; body?: unknown; key?: string; signal?: AbortSignal };
+type RequestOptions = { method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE"; body?: unknown; key?: string; signal?: AbortSignal };
 type ErrorPayload = { code?: string; message?: string; applicationId?: string };
 export async function accountRequest<T>(path: string, session?: string, options: RequestOptions = {}): Promise<T> {
   const base = String(import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");

@@ -32,6 +32,8 @@ import {
   withNotificationBadge,
 } from "@/components/sidebar/notification-nav-badge";
 import { useGetNotificationsList } from "@/hooks/notification/queries/list";
+import { usePendingSellerApplications } from "@/hooks/usePendingSellerApplications";
+import { venueMarketApi } from "@/lib/seller-marketplace";
 import { publicVenuePresentationShareUrl } from "@/lib/public-venue-presentation";
 import { useVenueShareHost } from "@/lib/use-venue-share-host";
 import {
@@ -99,10 +101,16 @@ export function VenueNav({
   };
   const unreadQuery = useGetNotificationsList(
     venue.id,
-    venueUnreadNotificationsQuery,
+    { ...venueUnreadNotificationsQuery, includeSellerApplications: canSee(Permissions.VIEW_VENUE_SELLERS) },
     canSee(Permissions.VIEW_VENUE_NOTIFICATIONS),
   );
   const unread = unreadQuery.data?.data.summary?.unread ?? 0;
+  const pendingApplications = usePendingSellerApplications(
+    ["venue-seller-market", venue.id],
+    venueMarketApi(venue.id),
+    "/seller-applications",
+    canSee(Permissions.VIEW_VENUE_SELLERS),
+  );
 
   const sections = visibleSections(venueSections, canSee);
   const settings = canSee(venueSettingsItem.permission) ? venueSettingsItem : null;
@@ -136,7 +144,13 @@ export function VenueNav({
               : null,
           ),
           unread,
-        ).map(item => item.title === "Tarefas" ? {...item, badge: count} : item),
+        ).map((item) => {
+          if (item.title === "Tarefas") return { ...item, badge: count };
+          if (item.title === "Vendedores") {
+            return { ...item, badge: pendingApplications, badgeDescription: pendingApplications === 1 ? "solicitação pendente" : "solicitações pendentes" };
+          }
+          return item;
+        }),
       }))}
       settings={settings ? presentNavItems([settings], base, venueIcons)[0] : null}
       isCollapsed={isCollapsed}

@@ -1,7 +1,8 @@
 import { notifySuccess } from "@/lib/user-feedback";
 import { useEffect, useState, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
-import { AlertCircle, BadgeCheck, Calendar, CheckCircle2, ClipboardList, Clock, Percent, Wallet } from "lucide-react";
+import { AlertCircle, BadgeCheck, CheckCircle2, ClipboardList, Clock, Percent, Wallet } from "lucide-react";
+import { EventHubMark } from "@/components/EventHubMark";
 import { PartnerPublicCard } from "@/components/proposal/PartnerPublicCard";
 import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { attachReferralCode } from "@/lib/referral-capture";
@@ -63,8 +64,7 @@ export function PartnerPortalShell({ children }: { children: ReactNode }) {
     return (
         <div className="min-h-screen bg-eventhub-background">
             <div className="flex h-16 items-center px-4">
-                <Calendar className="h-8 w-8 text-eventhub-primary" aria-hidden="true" />
-                <span className="ml-2 text-2xl font-bold text-eventhub-primary">EventHub</span>
+                <EventHubMark symbolClassName="size-8" wordClassName="text-2xl" />
             </div>
             {children}
         </div>

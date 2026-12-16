@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Building, Calendar, ChevronRight, Menu, House, Shield } from "lucide-react";
+import { Building, ChevronRight, Menu, House, Shield } from "lucide-react";
 import { OrganizationNav } from "@/components/organization/OrganizationNav";
 import { VenueNav } from "@/components/venue/VenueNav";
 import { WebsiteNav } from "@/components/website/WebsiteNav";
@@ -15,7 +15,7 @@ import ProposalNav from "@/components/ProposalNav";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { sidebarLevel } from "@/components/sidebar/sidebar-level";
 import { sellerSections } from "@/components/sidebar/sidebar-nav-model";
-import type { SidebarDialog } from "@/components/sidebar/sidebar-nav-model";
+import { EventHubMark, EventHubSymbol } from "@/components/EventHubMark";
 
 export function SidebarNav({
   showOnMobile = false,
@@ -104,12 +104,11 @@ export function SidebarNav({
       )}
     >
       <div className="flex h-16 shrink-0 items-center justify-between border-b px-4">
-        <div className="flex items-center">
-          <Calendar className="h-8 w-8 text-eventhub-primary" />
-          {!isCollapsed && (
-            <span className="ml-2 font-bold text-2xl text-eventhub-primary">
-              EventHub
-            </span>
+        <div className="flex min-w-0 items-center">
+          {isCollapsed ? (
+            <EventHubSymbol className="size-8" label="EventHub" />
+          ) : (
+            <EventHubMark symbolClassName="size-8" wordClassName="text-xl" />
           )}
         </div>
         <Button

@@ -1,5 +1,6 @@
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { NotificationDateTag } from "@/components/notification/notification-date-tag";
+import { PartnerOriginSeal } from "@/components/proposal/PartnerOriginSeal";
 import { NotificationListSummaryCards } from "@/components/notification/notification-list-summary";
 import { ProposalListPager } from "@/components/proposal/ProposalListPager";
 import { EmptyState } from "@/components/EmptyState";
@@ -9,14 +10,17 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useGetNotificationsList } from "@/hooks/notification/queries/list";
 import { notificationService } from "@/services/notification.service";
-import { NotificationType } from "@/types/notification";
+import type { Notification, NotificationType } from "@/types/notification";
+import { Permissions } from "@/types/permissions";
+import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
+import { notifyError } from "@/lib/user-feedback";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Bell, Search } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { useListFilterState } from "@/hooks/useListFilterState";
 import { settleCommittedText } from "@/lib/list-filter-text";
 
@@ -39,17 +43,32 @@ function listErrorMessage(error: unknown) {
 }
 
 export default function VenueNotifications() {
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { id: venueId = "" } = useParams<{ id: string }>();
+  const includeSellerApplications = useUserVenuePermissionStore(({ currentUserVenuePermission }) =>
+    currentUserVenuePermission?.venueId === venueId &&
+    currentUserVenuePermission.permissions.split(",").some((permission) => permission.trim() === Permissions.VIEW_VENUE_SELLERS),
+  );
+  const canSeeOrigin = useUserVenuePermissionStore(({ currentUserVenuePermission }) =>
+    currentUserVenuePermission?.venueId === venueId &&
+    currentUserVenuePermission.permissions.split(",").some((permission) => {
+      const key = permission.trim();
+      return key === Permissions.VIEW_SELLER_ORIGIN || key === Permissions.VIEW_PARTNER_ORIGIN;
+    }),
+  );
   const [filter, setFilter] = useListFilterState("notificacoes", {
     searchInput: "",
     searchTerm: "",
     type: "" as "" | NotificationType,
     readFilter: "" as "" | "true" | "false",
+    sellerId: "",
     page: 1,
   });
-  const { searchInput, searchTerm, type, readFilter, page } = filter;
+  const { searchInput, searchTerm, type, readFilter, sellerId, page } = filter;
+  const permittedType = !includeSellerApplications && type === "SELLER_APPLICATION" ? "" : type;
+  const permittedTypes = includeSellerApplications
+    ? [...typeOptions, { value: "SELLER_APPLICATION", label: "Solicitação de vendedor" }]
+    : typeOptions;
   const [markError, setMarkError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -61,13 +80,17 @@ export default function VenueNotifications() {
 
   const listQuery = useGetNotificationsList(venueId, {
     q: searchTerm || undefined,
-    type: type || undefined,
+    type: permittedType || undefined,
     isRead: readFilter === "" ? undefined : readFilter === "true",
+    sellerId: canSeeOrigin && sellerId ? sellerId : undefined,
+    sellers: canSeeOrigin || undefined,
     page,
     summary: true,
+    includeSellerApplications,
   });
 
   const notifications = listQuery.data?.data.notificationList ?? [];
+  const sellerOptions = listQuery.data?.data.sellerOptions ?? [];
   const summary = listQuery.data?.data.summary ?? null;
   const pagination = listQuery.data?.pagination;
 
@@ -76,10 +99,10 @@ export default function VenueNotifications() {
     if (pagination.totalPages > 0 && page > pagination.totalPages) {
       setFilter((current) => ({ ...current, page: pagination.totalPages }));
     }
-  }, [pagination, page]);
+  }, [pagination, page, setFilter]);
 
   const markAll = useMutation({
-    mutationFn: () => notificationService.markAllRead(venueId),
+    mutationFn: () => notificationService.markAllRead(venueId, includeSellerApplications),
     onSuccess: async () => {
       setMarkError(null);
       await queryClient.invalidateQueries({ queryKey: ["notifications", venueId] });
@@ -89,10 +112,11 @@ export default function VenueNotifications() {
     },
   });
 
-  const handleNotificationClick = (proposalId?: string | null) => {
-    if (proposalId) {
-      navigate(`/proposal/${proposalId}`);
-    }
+  const markSellerNotice = (notification: Notification) => {
+    if (notification.isRead) return;
+    void notificationService.markSellerApplicationRead(venueId, notification.id)
+      .then(() => queryClient.invalidateQueries({ queryKey: ["notifications", venueId] }))
+      .catch((error: unknown) => notifyError(error, { fallback: "Não foi possível marcar a notificação como lida." }));
   };
 
   return (
@@ -103,8 +127,9 @@ export default function VenueNotifications() {
         <div className="rounded-3xl border bg-white p-4 shadow-sm sm:p-5">
           <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
             <div className="relative min-w-0 flex-1">
-              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                aria-label="Buscar notificação"
                 value={searchInput}
                 onChange={(event) => setFilter((current) => ({ ...current, searchInput: event.target.value }))}
                 placeholder="Buscar notificação..."
@@ -116,17 +141,39 @@ export default function VenueNotifications() {
               <select
                 aria-label="Tipo"
                 className="bg-transparent pr-1 outline-none"
-                value={type}
+                value={permittedType}
                 onChange={(event) => {
                   const type = event.target.value as "" | NotificationType;
                   setFilter((current) => ({ ...current, type, page: 1 }));
                 }}
               >
-                {typeOptions.map((option) => (
+                {permittedTypes.map((option) => (
                   <option key={option.label} value={option.value}>{option.label}</option>
                 ))}
               </select>
             </label>
+            {canSeeOrigin && (
+              <label className="flex h-10 shrink-0 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
+                Vendedor
+                <select
+                  aria-label="Vendedor"
+                  className="max-w-[12rem] bg-transparent pr-1 outline-none"
+                  value={sellerId}
+                  onChange={(event) => {
+                    const sellerId = event.target.value;
+                    setFilter((current) => ({ ...current, sellerId, page: 1 }));
+                  }}
+                >
+                  <option value="">Todos</option>
+                  {sellerId && !sellerOptions.some((option) => option.sellerId === sellerId) && (
+                    <option value={sellerId}>Vendedor selecionado</option>
+                  )}
+                  {sellerOptions.map((option) => (
+                    <option key={option.sellerId} value={option.sellerId}>{option.name}</option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className="flex h-10 shrink-0 items-center gap-2 rounded-full border bg-white px-3 text-sm text-foreground">
               Leitura
               <select
@@ -162,7 +209,8 @@ export default function VenueNotifications() {
         {(listQuery.isError || markError) && (
           <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
             <span>{markError || listErrorMessage(listQuery.error)}</span>
-            <Button type="button" variant="outline" size="sm" onClick={() => listQuery.refetch()}>
+            <Button type="button" variant="outline" size="sm" disabled={markAll.isPending}
+              onClick={() => markError ? markAll.mutate() : void listQuery.refetch()}>
               Tentar de novo
             </Button>
           </div>
@@ -173,11 +221,16 @@ export default function VenueNotifications() {
             <Skeleton key={index} className="h-20 w-full" />
           ))
         ) : notifications.length > 0 ? (
-          notifications.map((notification) => (
+          notifications.map((notification) => {
+            const commercial = notification.type === "SELLER_APPLICATION";
+            const detail = commercial && notification.applicationId
+              ? `/venue/${encodeURIComponent(venueId)}/sellers/solicitacoes/${encodeURIComponent(notification.applicationId)}`
+              : null;
+            const proposal = !commercial && notification.proposalId ? `/proposal/${encodeURIComponent(notification.proposalId)}` : null;
+            return (
             <Card
-              key={notification.id}
-              className="bg-white hover:bg-gray-100 transition-colors cursor-pointer border shadow-sm"
-              onClick={() => handleNotificationClick(notification.proposalId)}
+              key={`${notification.type}-${notification.id}`}
+              className={`relative border bg-white shadow-sm ${proposal ? "transition-colors hover:bg-gray-100" : ""}`}
             >
               <CardContent className="p-4">
                 <div className="flex items-center gap-3">
@@ -186,7 +239,7 @@ export default function VenueNotifications() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-gray-800">{notification.content}</p>
-                    <div className="flex items-center gap-2 text-sm text-gray-600 mt-1">
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-600">
                       <span>
                         Criada em {format(new Date(notification.createdAt), "dd/MM/yyyy HH:mm", { locale: ptBR })}
                       </span>
@@ -195,13 +248,24 @@ export default function VenueNotifications() {
                           Novo
                         </span>
                       )}
+                      {canSeeOrigin && notification.referrer && (
+                        <PartnerOriginSeal origin={notification.referrer} />
+                      )}
                     </div>
+                    {detail && (
+                      <Link to={detail} onClick={() => markSellerNotice(notification)} className="mt-2 inline-block text-sm font-semibold text-indigo-700 hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+                        Ver solicitação
+                      </Link>
+                    )}
+                    {proposal && <Link to={proposal} className="absolute inset-0 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                      aria-label={`Abrir orçamento: ${notification.content}`} />}
                   </div>
                   <NotificationDateTag availability={notification.dateAvailability} />
                 </div>
               </CardContent>
             </Card>
-          ))
+            );
+          })
         ) : (
           !listQuery.isError && (
             <EmptyState

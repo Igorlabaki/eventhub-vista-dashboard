@@ -27,6 +27,7 @@ export interface UpdateUserVenuePermissionDTO {
   userVenuePermissionId: string;
   permissions?: string[];
   venueId?: string;
+  role?: string;
 }
 
 export interface UserVenuePermissionByIdResponse {

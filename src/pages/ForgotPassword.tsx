@@ -16,7 +16,7 @@ import {
 import { SubmitButton } from "@/components/ui/submit-button";
 import { useToast } from "@/components/ui/use-toast";
 import { api } from "@/lib/axios";
-import { Calendar } from "lucide-react";
+import { AuthBrand } from "@/components/AuthBrand";
 import { useNavigate } from "react-router-dom";
 
 const forgotPasswordSchema = z.object({
@@ -53,15 +53,7 @@ export default function ForgotPassword() {
   return (
     <div className="min-h-screen flex flex-col items-center justify-center bg-eventhub-background p-4">
       <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="flex justify-center items-center gap-2 mb-2">
-            <Calendar className="h-8 w-8 text-eventhub-primary" />
-            <h1 className="text-3xl font-bold text-eventhub-primary">EventHub</h1>
-          </div>
-          <p className="text-eventhub-primary font-semibold">
-            Seu hub central para gestão de eventos
-          </p>
-        </div>
+        <AuthBrand />
         <Card className="eventhub-card shadow-lg">
           <CardHeader>
             <CardTitle className="text-center">Redefinir senha</CardTitle>

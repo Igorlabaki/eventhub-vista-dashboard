@@ -94,6 +94,15 @@ export function rateForSave(
     return parseRatePercent(raw);
 }
 
+export function sellerRateOrigin(origin?: string | null) {
+    switch (origin) {
+        case "GENERAL": return "Padrão geral";
+        case "CATEGORY": return "Padrão da categoria";
+        case "INCENTIVE": return "Incentivo";
+        default: return "";
+    }
+}
+
 export function formatRatePercent(rateBps: number | null): string {
     if (rateBps == null) return "";
     const whole = Math.trunc(rateBps / 100);

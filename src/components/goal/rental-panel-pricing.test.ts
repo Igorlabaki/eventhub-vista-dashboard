@@ -16,6 +16,7 @@ function category(overrides: Partial<RentalCategory> = {}): RentalCategory {
     minimumMinutes: null,
     archivedAt: null,
     version: 1,
+    publicEnabled: false,
     rules: [
       { kind: "SURCHARGE", title: "Fim de ano", amount: 20, startDay: "01/12", endDay: "31/12", affectedDays: null },
       { kind: "DISCOUNT", title: "Segunda", amount: 10, startDay: null, endDay: null, affectedDays: "monday" },

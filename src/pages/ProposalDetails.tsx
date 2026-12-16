@@ -20,6 +20,7 @@ import { proposalService } from "@/services/proposal.service";
 import { ProposalReferralView } from "@/types/proposal";
 import { PartnerOriginSeal } from "@/components/proposal/PartnerOriginSeal";
 import { partnerRateLabel } from "@/lib/partner-origin";
+import { sellerRateOrigin } from "@/types/partner";
 
 function ProposalDetailsSkeleton() {
   return (
@@ -221,7 +222,10 @@ export default function ProposalDetails() {
         <div className="mb-3 flex max-w-full flex-wrap items-center gap-2">
           <PartnerOriginSeal origin={origin.referrer} />
           {partnerRateLabel(origin.rateBps) ? (
-            <span className="text-xs text-slate-600">{partnerRateLabel(origin.rateBps)}</span>
+            <span className="text-xs text-slate-600">
+              {partnerRateLabel(origin.rateBps)}{origin.rateEstimated ? " (estimada)" : ""}
+              {origin.rateOrigin ? ` · ${sellerRateOrigin(origin.rateOrigin)}` : ""}
+            </span>
           ) : null}
         </div>
       ) : null}

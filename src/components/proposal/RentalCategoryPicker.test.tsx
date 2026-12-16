@@ -30,4 +30,16 @@ describe("categorias públicas de locação", () => {
     expect(html).toContain("Ensaio editorial · por hora");
     expect(html).toContain("<output>Ensaio editorial</output>");
   });
+
+  it("permite escolher Evento ou Filmagem quando o espaço publica ambas", () => {
+    const html = renderPicker([
+      { id: "event", name: "Evento", unit: "PER_PERSON", proposalType: ProposalType.EVENT, stay: false, weekdays: [0] },
+      { id: "film", name: "Filmagem", unit: "PER_HOUR", proposalType: ProposalType.PRODUCTION, stay: false, weekdays: [1, 2, 3, 4] },
+    ]);
+    expect(html).toContain("Categoria de locação");
+    expect(html).toContain('value="event"');
+    expect(html).toContain("Evento · por pessoa");
+    expect(html).toContain('value="film"');
+    expect(html).toContain("Filmagem · por hora");
+  });
 });

@@ -31,6 +31,7 @@ export const PUBLIC_ROUTES = [
   '/links',
   '/espaco/:id/formulario',
   '/formulario',
+  '/espacos/cadastrar',
   '/espaco/:id/regras',
   '/espaco/:id/parceiro',
   '/espaco/:id/vendedor',
@@ -42,6 +43,7 @@ export const PUBLIC_ROUTES = [
   '/vendedor/:venueId/relatorios',
   '/vendedor/:venueId/notificacoes',
   '/vendedor/:venueId/link',
+  '/vendedor/:venueId/comissoes',
   '/vendedor/procurar-espacos',
   '/vendedor/procurar-espacos/:profileId',
   '/vendedor/solicitacoes',
@@ -94,7 +96,7 @@ api.interceptors.response.use(
     }
 
     // Se o erro for 401 (não autorizado) e não for uma tentativa de refresh
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && originalRequest.url !== '/auth/refresh') {
       originalRequest._retry = true;
 
       try {

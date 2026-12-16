@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { GoogleLogin, useGoogleOAuth, type CredentialResponse } from "@react-oauth/google";
 import { BarChart3, Calendar, ClipboardList, Link2 } from "lucide-react";
+import { EventHubMark } from "@/components/EventHubMark";
 import { clearSellerSession, loginSellerGoogle, routeAfterSellerLogin, SELLER_SELECTION_KEY, writeSellerSession } from "@/lib/seller-session";
 import { clearSellerAccount, getSellerReturnPath, SellerMarketRequestError, startSellerAccount, storeSellerAccount } from "@/lib/seller-marketplace";
 import { SellerLoading, SellerLoadingBar } from "@/components/sellers/seller-loading";
@@ -146,10 +147,7 @@ export default function SellerLogin() {
     <div lang="pt-BR" className="min-h-screen bg-white text-eventhub-text">
       <header className="border-b border-indigo-100">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4 sm:px-8 lg:px-10">
-          <div className="flex items-center gap-2.5 text-2xl font-extrabold tracking-tight text-indigo-700">
-            <Calendar aria-hidden="true" className="h-7 w-7 stroke-[2.25]" />
-            <span>EventHub</span>
-          </div>
+          <EventHubMark symbolClassName="size-8" wordClassName="text-2xl" />
           <nav aria-label="Navegação do vendedor" className="flex flex-wrap items-center gap-3 sm:gap-6">
             <a href="#como-funciona" className="rounded-md py-2 text-sm font-semibold hover:text-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-indigo-700">
               Como funciona

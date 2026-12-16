@@ -1,8 +1,12 @@
-import { FormEvent, forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
+import { FormEvent, ReactNode, forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { Input } from "@/components/ui/input";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { centsToReaisLabel, reaisTextToCents } from "@/components/goal/rental-reais";
+import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
 import { handleBackendError } from "@/lib/error-handler";
 import {
   RENTAL_UNIT_LABELS, rentalCatalogKey, rentalCategoriesService,
@@ -17,9 +21,25 @@ const blankDraft: RentalDraft = {
   rateCents: 0, minimumCents: null, minimumMinutes: null, weekdays: [0, 1, 2, 3, 4, 5, 6],
 };
 const selectClass = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm";
+const dayPill = "rounded-full border px-3 py-1.5 text-sm font-medium hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 aria-pressed:border-violet-300 aria-pressed:bg-violet-100 aria-pressed:text-violet-700";
+const UNITS = ["PER_PERSON", "PER_HOUR", "PER_DAY", "PER_PERSON_DAY", "PER_PERSON_HOUR"] as const;
 const legacyType = (stay: boolean) => stay ? ProposalType.OVERNIGHT : ProposalType.EVENT;
 const weekdayKeys = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 const dayNames = Object.fromEntries(weekdayKeys.map((day, index) => [day, DAYS[index]]));
+export function CategoryPublicSwitch({ category, canEdit, saving, onToggle }: {
+  category?: Pick<RentalCategory, "id" | "publicEnabled">;
+  canEdit: boolean;
+  saving: boolean;
+  onToggle: (enabled: boolean) => void;
+}) {
+  if (!category) return null;
+  const id = `categoria-publica-${category.id}`;
+  return <div className="flex w-fit items-center gap-3 rounded-lg border bg-white px-4 py-3 text-sm">
+    <label htmlFor={id} className="cursor-pointer font-medium">Mostrar no formulário público</label>
+    <Switch id={id} checked={category.publicEnabled} disabled={!canEdit || saving} onCheckedChange={onToggle} />
+  </div>;
+}
+
 export const ruleCondition = (rule: RentalRule) => rule.startDay && rule.endDay
   ? `${rule.startDay} a ${rule.endDay}`
   : rule.affectedDays && rule.affectedDays !== "all"
@@ -114,67 +134,22 @@ export function useRentalCatalog(venueId: string) {
   return { venueId, query, categories, selected, select, linked, editor, setEditor, saving, error, submitCategory, saveRule, save, actions };
 }
 
+export function categoryFormTitle(editor: Extract<RentalEditor, { kind: "category" }>) {
+  return editor.category ? `Editar ${editor.category.name}` : "Nova categoria";
+}
+
 export function RentalCatalogDialog({ catalog }: { catalog: ReturnType<typeof useRentalCatalog> }) {
-  const { editor, setEditor, saving, error, selected, submitCategory, saveRule, save, select } = catalog;
-  const categoryTitle = editor?.kind === "category" ? (editor.category ? `Editar ${editor.category.name}` : "Nova categoria") : "";
+  const { editor, setEditor, saving, error, selected, saveRule, save, select } = catalog;
+  const dialogEditor = editor && editor.kind !== "category" ? editor : null;
   return (
-    <Dialog open={Boolean(editor)} onOpenChange={(value) => { if (!value && !saving) setEditor(null); }}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto">
-        <DialogTitle>{editor?.kind === "category" ? categoryTitle : editor?.kind === "rule" ? "Regra de preço" : "Arquivar categoria"}</DialogTitle>
-        <DialogDescription>{editor?.kind === "category" ? "Configure a locação oferecida pelo espaço." : selected?.name}</DialogDescription>
+    <Dialog open={Boolean(dialogEditor)} onOpenChange={(value) => { if (!value && !saving) setEditor(null); }}>
+      <DialogContent className="max-h-[85dvh] max-w-xl overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{dialogEditor?.kind === "rule" ? "Regra de preço" : "Arquivar categoria"}</DialogTitle>
+          <DialogDescription>{selected?.name}</DialogDescription>
+        </DialogHeader>
         {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
-        {editor?.kind === "category" && (() => {
-          const { draft } = editor;
-          const edit = (fields: Partial<RentalDraft>) => setEditor({ ...editor, draft: { ...draft, ...fields } });
-          const source = editor.linked || editor.category?.usesCurrentPricing;
-          return <form className="space-y-4" onSubmit={(event) => submitCategory(event, editor)}>
-            <label className="grid gap-1 text-sm">Nome da categoria
-              <Input required maxLength={80} value={draft.name} onChange={(event) => edit({ name: event.target.value })} />
-            </label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="grid gap-1 text-sm">Unidade de cobrança
-                <select className={selectClass} value={draft.unit} disabled={source} onChange={(event) => edit({ unit: event.target.value as RentalUnit, minimumMinutes: null })}>
-                  {(source ? [draft.unit] : ["PER_PERSON", "PER_HOUR", "PER_DAY", "PER_PERSON_DAY", "PER_PERSON_HOUR"] as const).map((unit) => <option key={unit} value={unit}>{RENTAL_UNIT_LABELS[unit]}</option>)}
-                </select>
-              </label>
-              <label className="grid gap-1 text-sm">Tipo operacional
-                <select className={selectClass} value={draft.proposalType} onChange={(event) => {
-                  const proposalType = event.target.value as ProposalType;
-                  const stay = proposalType === ProposalType.OVERNIGHT;
-                  edit({ proposalType, stay, ...(stay && draft.unit === "PER_HOUR" ? { unit: "PER_DAY", minimumMinutes: null } : {}) });
-                }} disabled={source}>
-                  <option value={ProposalType.EVENT}>Evento</option><option value={ProposalType.PRODUCTION}>Produção</option>
-                  <option value={ProposalType.OVERNIGHT}>Pernoite</option><option value={ProposalType.OTHER}>Outro</option>
-                </select>
-              </label>
-              <label className="grid gap-1 text-sm">Preço base (R$)
-                <Input type="number" min={source ? 0 : 0.01} step="0.01" value={draft.rateCents / 100} disabled={editor.linked}
-                  onChange={(event) => edit({ rateCents: Math.round(Number(event.target.value) * 100) })} required />
-              </label>
-              <label className="grid gap-1 text-sm">Piso padrão (R$)
-                <Input type="number" min={0} step="0.01" disabled={editor.linked} value={draft.minimumCents === null ? "" : draft.minimumCents / 100}
-                  onChange={(event) => edit({ minimumCents: event.target.value === "" ? null : Math.round(Number(event.target.value) * 100) })} />
-              </label>
-              {draft.unit === "PER_HOUR" && <label className="grid gap-1 text-sm">Duração mínima (min)
-                <Input type="number" min={1} max={1440} value={draft.minimumMinutes ?? ""} onChange={(event) => edit({ minimumMinutes: event.target.value ? Number(event.target.value) : null })} />
-              </label>}
-            </div>
-            <fieldset className="space-y-2"><legend className="text-sm">Dias disponíveis</legend>
-              <div className="flex flex-wrap gap-3">{DAYS.map((day, index) => <label className="flex items-center gap-1.5 text-sm" key={day}>
-                <input type="checkbox" checked={draft.weekdays.includes(index)} onChange={() => edit({
-                  weekdays: draft.weekdays.includes(index) ? draft.weekdays.filter((entry) => entry !== index) : [...draft.weekdays, index],
-                })} />{day}
-              </label>)}</div>
-            </fieldset>
-            {!editor.category && !editor.linked && catalog.categories.length > 0 && <label className="grid gap-1 text-sm">Copiar adicionais, descontos e pisos
-              <select className={selectClass} value={editor.copy ?? ""} onChange={(event) => setEditor({ ...editor, copy: event.target.value })}>
-                <option value="">Começar sem regras</option>{catalog.categories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-              </select>
-            </label>}
-            <Button type="submit" disabled={!draft.weekdays.length || saving}>Salvar categoria</Button>
-          </form>;
-        })()}
-        {editor?.kind === "rule" && <RuleEditor editor={editor} saving={saving} setEditor={setEditor} onSave={(remove) => saveRule(editor, remove)} />}
+        {dialogEditor?.kind === "rule" && <RuleEditor editor={dialogEditor} saving={saving} setEditor={setEditor} onSave={(remove) => saveRule(dialogEditor, remove)} />}
         {editor?.kind === "archive" && selected && <Button variant="destructive" disabled={saving} onClick={() => void save(async () => {
           await rentalCategoriesService.update(catalog.venueId, selected.id, { version: selected.version, archive: true });
           select(undefined);
@@ -184,15 +159,158 @@ export function RentalCatalogDialog({ catalog }: { catalog: ReturnType<typeof us
   );
 }
 
+export function CategoryCatalogSurface({ catalog }: { catalog: ReturnType<typeof useRentalCatalog> }) {
+  const { editor, setEditor, saving, error, submitCategory } = catalog;
+  if (editor?.kind !== "category") return null;
+  return <div className="rounded-lg border bg-white p-6 shadow-sm">
+    <h2 className="text-xl font-semibold">{categoryFormTitle(editor)}</h2>
+    <p className="mb-6 text-sm text-muted-foreground">Configure a locação oferecida pelo espaço.</p>
+    {error && <p className="mb-4 text-sm text-destructive" role="alert">{error}</p>}
+    <CategoryCatalogForm
+      editor={editor}
+      categories={catalog.categories}
+      saving={saving}
+      onDraft={(fields) => setEditor({ ...editor, draft: { ...editor.draft, ...fields } })}
+      onCopy={(copy) => setEditor({ ...editor, copy })}
+      onCancel={() => setEditor(null)}
+      onSubmit={(event) => submitCategory(event, editor)}
+    />
+  </div>;
+}
+
+export function CategoryCatalogForm({ editor, categories, saving, onDraft, onCopy, onCancel, onSubmit }: {
+  editor: Extract<RentalEditor, { kind: "category" }>;
+  categories: { id: string; name: string }[];
+  saving: boolean;
+  onDraft: (fields: Partial<RentalDraft>) => void;
+  onCopy: (copy: string) => void;
+  onCancel: () => void;
+  onSubmit: (event: FormEvent) => void;
+}) {
+  const { draft } = editor;
+  const source = editor.linked || editor.category?.usesCurrentPricing;
+  const allDays = draft.weekdays.length === DAYS.length;
+  const toggleDay = (index: number) => onDraft({
+    weekdays: draft.weekdays.includes(index) ? draft.weekdays.filter((entry) => entry !== index) : [...draft.weekdays, index],
+  });
+  return <form className="space-y-4" onSubmit={onSubmit}>
+    {source && <p className="rounded-2xl border border-violet-200 bg-violet-50 px-4 py-3 text-sm text-violet-800">
+      {editor.linked
+        ? "Unidade, tipo, preço e piso seguem o preço atual do espaço."
+        : "Unidade e tipo seguem o preço atual do espaço."}
+    </p>}
+    <FormSection title="Categoria">
+      <label className="grid gap-1 text-sm">Nome da categoria
+        <Input required maxLength={80} value={draft.name} onChange={(event) => onDraft({ name: event.target.value })} />
+      </label>
+    </FormSection>
+    <FormSection title="Cobrança">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="grid gap-1 text-sm">Unidade de cobrança
+          <Select value={draft.unit} disabled={Boolean(source)} onValueChange={(unit) => onDraft({ unit: unit as RentalUnit, minimumMinutes: null })}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {(source ? [draft.unit] : UNITS).map((unit) => <SelectItem key={unit} value={unit}>{RENTAL_UNIT_LABELS[unit]}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </label>
+        <label className="grid gap-1 text-sm">Tipo operacional
+          <Select value={draft.proposalType} disabled={Boolean(source)} onValueChange={(value) => {
+            const proposalType = value as ProposalType;
+            const stay = proposalType === ProposalType.OVERNIGHT;
+            onDraft({ proposalType, stay, ...(stay && draft.unit === "PER_HOUR" ? { unit: "PER_DAY", minimumMinutes: null } : {}) });
+          }}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ProposalType.EVENT}>Evento</SelectItem>
+              <SelectItem value={ProposalType.PRODUCTION}>Produção</SelectItem>
+              <SelectItem value={ProposalType.OVERNIGHT}>Pernoite</SelectItem>
+              <SelectItem value={ProposalType.OTHER}>Outro</SelectItem>
+            </SelectContent>
+          </Select>
+        </label>
+        <label className="grid gap-1 text-sm">Preço base
+          <ReaisField cents={draft.rateCents} disabled={editor.linked} required allowZero={Boolean(source)} onCents={(cents) => onDraft({ rateCents: cents ?? 0 })} />
+        </label>
+        <label className="grid gap-1 text-sm">Piso padrão
+          <ReaisField cents={draft.minimumCents} disabled={editor.linked} allowZero onCents={(cents) => onDraft({ minimumCents: cents })} />
+          <span className="text-xs text-muted-foreground">Valor mínimo da locação, independente das horas.</span>
+        </label>
+        {draft.unit === "PER_HOUR" && <label className="grid gap-1 text-sm sm:col-span-2">Duração mínima (min)
+          <Input type="number" min={1} max={1440} inputMode="numeric" value={draft.minimumMinutes ?? ""} onChange={(event) => onDraft({ minimumMinutes: event.target.value ? Number(event.target.value) : null })} />
+          <span className="text-xs text-muted-foreground">Cobra pelo menos este tempo, mesmo se a locação for mais curta.</span>
+        </label>}
+      </div>
+    </FormSection>
+    <FormSection title="Dias">
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={dayPill} aria-pressed={allDays} onClick={() => onDraft({ weekdays: [0, 1, 2, 3, 4, 5, 6] })}>Todos</button>
+        {DAYS.map((day, index) => <button type="button" key={day} className={dayPill} aria-pressed={draft.weekdays.includes(index)} onClick={() => toggleDay(index)}>{day}</button>)}
+      </div>
+      {!draft.weekdays.length && <p className="text-sm text-destructive">Escolha ao menos um dia.</p>}
+    </FormSection>
+    {!editor.category && !editor.linked && categories.length > 0 && <label className="grid gap-1 text-sm">Copiar adicionais, descontos e pisos
+      <Select value={editor.copy || "none"} onValueChange={(value) => onCopy(value === "none" ? "" : value)}>
+        <SelectTrigger><SelectValue /></SelectTrigger>
+        <SelectContent>
+          <SelectItem value="none">Começar sem regras</SelectItem>
+          {categories.map((item) => <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>)}
+        </SelectContent>
+      </Select>
+    </label>}
+    <DialogFooter className="gap-2 sm:gap-0">
+      <Button type="button" variant="outline" disabled={saving} onClick={onCancel}>Cancelar</Button>
+      <Button type="submit" disabled={!draft.weekdays.length || saving}>{saving ? "Salvando…" : "Salvar categoria"}</Button>
+    </DialogFooter>
+  </form>;
+}
+
+function FormSection({ title, children }: { title: string; children: ReactNode }) {
+  return <section className="space-y-3 rounded-2xl bg-muted/40 p-4">
+    <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{title}</h3>
+    {children}
+  </section>;
+}
+
+function ReaisField({ cents, disabled, required, allowZero, onCents }: {
+  cents: number | null; disabled?: boolean; required?: boolean; allowZero?: boolean; onCents: (cents: number | null) => void;
+}) {
+  const [text, setText] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const shown = text ?? (cents === null ? "" : centsToReaisLabel(cents));
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!input) return;
+    const current = text === null ? cents : (text.trim() === "" ? 0 : reaisTextToCents(text));
+    const invalid = Boolean(required && !allowZero && !disabled && (current ?? 0) < 1);
+    input.setCustomValidity(invalid ? "Informe um valor maior que zero." : "");
+  }, [allowZero, cents, disabled, required, text]);
+  return <div className="relative">
+    <span aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">R$</span>
+    <Input ref={inputRef} className="pl-9" inputMode="decimal" autoComplete="off" required={required} disabled={disabled} value={shown}
+      onChange={(event) => {
+        const nextText = event.target.value;
+        setText(nextText);
+        if (!nextText.trim()) onCents(null);
+        else {
+          const next = reaisTextToCents(nextText);
+          if (next !== null) onCents(next);
+        }
+      }}
+      onBlur={() => setText(null)} />
+  </div>;
+}
+
 export const RentalCategoryStrip = forwardRef<RentalCategoryActions, {
   venueId: string;
   canEdit: boolean;
+  children?: ReactNode;
   onSelected: (category: RentalCategory | null, state: {
     loading: boolean;
     error: string | null;
     current: { unit: RentalUnit; rateCents: number } | null;
   }) => void;
-}>(function RentalCategoryStrip({ venueId, canEdit, onSelected }, ref) {
+}>(function RentalCategoryStrip({ venueId, canEdit, children, onSelected }, ref) {
   const catalog = useRentalCatalog(venueId);
   const { query, categories, selected, select, linked, saving, save, actions } = catalog;
   const notify = useRef(onSelected);
@@ -206,31 +324,37 @@ export const RentalCategoryStrip = forwardRef<RentalCategoryActions, {
     });
   }, [query.isPending, query.isError, query.data?.currentPricing, selected]);
 
-  return <div className="mb-6 space-y-3">
-    {query.isError && <div className="flex flex-wrap items-center gap-3" role="alert">
-      <p className="text-sm text-red-600">Não foi possível carregar as categorias.</p>
-      <Button variant="outline" onClick={() => void query.refetch()}>Tentar novamente</Button>
-    </div>}
-    <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Categorias de locação">
-      {categories.map((item) => <button key={item.id} type="button" role="tab" aria-selected={selected?.id === item.id}
-        onClick={() => select(item.id)}
-        className="rounded-full border px-3 py-1.5 text-sm font-medium hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 aria-selected:border-violet-300 aria-selected:bg-violet-100 aria-selected:text-violet-700">
-        {item.name}
-      </button>)}
-      {categories.length === 0 && !query.isPending && <p className="text-sm text-muted-foreground">Nenhuma categoria cadastrada.</p>}
-      {canEdit && <Button type="button" variant="outline" onClick={() => actions.create(false)}>Nova categoria</Button>}
-    </div>
-    {!query.isPending && !linked && query.data && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white px-4 py-3">
-      <p className="text-sm text-muted-foreground">Preço atual do espaço · {asCurrency(query.data.currentPricing.rateCents)} {RENTAL_UNIT_LABELS[query.data.currentPricing.unit]}</p>
-      {canEdit && <Button type="button" variant="outline" onClick={() => actions.create(true)}>Criar categoria com este preço</Button>}
-    </div>}
-    {categories.length > 0 && <label className="flex items-center gap-2 text-sm">
-      <input type="checkbox" checked={query.data?.publicEnabled ?? false} disabled={!canEdit || saving}
-        onChange={(event) => { const enabled = event.target.checked; void save(() => rentalCategoriesService.publicEnabled(venueId, enabled)); }} />
-      Mostrar categorias no formulário público
-    </label>}
+  const showCategoryForm = catalog.editor?.kind === "category";
+  return <>
+    <AnimatedFormSwitcher
+      showForm={showCategoryForm}
+      list={<><div className="mb-6 space-y-3">
+        {query.isError && <div className="flex flex-wrap items-center gap-3" role="alert">
+          <p className="text-sm text-red-600">Não foi possível carregar as categorias.</p>
+          <Button variant="outline" onClick={() => void query.refetch()}>Tentar novamente</Button>
+        </div>}
+        <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Categorias de locação">
+          {categories.map((item) => <button key={item.id} type="button" role="tab" aria-selected={selected?.id === item.id}
+            onClick={() => select(item.id)}
+            className="rounded-full border px-3 py-1.5 text-sm font-medium hover:bg-violet-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 aria-selected:border-violet-300 aria-selected:bg-violet-100 aria-selected:text-violet-700">
+            {item.name}
+          </button>)}
+          {categories.length === 0 && !query.isPending && <p className="text-sm text-muted-foreground">Nenhuma categoria cadastrada.</p>}
+          {canEdit && <Button type="button" variant="outline" onClick={() => actions.create(false)}>Nova categoria</Button>}
+        </div>
+        {!query.isPending && !linked && query.data && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-white px-4 py-3">
+          <p className="text-sm text-muted-foreground">Preço atual do espaço · {asCurrency(query.data.currentPricing.rateCents)} {RENTAL_UNIT_LABELS[query.data.currentPricing.unit]}</p>
+          {canEdit && <Button type="button" variant="outline" onClick={() => actions.create(true)}>Criar categoria com este preço</Button>}
+        </div>}
+        {selected && <CategoryPublicSwitch category={selected} canEdit={canEdit} saving={saving}
+          onToggle={(enabled) => { void save(() => rentalCategoriesService.update(venueId, selected.id, { version: selected.version, publicEnabled: enabled })); }} />}
+      </div>
+      {children}
+      </>}
+      form={<CategoryCatalogSurface catalog={catalog} />}
+    />
     <RentalCatalogDialog catalog={catalog} />
-  </div>;
+  </>;
 });
 
 function RuleEditor({ editor, saving, setEditor, onSave }: {

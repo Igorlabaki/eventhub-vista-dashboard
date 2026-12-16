@@ -58,6 +58,7 @@ function OfferForm({ scope, profile }: { scope: MarketplaceScope; profile: Marke
     },
     onSuccess: (result) => {
       void client.invalidateQueries({ queryKey: scope.key });
+      if (scope.side === "VENUE") void client.invalidateQueries({ queryKey: ["notifications", scope.key[1]] });
       navigate(`${scope.inboxUrl}/${encodeURIComponent(result.applicationId)}`);
     },
     onError: (fault) => {
@@ -159,22 +160,32 @@ function VenueSellerDiscovery() {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   const profiles = query.data?.pages.flatMap((page) => page.items) ?? [];
-  function field(name: keyof typeof emptyFilters, label: string, placeholder?: string) {
-    return <label className="space-y-1 text-sm font-medium">{label}
-      <Input value={form[name]} placeholder={placeholder}
-        onChange={(event) => setForm({ ...form, [name]: event.target.value })} />
+  function field(name: "city" | "state" | "eventType", label: string, placeholder: string) {
+    return <label className="flex h-10 min-w-0 items-center gap-2 rounded-full border bg-white px-3 text-sm focus-within:ring-2 focus-within:ring-ring">
+      <span className="shrink-0">{label}</span>
+      <input className={`min-w-0 bg-transparent outline-none ${name === "state" ? "w-10" : "w-16 flex-1"}`}
+        value={form[name]} placeholder={placeholder} maxLength={name === "state" ? 2 : 120}
+        onChange={(event) => setForm((current) => ({
+          ...current, [name]: name === "state" ? event.target.value.toUpperCase() : event.target.value,
+        }))} />
     </label>;
   }
   return (
     <SellerMarketFrame side="VENUE" title="Procurar vendedores">
       <div className="space-y-4">
-        <form className="grid gap-3 rounded-2xl border bg-white p-4 sm:grid-cols-2 xl:grid-cols-5" onSubmit={(event) => { event.preventDefault(); setFilters(form); }}>
-          {field("q", "Nome")}{field("city", "Cidade")}{field("state", "UF", "SP")}{field("eventType", "Tipo de evento")}
-          <Button className="justify-self-start" type="submit"><Search size={16} className="mr-2" /> Buscar</Button>
+        <form aria-label="Filtros de vendedores" className="flex flex-wrap items-center gap-3 rounded-3xl border bg-white p-4 shadow-sm sm:p-5" onSubmit={(event) => { event.preventDefault(); setFilters(form); }}>
+          <div className="relative min-w-0 basis-full xl:flex-1">
+            <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-3 text-muted-foreground" />
+            <Input type="search" aria-label="Nome do vendedor" placeholder="Nome do vendedor" className="h-10 rounded-full bg-white pl-9" maxLength={120}
+              value={form.q} onChange={(event) => setForm((current) => ({ ...current, q: event.target.value }))} />
+          </div>
+          {field("city", "Cidade", "Todas")}{field("state", "UF", "Todas")}{field("eventType", "Tipo de evento", "Todos")}
+          <Button type="submit">Buscar</Button>
         </form>
         {query.isPending && <SellerCardGridSkeleton label="Buscando perfis" profiles />}
         {query.isError && <SellerLoadError message={query.error.message} onRetry={() => void query.refetch()} />}
-        {!query.isPending && !query.isError && !profiles.length && <p className="rounded-2xl border bg-white p-5">Nenhum perfil encontrado para esta busca.</p>}
+        {query.isSuccess && <p role="status" className="text-sm text-muted-foreground">{query.hasNextPage ? "Perfis exibidos" : "Perfis encontrados"}: {profiles.length}</p>}
+        {query.isSuccess && !profiles.length && <p className="rounded-xl border bg-card p-5 text-muted-foreground">Nenhum perfil encontrado para esta busca.</p>}
         <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {profiles.map((profile) => (
             <li key={profile.id} className="flex flex-col gap-2 rounded-2xl border bg-white p-5">

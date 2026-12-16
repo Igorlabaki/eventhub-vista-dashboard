@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { AlertCircle, BadgeCheck, CheckCircle2, ClipboardList, Clock, Percent, Wallet, type LucideIcon } from "lucide-react";
+import { AlertCircle, ArrowLeftRight, BadgeCheck, CheckCircle2, ClipboardList, Clock, Percent, Wallet, type LucideIcon } from "lucide-react";
 import { MonthYearNavigator } from "@/components/proposal/MonthYearNavigator";
 import { Button } from "@/components/ui/button";
 import { SellerLoading, SellerLoadingBar, SellerNoticeRowsSkeleton } from "./seller-loading";
@@ -18,6 +18,15 @@ export function sellerMoney(cents: string): string {
 export function sellerPercent(bps: number | null): string {
   if (bps === null) return "—";
   return `${(bps / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
+}
+
+export function sellerQuotesPerClose(requests: number, closed: number): string {
+  if (closed <= 0) return "—";
+  const tenths = Math.round((requests / closed) * 10);
+  const whole = Math.trunc(tenths / 10);
+  const fraction = Math.abs(tenths % 10);
+  const text = fraction === 0 ? String(whole) : `${whole},${fraction}`;
+  return `1 a cada ${text}`;
 }
 
 export function SellerPeriodFilter({
@@ -56,6 +65,7 @@ export function SellerKpiCard({
   iconClass,
   loading = false,
   hint,
+  className,
 }: {
   label: string;
   value: ReactNode;
@@ -63,9 +73,10 @@ export function SellerKpiCard({
   iconClass: string;
   loading?: boolean;
   hint?: string;
+  className?: string;
 }) {
   return (
-    <div className="flex items-start justify-between rounded-2xl border bg-white px-5 py-4">
+    <div className={`flex items-start justify-between rounded-2xl border bg-white px-5 py-4 ${className ?? ""}`}>
       <div className="flex min-w-0 items-center gap-3">
         <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconClass}`}>
           <Icon className="h-5 w-5" aria-hidden="true" />
@@ -91,6 +102,7 @@ export const SELLER_PERIOD_CARDS = [
 ];
 
 export const SELLER_RATE_ICON = { icon: Percent, iconClass: "bg-violet-100 text-violet-600" };
+export const SELLER_CONVERSION_ICON = { icon: ArrowLeftRight, iconClass: "bg-violet-100 text-violet-600" };
 export const SELLER_REVIEW_ICON = { icon: AlertCircle, iconClass: "bg-violet-100 text-violet-600" };
 
 export function SellerLoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
@@ -126,7 +138,7 @@ export function SellerOverviewSkeleton() {
           <SellerLoadingBar className="h-6 w-28" />
           <SellerLoadingBar className="h-9 w-full rounded-full" />
         </div>
-        <SellerKpiSkeletonGrid count={SELLER_PERIOD_CARDS.length + 2} />
+        <SellerKpiSkeletonGrid count={SELLER_PERIOD_CARDS.length + 3} />
       </SellerLoading>
     </div>
   );

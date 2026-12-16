@@ -11,6 +11,29 @@ export const SELLER_REPORT_TABS = [
 
 export type SellerReportTab = typeof SELLER_REPORT_TABS[number]["value"];
 
+export const SELLER_COMMISSION_TABS = [
+  { value: "comissoes", label: "Comissões" },
+  { value: "taxas", label: "Visão geral" },
+  { value: "incentivos", label: "Incentivos" },
+] as const;
+
+export type SellerCommissionTab = typeof SELLER_COMMISSION_TABS[number]["value"];
+export type SellerStatementStatus = "DUE" | "ZERO" | "PAID" | "VOID" | "REVIEW";
+export type SellerStatementFilters = { status?: SellerStatementStatus; category?: string; q?: string };
+
+export function sellerCommissionTab(search: string): SellerCommissionTab {
+  const value = new URLSearchParams(search.replace(/^\?/, "")).get("aba");
+  return value === "taxas" || value === "incentivos" ? value : "comissoes";
+}
+
+export function sellerCommissionSearch(search: string, tab: SellerCommissionTab): string {
+  const params = new URLSearchParams(search.replace(/^\?/, ""));
+  if (tab === "comissoes") params.delete("aba");
+  else params.set("aba", tab);
+  const query = params.toString();
+  return query ? `?${query}` : "";
+}
+
 const cents = z.string().regex(/^-?\d+$/);
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const point = z.object({ date: z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/) });
@@ -35,11 +58,16 @@ const reportSchema = z.discriminatedUnion("tab", [
   report.extend({ tab: z.literal("comissoes"), data: z.object({
     generatedCents: cents, netReceivedCents: cents, currentPendingCents: cents, balanceAsOf: date,
     series: z.array(point.extend({ generatedCents: cents, netReceivedCents: cents })),
+    categoryOptions: z.array(z.object({ key: z.string() })).default([]),
     statement: z.object({
       items: z.array(event.extend({
         rowKey: z.string(), kind: z.enum(["ACCRUAL", "PAY", "REVERSE"]),
         status: z.enum(["DUE", "ZERO", "PAID", "VOID", "REVIEW"]),
         amountCents: cents, basisCents: cents, rateBps: z.number(), endedDate: date.nullable(),
+        rateOrigin: z.enum(["GENERAL", "CATEGORY", "INCENTIVE"]).nullable().default(null),
+        eventLabel: z.string().default(""),
+        publicRef: z.string().default(""),
+        pendingAmountCents: cents.optional(),
       })),
       nextCursor: z.string().nullable(),
     }),
@@ -50,16 +78,33 @@ const reportSchema = z.discriminatedUnion("tab", [
 type ParsedShape<T> = T extends object ? { [Key in keyof T]-?: ParsedShape<T[Key]> } : T;
 export type SellerTabReport = ParsedShape<z.infer<typeof reportSchema>>;
 
+export function sellerStatementQuery(
+  period: ReportPeriod,
+  tab: SellerReportTab,
+  cursor?: string,
+  filters: SellerStatementFilters = {},
+): string {
+  const month = period.month === null ? "" : String(period.month).padStart(2, "0");
+  const query = new URLSearchParams({ year: period.year, month, tab });
+  if (cursor) query.set("cursor", cursor);
+  if (tab === "comissoes") {
+    if (filters.status) query.set("status", filters.status);
+    if (filters.category) query.set("category", filters.category);
+    const q = filters.q?.trim();
+    if (q) query.set("q", q);
+  }
+  return query.toString();
+}
+
 export async function loadSellerTab(
   access: NonNullable<ReturnType<typeof sellerSpaceAccess>>,
   period: ReportPeriod,
   tab: SellerReportTab,
   cursor?: string,
+  filters: SellerStatementFilters = {},
   fetchImpl: typeof fetch = fetch,
 ): Promise<SellerTabReport | "denied" | "space-denied"> {
-  const month = period.month === null ? "" : String(period.month).padStart(2, "0");
-  const query = new URLSearchParams({ year: period.year, month, tab });
-  if (cursor) query.set("cursor", cursor);
+  const query = new URLSearchParams(sellerStatementQuery(period, tab, cursor, filters));
   const path = `/reports?${query}`;
   const result = await loadSellerSpace<unknown>(access, path, async (session) => {
     const base = String(import.meta.env.VITE_API_URL ?? "").replace(/\/$/, "");

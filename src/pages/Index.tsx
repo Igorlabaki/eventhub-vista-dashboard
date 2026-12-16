@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { EventHubMark } from "@/components/EventHubMark";
 
 const Index = () => {
   const navigate = useNavigate();
@@ -16,7 +17,7 @@ const Index = () => {
   return (
     <div className="min-h-screen flex items-center justify-center bg-eventhub-background">
       <div className="text-center">
-        <h1 className="text-4xl font-bold mb-4">EventHub</h1>
+        <h1 className="mb-4"><EventHubMark symbolClassName="size-12" wordClassName="text-4xl" /></h1>
         <p className="text-xl text-gray-600">Carregando...</p>
       </div>
     </div>

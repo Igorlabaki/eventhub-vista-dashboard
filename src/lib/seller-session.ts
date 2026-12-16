@@ -159,7 +159,7 @@ export type SellerNoticePage = {
 
 export type SellerNoticeQuery = {
   q: string;
-  type: "all" | "proposal" | "commission" | "access";
+  type: "all" | "proposal" | "commission" | "access" | "incentive";
   read: "all" | "read" | "unread";
   page: number;
 };
@@ -257,6 +257,42 @@ export function loadSellerNoticeProposal(access: SellerSpaceAccess, id: string) 
     if (!response.ok) return "error";
     return response.json();
   });
+}
+
+const sellerCommissionItem = z.object({
+  ref: z.string(),
+  event: z.string(),
+  closedDate: z.string(),
+  rateBps: z.number(),
+  amount: z.string(),
+  pendingAmount: z.string(),
+  status: z.enum(["DUE", "PAID"]),
+});
+
+export const sellerCommissionPage = z.object({
+  items: z.array(sellerCommissionItem),
+  nextCursor: z.string().nullable(),
+});
+
+export type SellerCommissionPage = z.infer<typeof sellerCommissionPage>;
+
+export function sellerCommissionPath(cursor?: string) {
+  const params = new URLSearchParams({ limit: "20" });
+  if (cursor) params.set("cursor", cursor);
+  return `/commissions?${params}`;
+}
+
+export async function readSellerCommissions(
+  session: string,
+  cursor?: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<SellerCommissionPage | "denied"> {
+  const response = await fetchImpl(`${apiBase()}/seller-auth${sellerCommissionPath(cursor)}`, {
+    headers: { "x-seller-session": session },
+  });
+  if (response.status === 401) return "denied";
+  if (!response.ok) throw new Error("Não foi possível carregar as comissões.");
+  return sellerCommissionPage.parse(await response.json());
 }
 
 export async function readSellerOverview(

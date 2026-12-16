@@ -32,6 +32,7 @@ import { resolveTourVideo } from "@/lib/tour-video";
 import { venueSocialIcons } from "@/lib/venue-social-icons";
 import { EVENTHUB_TAB_TITLE, venueTabTitle } from "@/lib/venue-tab-title";
 import { applyVenueTabIcon } from "@/lib/venue-tab-icon";
+import { EventHubMark } from "@/components/EventHubMark";
 import { PublicServiceDetailDialog } from "@/components/proposal/forms/PublicServiceDetail";
 import { ServiceArtworkGallery } from "@/components/service/ServiceArtworkGallery";
 import { PublicServiceRevision } from "@/components/proposal/PublicServiceRevision";
@@ -780,11 +781,12 @@ function ProposalViewBody({ preview }: ProposalViewProps) {
           className="max-h-24 max-w-64 object-contain mb-4 motion-safe:animate-logo-in"
         />
       ) : (
-        <div className="flex items-center justify-center mb-4 motion-safe:animate-logo-in">
-          <Calendar className="h-8 w-8 text-eventhub-primary" style={textColor ? { color: textColor } : undefined} />
-          <span className="ml-2 font-bold text-3xl text-eventhub-primary" style={textColor ? { color: textColor } : undefined}>
-            EventHub
-          </span>
+        <div className="mb-4 motion-safe:animate-logo-in" style={textColor ? { color: textColor } : undefined}>
+          <EventHubMark
+            tone={textColor ? "current" : "brand"}
+            symbolClassName="size-10"
+            wordClassName="text-3xl"
+          />
         </div>
       )}
       {house?.slogan?.trim() ? (

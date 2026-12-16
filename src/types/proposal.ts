@@ -353,6 +353,8 @@ export interface ListProposalParams {
 export interface ProposalReferralView {
   referrer: { name: string; sellerId?: string; contactId?: string | null } | null;
   rateBps?: number;
+  rateOrigin?: string;
+  rateEstimated?: boolean;
 }
 
 export interface ProposalListDailyPoint {

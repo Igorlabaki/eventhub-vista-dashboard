@@ -1,15 +1,14 @@
 import { useRef, useState, type FormEvent } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
-import { ArrowLeft, Building2, ChevronRight, SlidersHorizontal } from "lucide-react";
+import { ArrowLeft, Building2, ChevronRight, SlidersHorizontal, UserRound } from "lucide-react";
 import { SellerMarketFrame, useSellerMarketScope, type MarketplaceScope } from "@/components/sellers/seller-market-scope";
 import { SellerLoadError } from "@/components/sellers/seller-panel-chrome";
-import { SellerDetailSkeleton, SellerLoadingBar, SellerNoticeRowsSkeleton } from "@/components/sellers/seller-loading";
+import { SellerDetailSkeleton, SellerLoadingBar } from "@/components/sellers/seller-loading";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { VenueApplicationNotices } from "./SellerApplicationNotices";
 import {
   commissionBasisLabel, SellerMarketRequestError, toBasisPoints, type MarketAction, type MarketApplication,
   type MarketPage, type MarketSide, type MarketStatus,
@@ -46,80 +45,49 @@ export function SellerApplications({ side }: { side: MarketSide }) {
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   const items = applications.data?.pages.flatMap((page) => page.items) ?? [];
-  if (side === "SELLER") {
-    return (
-      <SellerMarketFrame side={side} title="Solicitações" subtitle="Acompanhe suas propostas de comissão">
-        <section aria-label="Propostas" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border bg-white px-5 py-4 shadow-sm">
-            {applications.isPending ? (
-              <SellerLoadingBar className="h-5 w-28" />
-            ) : applications.data ? (
-              <p className="text-sm font-medium text-slate-700">
-                {items.length} {items.length === 1 ? "solicitação" : "solicitações"}
-                {applications.hasNextPage ? (items.length === 1 ? " exibida" : " exibidas") : ""}
-              </p>
-            ) : <span />}
-            <label className="flex h-10 max-w-full items-center gap-2 rounded-full border bg-white px-3 text-sm">
-              <SlidersHorizontal size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
-              <span className="text-muted-foreground">Situação</span>
-              <select className="min-w-0 rounded bg-transparent font-medium" value={status} onChange={(event) => setStatus(event.target.value)}>
-                <option value="">Todas</option>
-                {Object.entries(statusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-              </select>
-            </label>
-          </div>
-          {applications.error && <SellerLoadError message={applications.error.message} onRetry={() => void applications.refetch()} />}
-          {applications.isSuccess && items.length === 0 && <p className="rounded-2xl border bg-white p-5 text-sm text-muted-foreground">Nenhuma proposta neste filtro.</p>}
-          {(applications.isPending || items.length > 0) && (
-            <SellerApplicationTable items={items} inboxUrl={scope.inboxUrl} loading={applications.isPending || applications.isFetchingNextPage} />
-          )}
-          {applications.hasNextPage && <Button variant="outline" disabled={applications.isFetchingNextPage} onClick={() => void applications.fetchNextPage()}>Carregar mais</Button>}
-        </section>
-      </SellerMarketFrame>
-    );
-  }
-
+  const sellerSide = side === "SELLER";
   return (
-    <SellerMarketFrame side={side} title="Solicitações">
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,24rem)]">
-        <section aria-label="Propostas" className="space-y-3">
-          <label className="inline-flex items-center gap-3 rounded-lg border bg-white p-2 pl-3 text-sm font-medium">Situação
-            <select className="rounded p-1" value={status} onChange={(event) => setStatus(event.target.value)}>
+    <SellerMarketFrame side={side} title="Solicitações" subtitle={sellerSide ? "Acompanhe suas propostas de comissão" : undefined}>
+      <section aria-label="Propostas" className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border bg-white px-5 py-4 shadow-sm">
+          {applications.isPending ? (
+            <SellerLoadingBar className="h-5 w-28" />
+          ) : applications.data ? (
+            <p className="text-sm font-medium text-slate-700">
+              {items.length} {items.length === 1 ? "solicitação" : "solicitações"}
+              {applications.hasNextPage ? (items.length === 1 ? " exibida" : " exibidas") : ""}
+            </p>
+          ) : <span />}
+          <label className="flex h-10 max-w-full items-center gap-2 rounded-full border bg-white px-3 text-sm">
+            <SlidersHorizontal size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
+            <span className="text-muted-foreground">Situação</span>
+            <select aria-label="Situação" className="min-w-0 rounded bg-transparent font-medium" value={status} onChange={(event) => setStatus(event.target.value)}>
               <option value="">Todas</option>
               {Object.entries(statusLabel).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
             </select>
           </label>
-          {applications.isPending && <SellerNoticeRowsSkeleton label="Buscando propostas" />}
-          {applications.error && <SellerLoadError message={applications.error.message} onRetry={() => void applications.refetch()} />}
-          {applications.isSuccess && !items.length && <p className="rounded-2xl border bg-white p-4">Nenhuma proposta neste filtro.</p>}
-          <ul className="space-y-2">
-            {items.map((item) => (
-              <li key={item.applicationId}>
-                <Link className="flex items-center justify-between gap-3 rounded-xl border bg-white p-4 hover:border-indigo-400" to={`${scope.inboxUrl}/${encodeURIComponent(item.applicationId)}`}>
-                  <div><p className="font-semibold">{partnerName(scope, item)}</p>
-                    <p className="text-sm text-muted-foreground">{item.initiatorKind === side ? "Enviada" : "Recebida"} · {statusLabel[item.status]}</p></div>
-                  <span className="flex shrink-0 items-center gap-2 font-medium">{item.offers[0] ? rateLabel(item.offers[0].rateBps) : ""}<ChevronRight size={18} aria-hidden="true" /></span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-          {applications.isFetchingNextPage && <SellerNoticeRowsSkeleton label="Buscando mais propostas" count={2} />}
-          {applications.hasNextPage && <Button variant="outline" disabled={applications.isFetchingNextPage} onClick={() => void applications.fetchNextPage()}>Carregar mais</Button>}
-        </section>
-        <VenueApplicationNotices scope={scope} />
-      </div>
+        </div>
+        {applications.error && <SellerLoadError message={applications.error.message} onRetry={() => void applications.refetch()} />}
+        {applications.isSuccess && items.length === 0 && <p className="rounded-2xl border bg-white p-5 text-sm text-muted-foreground">Nenhuma proposta neste filtro.</p>}
+        {(applications.isPending || items.length > 0) && (
+          <SellerApplicationTable items={items} scope={scope} loading={applications.isPending || applications.isFetchingNextPage} />
+        )}
+        {applications.hasNextPage && <Button variant="outline" disabled={applications.isFetchingNextPage} onClick={() => void applications.fetchNextPage()}>Carregar mais</Button>}
+      </section>
     </SellerMarketFrame>
   );
 }
 
-function SellerApplicationTable({ items, inboxUrl, loading }: { items: MarketApplication[]; inboxUrl: string; loading: boolean }) {
+function SellerApplicationTable({ items, scope, loading }: { items: MarketApplication[]; scope: MarketplaceScope; loading: boolean }) {
+  const sellerSide = scope.side === "SELLER";
+  const Icon = sellerSide ? Building2 : UserRound;
   return (
     <div className="overflow-hidden rounded-2xl border bg-white shadow-sm">
       {loading && <span role="status" className="sr-only">{items.length ? "Buscando mais propostas" : "Buscando propostas"}</span>}
-      <Table aria-label="Solicitações do vendedor" aria-busy={loading || undefined}>
+      <Table aria-label={sellerSide ? "Solicitações do vendedor" : "Solicitações de vendedores"} aria-busy={loading || undefined}>
         <TableHeader className="bg-slate-50">
           <TableRow>
-            <TableHead scope="col" className="pl-5">Espaço</TableHead>
+            <TableHead scope="col" className="pl-5">{sellerSide ? "Espaço" : "Vendedor"}</TableHead>
             <TableHead scope="col" className="hidden md:table-cell">Tipo</TableHead>
             <TableHead scope="col" className="hidden md:table-cell">Situação</TableHead>
             <TableHead scope="col" className="hidden text-right md:table-cell">Comissão</TableHead>
@@ -128,7 +96,8 @@ function SellerApplicationTable({ items, inboxUrl, loading }: { items: MarketApp
         </TableHeader>
         <TableBody>
           {items.map((item) => {
-            const direction = item.initiatorKind === "SELLER" ? "Enviada" : "Recebida";
+            const direction = item.initiatorKind === scope.side ? "Enviada" : "Recebida";
+            const name = partnerName(scope, item);
             const currentOffer = item.offers.find((offer) => offer.revision === item.offerRevision);
             const rate = currentOffer ? rateLabel(currentOffer.rateBps) : "—";
             const badge = <Badge variant="outline" className={`border-transparent ${statusClass[item.status]}`}>{statusLabel[item.status]}</Badge>;
@@ -136,9 +105,9 @@ function SellerApplicationTable({ items, inboxUrl, loading }: { items: MarketApp
               <TableRow key={item.applicationId}>
                 <TableCell className="pl-5">
                   <div className="flex items-center gap-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-700"><Building2 size={19} aria-hidden="true" /></span>
+                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-700"><Icon size={19} aria-hidden="true" /></span>
                     <div className="min-w-0">
-                      <p className="break-words font-semibold">{item.venueName}</p>
+                      <p className="break-words font-semibold">{name}</p>
                       <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground md:hidden">
                         <span>{direction}</span>{badge}<span>Comissão {rate}</span>
                       </div>
@@ -150,7 +119,7 @@ function SellerApplicationTable({ items, inboxUrl, loading }: { items: MarketApp
                 <TableCell className="hidden text-right font-semibold tabular-nums md:table-cell">{rate}</TableCell>
                 <TableCell className="text-right">
                   <Button asChild variant="ghost" size="icon">
-                    <Link to={`${inboxUrl}/${encodeURIComponent(item.applicationId)}`} aria-label={`Ver solicitação de ${item.venueName}`}>
+                    <Link to={`${scope.inboxUrl}/${encodeURIComponent(item.applicationId)}`} aria-label={`Ver solicitação de ${name}`}>
                       <ChevronRight size={18} aria-hidden="true" />
                     </Link>
                   </Button>
@@ -199,7 +168,10 @@ function ApplicationReply({ scope, application }: { scope: MarketplaceScope; app
     onSuccess: async () => {
       setSelected(null);
       setInputError("");
-      await client.invalidateQueries({ queryKey: scope.key });
+      await Promise.all([
+        client.invalidateQueries({ queryKey: scope.key }),
+        ...(scope.side === "VENUE" ? [client.invalidateQueries({ queryKey: ["notifications", scope.key[1]] })] : []),
+      ]);
     },
   });
 
