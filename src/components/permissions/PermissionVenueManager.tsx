@@ -12,7 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Switch } from "@/components/ui/switch";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PermissionFunctionSelect } from "@/components/permissions/PermissionFunctionSelect";
 import { permissionFunctionService } from "@/services/permission-function.service";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -66,6 +66,7 @@ export function PermissionVenueManager({
   initialRole = "user",
 }: PermissionManagerProps) {
   const { toast } = useToast();
+  const queryClient = useQueryClient();
   const { currentUserOrganizationPermission } = useUserOrganizationPermissionStore(); 
   const {
     createUserVenuePermission,
@@ -188,6 +189,7 @@ export function PermissionVenueManager({
     try {
       if (functionChoice !== "custom") {
         await permissionFunctionService.apply(venueId, userId, functionChoice, "organization");
+        await queryClient.invalidateQueries({ queryKey: ["venue-access", venueId, "list"] });
         notifySuccess({ title: "Função concedida!", description: "As permissões da função foram gravadas no vínculo." });
         onGoBack();
         return;

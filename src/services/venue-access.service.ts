@@ -3,6 +3,7 @@ import { api } from "@/lib/axios";
 export type VenueAccessUser = {
   userId: string;
   name: string;
+  role: string | null;
   permissions: string[];
   revision: string;
   canEdit: boolean;
@@ -11,8 +12,10 @@ export type VenueAccessUser = {
 
 type AccessCandidate = Pick<VenueAccessUser, "userId" | "name">;
 type AccessList = {
-  venue: { id: string; name: string };
+  venue: { id: string; name: string; organizationId: string };
   delegablePermissions: string[];
+  canCreateFunctions: boolean;
+  canViewFunctions: boolean;
   users: VenueAccessUser[];
   nextCursor: string | null;
 };
