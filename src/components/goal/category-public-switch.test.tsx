@@ -42,4 +42,12 @@ describe("toggle de publicação da categoria", () => {
     expect(showPublicCategoryChoiceHint(2, true)).toBe(false);
     expect(showPublicCategoryChoiceHint(1, false)).toBe(false);
   });
+
+  it("a faixa mostra o erro do toggle quando nenhum formulário está aberto", () => {
+    const strip = readFileSync("src/components/goal/rental-catalog-editor.tsx", "utf8");
+    const list = strip.slice(strip.indexOf("function RentalCategoryStrip"), strip.indexOf("function RuleEditor"));
+    const marker = '{error && !catalog.editor && <p className="text-sm text-destructive" role="alert">{error}</p>}';
+    expect(list).toContain(marker);
+    expect(list.indexOf(marker)).toBeLessThan(list.indexOf("<CategoryPublicSwitch"));
+  });
 });

@@ -312,7 +312,7 @@ export const RentalCategoryStrip = forwardRef<RentalCategoryActions, {
   }) => void;
 }>(function RentalCategoryStrip({ venueId, canEdit, children, onSelected }, ref) {
   const catalog = useRentalCatalog(venueId);
-  const { query, categories, selected, select, linked, saving, save, actions } = catalog;
+  const { query, categories, selected, select, linked, saving, error, save, actions } = catalog;
   const notify = useRef(onSelected);
   notify.current = onSelected;
   useImperativeHandle(ref, () => actions, [actions]);
@@ -346,6 +346,7 @@ export const RentalCategoryStrip = forwardRef<RentalCategoryActions, {
           <p className="text-sm text-muted-foreground">Preço atual do espaço · {asCurrency(query.data.currentPricing.rateCents)} {RENTAL_UNIT_LABELS[query.data.currentPricing.unit]}</p>
           {canEdit && <Button type="button" variant="outline" onClick={() => actions.create(true)}>Criar categoria com este preço</Button>}
         </div>}
+        {error && !catalog.editor && <p className="text-sm text-destructive" role="alert">{error}</p>}
         {selected && <CategoryPublicSwitch category={selected} canEdit={canEdit} saving={saving}
           onToggle={(enabled) => { void save(() => rentalCategoriesService.update(venueId, selected.id, { version: selected.version, publicEnabled: enabled })); }} />}
       </div>
