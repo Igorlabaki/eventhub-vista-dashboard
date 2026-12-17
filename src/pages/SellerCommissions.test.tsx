@@ -72,8 +72,6 @@ function view(props: Partial<Parameters<typeof SellerCommissionsView>[0]> = {}) 
       activeFilters={{ q: "", category: "", deadline: "" }}
       onActiveFilters={() => undefined}
       onClearActiveFilters={() => undefined}
-      historyOpen={false}
-      onToggleHistory={() => undefined}
       {...props}
     />,
   );
@@ -171,37 +169,62 @@ describe("abas de comissões do vendedor", () => {
     expect(html).not.toContain("Extrato de comissões");
   });
 
-  it("lista só os vigentes, calcula o prazo de 7 dias e guarda o histórico vencido", () => {
-    const html = view({
-      tab: "incentivos",
-      historyOpen: true,
-      activeFilters: { q: "cafe", category: "", deadline: "soon" },
-      incentives: {
-        ...incentives,
-        asOf: "2026-12-16",
-        offers: [],
-        activeAccepted: [{
-          ...offer, id: "vigente", name: "Café corporativo", acceptedAt: "2026-12-01T15:00:00.000Z",
-          confirmThrough: "2026-12-20", eventThrough: "2026-12-22", nextLimitOn: "2026-12-20",
-        }, {
-          ...offer, id: "longo", name: "Ano que vem", acceptedAt: "2026-11-01T15:00:00.000Z",
-          confirmThrough: "2027-03-01", eventThrough: "2027-03-01", nextLimitOn: "2027-03-01",
-        }],
-        history: [{ ...offer, id: "vencido", name: "Oferta encerrada", acceptedAt: "2026-10-01T15:00:00.000Z" }],
-      },
-    });
+  it("lista vigentes e não vigentes em colunas e o filtro de 7 dias recorta a tabela", () => {
+    const accepted = {
+      ...incentives,
+      asOf: "2026-12-16",
+      offers: [],
+      activeAccepted: [{
+        ...offer, id: "vigente", name: "Café corporativo", acceptedAt: "2026-12-01T15:00:00.000Z",
+        confirmThrough: "2026-12-20", eventThrough: "2026-12-22", nextLimitOn: "2026-12-20",
+      }, {
+        ...offer, id: "longo", name: "Ano que vem", acceptedAt: "2026-11-01T15:00:00.000Z",
+        confirmThrough: "2027-03-01", eventThrough: "2027-03-01", nextLimitOn: "2027-03-01",
+      }],
+      history: [
+        { ...offer, id: "vigente", name: "Café corporativo", acceptedAt: "2026-12-01T15:00:00.000Z" },
+        { ...offer, id: "vencido", name: "Oferta encerrada", acceptedAt: "2026-10-01T15:00:00.000Z" },
+      ],
+    };
+    const html = view({ tab: "incentivos", incentives: accepted });
     expect(html).toContain("Incentivos");
-    expect(html).not.toContain("vigente");
+    expect(html).toContain("aria-label=\"Incentivos aceitos\"");
+    expect(html).toContain("Situação");
+    expect(html).toContain("Vigente");
+    expect(html).toContain("Não");
     expect(html).toContain("rounded-3xl border bg-white p-4 shadow-sm sm:p-5");
     expect(html).toContain("Nome do incentivo");
     expect(html).toContain("Qualquer prazo");
     expect(html).toContain("Categorias com incentivo");
     expect(html).toContain("Vencem em até 7 dias");
-    expect(html).toContain("Café corporativo");
+    expect(html.indexOf("Café corporativo")).toBeLessThan(html.indexOf("Ano que vem"));
+    expect(html.indexOf("Ano que vem")).toBeLessThan(html.indexOf("Oferta encerrada"));
+    expect(html.split("Café corporativo").length - 1).toBe(1);
     expect(html).toContain("Confirmar até 20/12/2026");
     expect(html).toContain("Eventos até 22/12/2026");
-    expect(html).not.toContain("Ano que vem");
-    expect(html).toContain("Oferta encerrada");
-    expect(html).toContain("Ocultar histórico de aceites");
+    expect(html).toContain("01/10/2026");
+    expect(html).not.toContain("Ver histórico de aceites");
+    const soon = view({
+      tab: "incentivos",
+      activeFilters: { q: "cafe", category: "", deadline: "soon" },
+      incentives: accepted,
+    });
+    expect(soon).toContain("Café corporativo");
+    expect(soon).toContain("Vigente");
+    expect(soon).not.toContain("Ano que vem");
+    expect(soon).not.toContain("Oferta encerrada");
+    const empty = view({
+      tab: "incentivos",
+      incentives: { ...incentives, offers: [], activeAccepted: [], history: [] },
+    });
+    expect(empty).toContain("Nenhum incentivo");
+    expect(empty).not.toContain("Situação");
+    const missed = view({
+      tab: "incentivos",
+      activeFilters: { q: "inexistente", category: "", deadline: "" },
+      incentives: accepted,
+    });
+    expect(missed).toContain("Nenhum incentivo neste recorte.");
+    expect(missed).toContain("Limpar filtros");
   });
 });

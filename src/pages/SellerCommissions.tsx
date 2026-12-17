@@ -68,8 +68,6 @@ export function SellerCommissionsView({
   activeFilters,
   onActiveFilters,
   onClearActiveFilters,
-  historyOpen,
-  onToggleHistory,
 }: {
   tab: SellerCommissionTab;
   onTabChange: (tab: SellerCommissionTab) => void;
@@ -102,8 +100,6 @@ export function SellerCommissionsView({
   activeFilters: ActiveIncentiveFilters;
   onActiveFilters: (filters: ActiveIncentiveFilters) => void;
   onClearActiveFilters: () => void;
-  historyOpen: boolean;
-  onToggleHistory: () => void;
 }) {
   const noticeRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
@@ -179,10 +175,8 @@ export function SellerCommissionsView({
                 rows={incentives.activeAccepted ?? []}
                 asOf={incentives.asOf ?? new Date().toISOString().slice(0, 10)}
                 filters={activeFilters}
-                historyOpen={historyOpen}
                 onFilters={onActiveFilters}
                 onClear={onClearActiveFilters}
-                onToggleHistory={onToggleHistory}
                 history={incentives.history}
               />
         )}
@@ -209,7 +203,6 @@ function SellerCommissionsPage({ venueId }: { venueId: string }) {
   const [notice, setNotice] = useState("");
   const [refreshFailed, setRefreshFailed] = useState(false);
   const [activeFilters, setActiveFilters] = useState<ActiveIncentiveFilters>({ q: "", category: "", deadline: "" });
-  const [historyOpen, setHistoryOpen] = useState(false);
   const acceptLock = useRef(false);
   const cursor = cursors.at(-1);
   const returnPath = location.pathname + location.search;
@@ -347,8 +340,6 @@ function SellerCommissionsPage({ venueId }: { venueId: string }) {
         activeFilters={activeFilters}
         onActiveFilters={setActiveFilters}
         onClearActiveFilters={() => setActiveFilters({ q: "", category: "", deadline: "" })}
-        historyOpen={historyOpen}
-        onToggleHistory={() => setHistoryOpen((open) => !open)}
       />
     </SellerMarketplaceLayout>
   );

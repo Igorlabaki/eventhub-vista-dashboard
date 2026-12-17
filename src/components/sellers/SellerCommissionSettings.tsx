@@ -98,6 +98,25 @@ export function filterActiveIncentives(rows: ActiveSellerIncentive[], asOf: stri
   });
 }
 
+export function listSellerIncentiveRows(active: ActiveSellerIncentive[], history: SellerIncentives["history"]): ActiveSellerIncentive[] {
+  const activeIds = new Set(active.map((row) => row.id));
+  const closed = history.filter((item) => !activeIds.has(item.id)).map((item): ActiveSellerIncentive => ({
+    id: item.id,
+    name: item.name,
+    rentalCategoryId: item.rentalCategoryId,
+    partnershipId: item.partnershipId,
+    rateBps: item.rateBps,
+    eventFrom: item.eventFrom,
+    eventThrough: item.eventThrough,
+    weekdays: item.weekdays,
+    confirmThrough: item.confirmThrough,
+    categoryName: item.categoryName ?? "",
+    acceptedAt: item.acceptedAt,
+    nextLimitOn: null,
+  })).sort((left, right) => right.acceptedAt.localeCompare(left.acceptedAt) || (left.id < right.id ? -1 : left.id > right.id ? 1 : 0));
+  return [...active, ...closed];
+}
+
 const sellerSection = "rounded-2xl border bg-white p-5 shadow-sm";
 const sellerSectionTitle = "text-base font-semibold text-slate-800";
 const weekdays = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
@@ -559,21 +578,21 @@ const deadlineOptions = [
 ] as const;
 
 export function SellerActiveIncentives({
-  rows, asOf, filters, historyOpen, onFilters, onClear, onToggleHistory, history,
+  rows, asOf, filters, onFilters, onClear, history,
 }: {
   rows: ActiveSellerIncentive[];
   asOf: string;
   filters: ActiveIncentiveFilters;
-  historyOpen: boolean;
   onFilters: (filters: ActiveIncentiveFilters) => void;
   onClear: () => void;
-  onToggleHistory: () => void;
   history: SellerIncentives["history"];
 }) {
   const summary = activeIncentiveSummary(rows, asOf);
-  const visible = filterActiveIncentives(rows, asOf, filters);
+  const activeIds = new Set(rows.map((row) => row.id));
+  const listed = listSellerIncentiveRows(rows, history);
+  const visible = filterActiveIncentives(listed, asOf, filters);
   const filtered = Boolean(filters.q.trim() || filters.category || filters.deadline);
-  const categories = Array.from(new Map(rows.map((row) => [row.rentalCategoryId, row.categoryName])).entries());
+  const categories = Array.from(new Map(listed.map((row) => [row.rentalCategoryId, row.categoryName])).entries());
   return (
     <div className="grid gap-4">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
@@ -612,23 +631,44 @@ export function SellerActiveIncentives({
             {filtered && <Button type="button" variant="outline" className="mt-3" onClick={onClear}>Limpar filtros</Button>}
           </div>
         ) : (
-          <ul className="divide-y">
-            {visible.map((item) => (
-              <li key={item.id} className="grid gap-1 py-3 text-sm text-slate-600">
-                <p className="font-medium text-slate-900">{item.name} · {item.categoryName} · {percent(item.rateBps)}</p>
-                <p>{offerScope(item)}</p>
-                {item.confirmThrough && <p>Confirmar até {dateLabel(item.confirmThrough)}</p>}
-                {item.eventThrough && <p>Eventos até {dateLabel(item.eventThrough)}</p>}
-                {!item.confirmThrough && !item.eventThrough && <p>Sem prazo definido</p>}
-                <p>Aceite em {acceptedLabel(item.acceptedAt)}</p>
-              </li>
-            ))}
-          </ul>
+          <Table aria-label="Incentivos aceitos">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Nome</TableHead>
+                <TableHead>Categoria</TableHead>
+                <TableHead className="text-right">Comissão</TableHead>
+                <TableHead>Abrangência</TableHead>
+                <TableHead>Prazo</TableHead>
+                <TableHead>Aceite</TableHead>
+                <TableHead>Situação</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {visible.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell className="font-medium text-slate-900">{item.name}</TableCell>
+                  <TableCell>{item.categoryName || "—"}</TableCell>
+                  <TableCell className="text-right tabular-nums">{percent(item.rateBps)}</TableCell>
+                  <TableCell>{offerScope(item)}</TableCell>
+                  <TableCell>
+                    {!item.confirmThrough && !item.eventThrough ? "Sem prazo definido" : (
+                      <div className="grid gap-1">
+                        {item.confirmThrough && <p>Confirmar até {dateLabel(item.confirmThrough)}</p>}
+                        {item.eventThrough && <p>Eventos até {dateLabel(item.eventThrough)}</p>}
+                      </div>
+                    )}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">{acceptedLabel(item.acceptedAt)}</TableCell>
+                  <TableCell>
+                    <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium ${activeIds.has(item.id) ? "bg-green-100 text-green-800" : "bg-slate-100 text-slate-600"}`}>
+                      {activeIds.has(item.id) ? "Vigente" : "Não"}
+                    </span>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         )}
-        <Button type="button" variant="outline" className="mt-4 w-fit" onClick={onToggleHistory}>
-          {historyOpen ? "Ocultar histórico de aceites" : "Ver histórico de aceites"}
-        </Button>
-        {historyOpen && <div className="mt-4"><SellerAcceptedIncentives history={history} /></div>}
       </section>
     </div>
   );
