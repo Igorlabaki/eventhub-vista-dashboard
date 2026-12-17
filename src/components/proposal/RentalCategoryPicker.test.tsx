@@ -10,7 +10,12 @@ function renderPicker(choices: RentalChoice[]) {
   client.setQueryData([...rentalCatalogKey("venue"), "public"], choices);
   return renderToStaticMarkup(<QueryClientProvider client={client}>
     <RentalCategoryPicker venueId="venue" isPublic>
-      {(choice) => <output>{choice?.name ?? "Formulário atual"}</output>}
+      {(choice, categoryField) => (
+        <>
+          <output>{choice?.name ?? "Formulário atual"}</output>
+          <section aria-label="Informações do evento">{categoryField}</section>
+        </>
+      )}
     </RentalCategoryPicker>
   </QueryClientProvider>);
 }
@@ -36,7 +41,7 @@ describe("categorias públicas de locação", () => {
       { id: "event", name: "Evento", unit: "PER_PERSON", proposalType: ProposalType.EVENT, stay: false, weekdays: [0] },
       { id: "film", name: "Filmagem", unit: "PER_HOUR", proposalType: ProposalType.PRODUCTION, stay: false, weekdays: [1, 2, 3, 4] },
     ]);
-    expect(html).toContain("Categoria de locação");
+    expect(html).toMatch(/<section aria-label="Informações do evento">.*Categoria de locação.*<\/section>/);
     expect(html).toContain('value="event"');
     expect(html).toContain("Evento · por pessoa");
     expect(html).toContain('value="film"');

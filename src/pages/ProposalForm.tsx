@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { EventHubMark } from "@/components/EventHubMark";
 import { FaFacebook, FaGlobe, FaInstagram, FaTiktok, FaWhatsapp } from "react-icons/fa";
@@ -6,6 +6,7 @@ import { useVenueStore } from "@/store/venueStore";
 import { RentalCategoryPicker } from "@/components/proposal/RentalCategoryPicker";
 import { ClientPerDayProposalForm } from "@/components/proposal/forms/ClientPerDayProposalForm";
 import { ClientPerPersonProposalForm } from "@/components/proposal/forms/ClientPerPersonProposalForm";
+import type { PublicBudgetPersonalInfo } from "@/components/proposal/forms/PublicBudgetFormSteps";
 import { browserPublicSurfaceTransport, dispatchPublicSurfaceBeacon } from "@/lib/public-surface";
 import { venueIdForPublicForm } from "@/lib/public-venue-presentation";
 import { retainReferralVenue } from "@/lib/referral-capture";
@@ -306,13 +307,7 @@ export function ProposalForm() {
           ) : null}
         </div>
 
-        <RentalCategoryPicker key={venue.id} venueId={venue.id} isPublic>
-          {(category) => (category?.stay ?? venue.hasOvernightStay) ? (
-            <ClientPerDayProposalForm category={category} venueId={venue.id} onBack={handleBack} cardStyle={cardStyle} buttonStyle={buttonStyle} />
-          ) : (
-            <ClientPerPersonProposalForm category={category} venueId={venue.id} onBack={handleBack} cardStyle={cardStyle} buttonStyle={buttonStyle} />
-          )}
-        </RentalCategoryPicker>
+        <PublicVenueBudgetForm key={venue.id} venue={venue} onBack={handleBack} cardStyle={cardStyle} buttonStyle={buttonStyle} />
       </main>
       {showFooter && venue && (
         <footer
@@ -355,5 +350,46 @@ export function ProposalForm() {
         </footer>
       )}
     </div>
+  );
+}
+
+function PublicVenueBudgetForm({ venue, onBack, cardStyle, buttonStyle }: {
+  venue: Venue;
+  onBack: () => void;
+  cardStyle: CSSProperties;
+  buttonStyle?: CSSProperties;
+}) {
+  const [step, setStep] = useState(0);
+  const [personalInfo, setPersonalInfo] = useState<PublicBudgetPersonalInfo>({
+    completeClientName: "",
+    whatsapp: "",
+  });
+
+  function onStepChange(nextStep: number, info?: PublicBudgetPersonalInfo) {
+    if (info) setPersonalInfo((previous) => ({ ...previous, ...info }));
+    setStep(nextStep);
+  }
+
+  return (
+    <RentalCategoryPicker venueId={venue.id} isPublic>
+      {(category, categoryField) => {
+        const Form = (category?.stay ?? venue.hasOvernightStay)
+          ? ClientPerDayProposalForm
+          : ClientPerPersonProposalForm;
+        return (
+          <Form
+            venueId={venue.id}
+            category={category}
+            categoryField={categoryField}
+            step={step}
+            onStepChange={onStepChange}
+            personalInfo={personalInfo}
+            onBack={onBack}
+            cardStyle={cardStyle}
+            buttonStyle={buttonStyle}
+          />
+        );
+      }}
+    </RentalCategoryPicker>
   );
 }

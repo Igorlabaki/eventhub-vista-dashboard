@@ -31,7 +31,7 @@ import { LOCKED_REFERRAL_OPTION, PROPOSAL_TYPE_OPTIONS, TRAFFIC_SOURCE_OPTIONS }
 import { EVENT_CATEGORY_MESSAGE, EVENT_CATEGORY_OPTIONS } from "@/lib/event-category";
 import { useServiceStore } from "@/store/serviceStore";
 import { useEffect, useState, type CSSProperties } from "react";
-import { PublicBudgetStepIndicator, PublicBudgetStepNav, PublicBudgetStepStage, publicBudgetActionMotion } from "./PublicBudgetFormSteps";
+import { PublicBudgetStepIndicator, PublicBudgetStepNav, PublicBudgetStepStage, publicBudgetActionMotion, type PublicBudgetFormProgress } from "./PublicBudgetFormSteps";
 import { PublicServiceDetail } from "./PublicServiceDetail";
 import { NumericFormat } from "react-number-format";
 import PhoneInput from "react-phone-input-2";
@@ -47,7 +47,7 @@ import { useVenueStore } from "@/store/venueStore";
 
 import type { RentalChoice } from "@/services/rental-categories.service";
 
-interface PerPersonProposalFormProps {
+interface PerPersonProposalFormProps extends PublicBudgetFormProgress {
   venueId: string;
   category?: RentalChoice;
   onBack: () => void;
@@ -86,6 +86,10 @@ function formatHourToHalfHour(value: string) {
 export function ClientPerPersonProposalForm({
   venueId,
   category,
+  categoryField,
+  personalInfo,
+  step,
+  onStepChange,
   onBack,
   cardStyle,
   buttonStyle,
@@ -101,7 +105,6 @@ export function ClientPerPersonProposalForm({
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [serviceHoursInput, setServiceHoursInput] = useState<Record<string, string>>({});
   const [serviceHourErrors, setServiceHourErrors] = useState<Record<string, string>>({});
-  const [step, setStep] = useState(0);
   const { toast } = useToast() || { toast: () => {} };
   const originLocked = referralOriginLocked(typeof window === "undefined" ? "" : window.location.search);
 
@@ -195,13 +198,13 @@ export function ClientPerPersonProposalForm({
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      completeClientName: "",
-      completeCompanyName: "",
+      completeClientName: personalInfo.completeClientName,
+      completeCompanyName: personalInfo.completeCompanyName ?? "",
       date: "",
       startHour: "",
       endHour: "",
       guestNumber: "",
-      whatsapp: "",
+      whatsapp: personalInfo.whatsapp,
       description: "",
       knowsVenue: false,
       type: category?.proposalType ?? ProposalType.EVENT,
@@ -262,7 +265,7 @@ export function ClientPerPersonProposalForm({
     );
     if (Object.keys(hourErrors).length > 0) {
       setServiceHourErrors(hourErrors);
-      setStep(2);
+      onStepChange(2);
       throw new Error(SERVICE_HOURS_MESSAGE);
     }
 
@@ -322,7 +325,13 @@ export function ClientPerPersonProposalForm({
       ? ["completeClientName", "completeCompanyName", "whatsapp"] as const
       : ["date", "startHour", "endHour", "guestNumber", "eventCategory", "description"] as const;
     const valid = await form.trigger([...fields]);
-    if (valid) setStep((current) => current + 1);
+    if (!valid) return;
+    if (step === 0) {
+      const { completeClientName, completeCompanyName, whatsapp } = form.getValues();
+      onStepChange(1, { completeClientName, completeCompanyName, whatsapp });
+    } else {
+      onStepChange(2);
+    }
   }
 
   return (
@@ -408,6 +417,7 @@ export function ClientPerPersonProposalForm({
         </div>
 
         <div className="space-y-4">
+        {categoryField}
         <div className="space-y-4">
           <FormField
             control={form.control}
@@ -736,7 +746,7 @@ export function ClientPerPersonProposalForm({
         </PublicBudgetStepStage>
         <PublicBudgetStepNav
           step={step}
-          onBack={() => setStep((current) => current - 1)}
+          onBack={() => onStepChange(step - 1)}
           onNext={() => { void goNext(); }}
           buttonStyle={buttonStyle}
           submit={
@@ -746,9 +756,9 @@ export function ClientPerPersonProposalForm({
                 if (!isValid) {
                   const errors = form.formState.errors;
                   if (errors.completeClientName || errors.completeCompanyName || errors.whatsapp) {
-                    setStep(0);
+                    onStepChange(0);
                   } else if (errors.date || errors.startHour || errors.endHour || errors.guestNumber || errors.description) {
-                    setStep(1);
+                    onStepChange(1);
                   }
                   throw new Error("Por favor, corrija os erros no formulário");
                 }

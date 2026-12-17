@@ -35,7 +35,7 @@ import {
 import { LOCKED_REFERRAL_OPTION, PROPOSAL_TYPE_OPTIONS, TRAFFIC_SOURCE_OPTIONS } from "./constants";
 import { EVENT_CATEGORY_MESSAGE, EVENT_CATEGORY_OPTIONS } from "@/lib/event-category";
 import { useEffect, useState, type CSSProperties } from "react";
-import { PublicBudgetStepIndicator, PublicBudgetStepNav, PublicBudgetStepStage, publicBudgetActionMotion } from "./PublicBudgetFormSteps";
+import { PublicBudgetStepIndicator, PublicBudgetStepNav, PublicBudgetStepStage, publicBudgetActionMotion, type PublicBudgetFormProgress } from "./PublicBudgetFormSteps";
 import { PublicServiceDetail } from "./PublicServiceDetail";
 import { useToast } from "@/hooks/use-toast";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
@@ -82,7 +82,7 @@ type FormValues = z.infer<typeof baseFormSchema>;
 
 import type { RentalChoice } from "@/services/rental-categories.service";
 
-interface PerDayProposalFormProps {
+interface PerDayProposalFormProps extends PublicBudgetFormProgress {
   venueId: string;
   category?: RentalChoice;
   onBack: () => void;
@@ -93,6 +93,10 @@ interface PerDayProposalFormProps {
 export function ClientPerDayProposalForm({
   venueId,
   category,
+  categoryField,
+  personalInfo,
+  step,
+  onStepChange,
   onBack,
   cardStyle,
   buttonStyle,
@@ -108,7 +112,6 @@ export function ClientPerDayProposalForm({
   const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const [serviceHoursInput, setServiceHoursInput] = useState<Record<string, string>>({});
   const [serviceHourErrors, setServiceHourErrors] = useState<Record<string, string>>({});
-  const [step, setStep] = useState(0);
   const { toast } = useToast();
   const originLocked = referralOriginLocked(typeof window === "undefined" ? "" : window.location.search);
 
@@ -132,11 +135,11 @@ export function ClientPerDayProposalForm({
   const form = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: {
-      completeClientName: "",
+      completeClientName: personalInfo.completeClientName,
       startDay: "",
       endDay: "",
       guestNumber: "",
-      whatsapp: "",
+      whatsapp: personalInfo.whatsapp,
       description: "",
       knowsVenue: false,
       type: category?.proposalType ?? ProposalType.EVENT,
@@ -202,7 +205,7 @@ export function ClientPerDayProposalForm({
     );
     if (Object.keys(hourErrors).length > 0) {
       setServiceHourErrors(hourErrors);
-      setStep(2);
+      onStepChange(2);
       throw new Error(SERVICE_HOURS_MESSAGE);
     }
 
@@ -263,7 +266,13 @@ export function ClientPerDayProposalForm({
       ? ["completeClientName", "whatsapp"] as const
       : ["startDay", "endDay", "guestNumber", "eventCategory", "description"] as const;
     const valid = await form.trigger([...fields]);
-    if (valid) setStep((current) => current + 1);
+    if (!valid) return;
+    if (step === 0) {
+      const { completeClientName, whatsapp } = form.getValues();
+      onStepChange(1, { completeClientName, whatsapp });
+    } else {
+      onStepChange(2);
+    }
   }
 
   return (
@@ -342,6 +351,7 @@ export function ClientPerDayProposalForm({
         </div>
 
         <div className="space-y-4">
+        {categoryField}
         <div className="space-y-4">
           <FormField
             control={form.control}
@@ -620,7 +630,7 @@ export function ClientPerDayProposalForm({
         </PublicBudgetStepStage>
         <PublicBudgetStepNav
           step={step}
-          onBack={() => setStep((current) => current - 1)}
+          onBack={() => onStepChange(step - 1)}
           onNext={() => { void goNext(); }}
           buttonStyle={buttonStyle}
           submit={
@@ -630,9 +640,9 @@ export function ClientPerDayProposalForm({
                 if (!isValid) {
                   const errors = form.formState.errors;
                   if (errors.completeClientName || errors.whatsapp) {
-                    setStep(0);
+                    onStepChange(0);
                   } else if (errors.startDay || errors.endDay || errors.guestNumber || errors.description) {
-                    setStep(1);
+                    onStepChange(1);
                   }
                   throw new Error("Por favor, corrija os erros no formulário");
                 }

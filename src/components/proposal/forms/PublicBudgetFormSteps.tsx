@@ -10,6 +10,19 @@ export const PUBLIC_BUDGET_STEPS = [
   "Como nos encontrou",
 ] as const;
 
+export interface PublicBudgetPersonalInfo {
+  completeClientName: string;
+  completeCompanyName?: string;
+  whatsapp: string;
+}
+
+export interface PublicBudgetFormProgress {
+  categoryField?: ReactNode;
+  personalInfo: PublicBudgetPersonalInfo;
+  step: number;
+  onStepChange: (step: number, personalInfo?: PublicBudgetPersonalInfo) => void;
+}
+
 export function PublicBudgetStepIndicator({ step }: { step: number }) {
   return (
     <ol aria-label="Etapas do orçamento" className="grid w-full grid-cols-3 items-start gap-3 text-sm">
