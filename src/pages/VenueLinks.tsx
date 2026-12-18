@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { useParams } from "react-router-dom";
+import { useLocation, useParams } from "react-router-dom";
+import { LINK_TREE_REFERRAL_PARAM, linkTreeCodeFromSearch } from "@/lib/referral-capture";
 import { PublicShareButton } from "@/components/venue/PublicShareButton";
 import { ArrowUpRight, ClipboardList, GripVertical, Link2, Mail, MapPin, Play, Presentation, ScrollText, Store, Trash2, UtensilsCrossed } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -128,6 +129,7 @@ export function VenueLinksView({
     onCancelCreate,
     onConfirmCreate,
     cardHref,
+    shareUrl,
 }: {
     house: PublicVenueLinks;
     saving?: boolean;
@@ -146,6 +148,7 @@ export function VenueLinksView({
     onCancelCreate?: () => void;
     onConfirmCreate?: () => void;
     cardHref?: (kind: string) => string;
+    shareUrl?: string;
 }) {
     const pageText = house.proposalTextColor || "#f7f7f5";
     const pageBackground = house.proposalPrimaryColor || "#111315";
@@ -183,7 +186,7 @@ export function VenueLinksView({
         <main className="flex flex-1 flex-col items-center px-3 py-10">
             <div className="flex w-full max-w-md flex-col items-center">
                 <div className="self-end">
-                    <PublicShareButton label="Compartilhar página" iconOnly />
+                    <PublicShareButton label="Compartilhar página" iconOnly shareUrl={shareUrl} />
                 </div>
                 <header className="mb-10 flex w-full flex-col items-center gap-4 text-center">
                     {house.logoUrl ? (
@@ -291,7 +294,7 @@ export function VenueLinksView({
                                 src={mapEmbedSrc}
                                 className="h-full w-full border-0"
                                 loading="lazy"
-                                referrerPolicy="no-referrer-when-downgrade"
+                                referrerPolicy="no-referrer"
                                 allowFullScreen
                             />
                         </div>
@@ -372,6 +375,11 @@ export function VenueLinksView({
 
 export default function VenueLinks({ venueKey }: { venueKey?: string } = {}) {
     const { id: paramId } = useParams();
+    const { search, pathname } = useLocation();
+    const linkTreeCode = linkTreeCodeFromSearch(search);
+    const shareUrl = linkTreeCode && typeof window !== "undefined"
+        ? `${window.location.origin}${pathname}?${LINK_TREE_REFERRAL_PARAM}=${encodeURIComponent(linkTreeCode)}`
+        : undefined;
     const id = venueKey || paramId;
     const [house, setHouse] = useState<PublicVenueLinks | null>(null);
     const [links, setLinks] = useState<PublicVenueLink[]>([]);
@@ -469,7 +477,10 @@ export default function VenueLinks({ venueKey }: { venueKey?: string } = {}) {
         if (!id || !draftKind || saving) return;
         const previous = { links, usedKinds };
         setSaving(true);
-        const saved = await commitLinkChange(previous, () => venueService.createVenueLink(id, { kind: draftKind, url: draftUrl || null }));
+        const saved = await commitLinkChange<Pick<PublicVenueLinks, "links" | "usedKinds">>(
+            previous,
+            () => venueService.createVenueLink(id, { kind: draftKind, url: draftUrl || null }),
+        );
         setLinks(saved.value.links);
         setUsedKinds(saved.value.usedKinds ?? previous.usedKinds);
         setSaving(false);
@@ -482,7 +493,8 @@ export default function VenueLinks({ venueKey }: { venueKey?: string } = {}) {
 
     return (
         <VenueLinksView
-            cardHref={(kind) => countedCardHref(String(import.meta.env.VITE_API_URL || ""), id, kind)}
+            cardHref={(kind) => countedCardHref(String(import.meta.env.VITE_API_URL || ""), id, kind, linkTreeCode)}
+            shareUrl={shareUrl}
             house={{ ...house, links, usedKinds }}
             saving={saving}
             confirmingLabel={confirming?.label ?? null}

@@ -13,7 +13,7 @@ import { CopyLinkButton } from "@/components/ui/copy-link-button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useListFilterState } from "@/hooks/useListFilterState";
-import { notifySuccess } from "@/lib/user-feedback";
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { readSellerAccount, type MarketPage, type MarketSide, type SellerPublication, type SellerSpace, type SellerSpaceLink, type VenueRecruitment } from "@/lib/seller-marketplace";
 import { loadSellerSpace, readSellerOverview, sellerSpaceAccess } from "@/lib/seller-session";
 import { copyIndication } from "@/services/partner-portal.service";
@@ -104,14 +104,17 @@ export function SellerSpaces() {
   return readSellerAccount() ? <AccountSpaces /> : <SellerVenueChoice />;
 }
 
-export function SellerIndicationQr({ link, venueName }: { link: string; venueName: string }) {
+export function SellerIndicationQr({ link, linkTreeUrl, venueName }: { link: string; linkTreeUrl?: string; venueName: string }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [downloadError, setDownloadError] = useState(false);
-  const [copyStatus, setCopyStatus] = useState<"copied" | "failed" | null>(null);
 
-  async function copyLink() {
-    const copied = await copyIndication(link, (url) => navigator.clipboard.writeText(url)).catch(() => false);
-    setCopyStatus(copied ? "copied" : "failed");
+  async function copyLink(address: string) {
+    const copied = await copyIndication(address, (url) => navigator.clipboard.writeText(url)).catch(() => false);
+    if (copied) {
+      notifySuccess({ title: "Link copiado", description: "O endereço está na área de transferência." });
+    } else {
+      notifyError(undefined, { fallback: "Não foi possível copiar o link. Tente novamente." });
+    }
   }
 
   function downloadQr() {
@@ -169,11 +172,8 @@ export function SellerIndicationQr({ link, venueName }: { link: string; venueNam
         <Button type="button" variant="outline" onClick={() => window.print()}>
           <Printer aria-hidden="true" /> Imprimir
         </Button>
-        <CopyLinkButton onClick={() => void copyLink()}>Copiar link</CopyLinkButton>
-      </div>
-      <div role="status" className="empty:sr-only text-sm text-muted-foreground print:hidden">
-        {copyStatus === "copied" && "Link copiado."}
-        {copyStatus === "failed" && "Não foi possível copiar o link. Tente novamente."}
+        <CopyLinkButton onClick={() => void copyLink(link)}>Copiar link</CopyLinkButton>
+        {linkTreeUrl && <CopyLinkButton onClick={() => void copyLink(linkTreeUrl)}>Copiar Linktree</CopyLinkButton>}
       </div>
       {downloadError && <p role="alert" className="text-sm text-destructive print:hidden">Não foi possível baixar o QR Code. Tente novamente.</p>}
     </section>
@@ -200,7 +200,10 @@ export function SellerIndicationLink() {
     {access && query.isPending && <SellerFieldSkeleton label="Preparando o QR Code de indicação" />}
     {!access && <p>Entre novamente para acessar o link. <Link className="underline" to="/vendedor/entrar">Entrar</Link></p>}
     {query.error && <SellerLoadError message={query.error.message} onRetry={() => void query.refetch()} />}
-    {access && query.data && link && <SellerIndicationQr key={link} link={link} venueName={query.data.venue.name} />}
+    {access && query.data && link && (
+      <SellerIndicationQr key={link} link={link} venueName={query.data.venue.name}
+        linkTreeUrl={!query.isFetching && !query.error ? query.data.linkTreeUrl : undefined} />
+    )}
   </SellerMarketplaceLayout>;
 }
 
@@ -212,6 +215,7 @@ function PublicationForm({ scope, path, publication }: { scope: MarketplaceScope
   const [visible, setVisible] = useState(isSeller ? publication.discoverable : publication.acceptingApplications);
   const [metrics, setMetrics] = useState(publication.shareMetrics);
   const [shareSellerMetrics, setShareSellerMetrics] = useState(!isSeller && publication.shareSellerMetrics);
+  const [linkTreeEnabled, setLinkTreeEnabled] = useState(!isSeller && Boolean(publication.linkTreeEnabled));
   const [name, setName] = useState(isSeller ? publication.displayName ?? "" : "");
   const [city, setCity] = useState(isSeller ? publication.city ?? "" : "");
   const [state, setState] = useState(isSeller ? publication.state ?? "" : "");
@@ -229,7 +233,7 @@ function PublicationForm({ scope, path, publication }: { scope: MarketplaceScope
     if (update.isPending || !scope.canManage) return;
     const common = { expectedVersion: publication.version, shareMetrics: metrics, eventTypes: eventTypes.trim() || null };
     update.mutate(isSeller ? { ...common, discoverable: visible, displayName: name.trim(), city: city.trim() || null, state: state.trim() || null } :
-      { ...common, acceptingApplications: visible, shareSellerMetrics, rentalRange: range.trim() || null });
+      { ...common, acceptingApplications: visible, shareSellerMetrics, linkTreeEnabled, rentalRange: range.trim() || null });
   }
 
   const feedback = update.error && (
@@ -245,6 +249,7 @@ function PublicationForm({ scope, path, publication }: { scope: MarketplaceScope
       { key: "publication", label: "Mostrar o espaço na busca e receber propostas de vendedores", checked: visible, onChange: setVisible },
       { key: "metrics", label: "Publicar os indicadores permitidos dos últimos 90 dias", checked: metrics, onChange: setMetrics },
       { key: "seller-metrics", label: "Autorizar que indicações desta casa componham os agregados dos seus vendedores", checked: shareSellerMetrics, onChange: setShareSellerMetrics },
+      { key: "link-tree", label: "Liberar o Linktree da casa para todos os vendedores ativos", checked: linkTreeEnabled, onChange: setLinkTreeEnabled },
     ];
     return (
       <form onSubmit={submit} className="max-w-4xl overflow-hidden rounded-2xl border bg-white shadow-sm">
@@ -300,9 +305,11 @@ export function SellerDiscoveryPreferences({ side }: { side: MarketSide }) {
   const scope = useSellerMarketScope(side);
   const path = side === "SELLER" ? "/discovery-profile" : "/seller-recruitment";
   const query = useQuery({ queryKey: [...scope.key, "publication"], retry: false, queryFn: ({ signal }) => scope.api<Publication>(path, { signal }) });
-  return <SellerMarketFrame side={side} title={side === "SELLER" ? "Meu perfil" : "Preferências de recrutamento"}>
-    {query.isPending && <SellerFieldSkeleton label="Buscando preferências" fields={side === "SELLER" ? 5 : 3} />}
-    {query.error && <SellerLoadError message={query.error.message} onRetry={() => void query.refetch()} />}
-    {query.data && <PublicationForm key={query.data.version} scope={scope} path={path} publication={query.data} />}
+  return <SellerMarketFrame side={side} title={side === "SELLER" ? "Meu perfil" : "Preferências de vendedores"}>
+    <div className="space-y-4">
+      {query.isPending && <SellerFieldSkeleton label="Buscando preferências" fields={side === "SELLER" ? 5 : 3} />}
+      {query.error && <SellerLoadError message={query.error.message} onRetry={() => void query.refetch()} />}
+      {query.data && <PublicationForm key={JSON.stringify([...scope.key, query.data.version])} scope={scope} path={path} publication={query.data} />}
+    </div>
   </SellerMarketFrame>;
 }

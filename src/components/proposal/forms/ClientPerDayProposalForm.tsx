@@ -1,6 +1,8 @@
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { chosenServiceHours, SERVICE_HOURS_MESSAGE, serviceHourFieldError, stayEventHours } from "@/lib/event-duration";
-import { clearReferralAttempt, referralOriginLocked, withReferralPayload } from "@/lib/referral-capture";
+import { clearReferralAttempt, withReferralPayload } from "@/lib/referral-capture";
+import { LinkTreeReferralNotice } from "./LinkTreeReferralNotice";
+import { useLinkTreeReferral } from "@/hooks/useLinkTreeReferral";
 import { proposalClientPath } from "@/lib/proposal-public-url";
 import { ServiceChoicesSkeleton } from "@/components/proposal/DashboardServiceChoices";
 import { useNavigate } from "react-router-dom";
@@ -113,7 +115,8 @@ export function ClientPerDayProposalForm({
   const [serviceHoursInput, setServiceHoursInput] = useState<Record<string, string>>({});
   const [serviceHourErrors, setServiceHourErrors] = useState<Record<string, string>>({});
   const { toast } = useToast();
-  const originLocked = referralOriginLocked(typeof window === "undefined" ? "" : window.location.search);
+  const referral = useLinkTreeReferral(venueId);
+  const { originLocked } = referral;
 
   useEffect(() => {
     if (venueId) fetchServices(venueId);
@@ -192,6 +195,7 @@ export function ClientPerDayProposalForm({
   }, [serviceHoursInput, eventHours]);
 
   const onSubmit = async (values: FormValues) => {
+    if (referral.blocked) return;
     const { serviceHours, errors: hourErrors } = chosenServiceHours(
       services ?? [],
       selectedServiceIds,
@@ -256,6 +260,7 @@ export function ClientPerDayProposalForm({
         onBack();
       }
     } catch (error: unknown) {
+      if (referral.handleFailure(error)) return;
       notifyError(error, { fallback: "Erro ao criar orçamento. Tente novamente mais tarde." });
       throw error; // Para o AsyncActionButton saber que houve erro
     }
@@ -300,6 +305,12 @@ export function ClientPerDayProposalForm({
           form.handleSubmit(onSubmit)(e);
         }}
       >
+        {referral.blocked && (
+          <LinkTreeReferralNotice onContinue={() => {
+            form.setValue("trafficSource", TrafficSource.OTHER);
+            referral.continueWithoutReferral();
+          }} />
+        )}
         <PublicBudgetStepStage step={step}>
         <div className="space-y-4">
         <div className="space-y-4">
@@ -633,7 +644,7 @@ export function ClientPerDayProposalForm({
           onBack={() => onStepChange(step - 1)}
           onNext={() => { void goNext(); }}
           buttonStyle={buttonStyle}
-          submit={
+          submit={referral.blocked ? null :
             <AsyncActionButton
               onClick={async () => {
                 const isValid = await form.trigger();

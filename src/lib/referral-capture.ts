@@ -1,4 +1,15 @@
 const ATTEMPT_PREFIX = "eh-referral-attempt:";
+export const LINK_TREE_REFERRAL_PARAM = "indicacaoLinktree";
+
+export function linkTreeCodeFromSearch(search: string): string | undefined {
+    const codes = new URLSearchParams(search).getAll(LINK_TREE_REFERRAL_PARAM);
+    return codes.length === 1 && /^[A-Za-z0-9_-]{22}$/.test(codes[0]) ? codes[0] : undefined;
+}
+
+export function invalidLinkTreeReferral(search: string): boolean {
+    const params = new URLSearchParams(search);
+    return params.has(LINK_TREE_REFERRAL_PARAM) && (!linkTreeCodeFromSearch(search) || params.has("indicacao"));
+}
 
 export interface ReferralAttempt {
     code: string;
@@ -59,26 +70,30 @@ export function retainReferralVenue(venueId: string, storage: Storage = browserS
 }
 
 export function referralOriginLocked(search: string): boolean {
-    return referralCodeFromSearch(search) !== undefined;
+    return !invalidLinkTreeReferral(search) && Boolean(linkTreeCodeFromSearch(search) || referralCodeFromSearch(search));
 }
 
 export function withReferralPayload<T extends { trafficSource: string }>(
     venueId: string,
     data: T,
     source: { search: string; storage: Storage; random?: () => string } = browserReferralSource(),
-): T & { referralCode?: string; submissionKey?: string } {
+): T & { referralCode?: string; linkTreeReferralCode?: string; submissionKey?: string } {
+    if (invalidLinkTreeReferral(source.search)) return data;
+    const linkTreeReferralCode = linkTreeCodeFromSearch(source.search);
     const referralCode = referralCodeFromSearch(source.search);
-    if (!referralCode) return data;
+    const code = linkTreeReferralCode ?? referralCode;
+    if (!code) return data;
+    const attribution = linkTreeReferralCode ? { linkTreeReferralCode } : { referralCode };
     const referred = { ...data, trafficSource: "SELLER" };
-    const fingerprint = referralFingerprint({ ...referred, referralCode });
+    const fingerprint = referralFingerprint({ ...referred, ...attribution });
     const submissionKey = submissionKeyFor({
         venueId,
-        code: referralCode,
+        code,
         fingerprint,
         storage: source.storage,
         random: source.random,
     });
-    return { ...referred, referralCode, submissionKey };
+    return { ...referred, ...attribution, submissionKey };
 }
 
 function canonicalReferralCode(value: string | null | undefined): string | undefined {

@@ -70,9 +70,12 @@ export function rememberVisitor(transport: Pick<PublicSurfaceTransport, "readCoo
     return readVisitorId(transport.readCookie());
 }
 
-export function countedCardHref(apiBase: string, venueKey: string, kind: string) {
+export function countedCardHref(apiBase: string, venueKey: string, kind: string, linkTreeCode?: string) {
     const base = apiBase.replace(/\/$/, "");
-    return `${base}/venue/links/${encodeURIComponent(venueKey)}/go/${encodeURIComponent(kind)}`;
+    const href = `${base}/venue/links/${encodeURIComponent(venueKey)}/go/${encodeURIComponent(kind)}`;
+    return kind === "BUDGET_FORM" && linkTreeCode
+        ? `${href}?indicacaoLinktree=${encodeURIComponent(linkTreeCode)}`
+        : href;
 }
 
 export function dispatchPublicSurfaceBeacon(

@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { SellerSpace } from "@/lib/seller-marketplace";
-import { SellerIndicationQr, SellerSpacesList, visibleSellerSpaces } from "./SellerSpaces";
+import { SellerDiscoveryPreferences, SellerIndicationQr, SellerSpacesList, visibleSellerSpaces } from "./SellerSpaces";
 
 const houses: SellerSpace[] = [
   { venueId: "venue-1", name: "AR756", slogan: "O OASIS URBANO" },
@@ -46,7 +47,8 @@ describe("lista de espaços do vendedor", () => {
 
 it("mostra o QR Code com download, impressão e cópia sem exibir o endereço", () => {
   const link = "https://example.test/espaco/AR756/formulario?indicacao=codigo-publico";
-  const html = renderToStaticMarkup(<SellerIndicationQr link={link} venueName="AR756" />);
+  const linkTreeUrl = "https://example.test/espaco/AR756/links?indicacaoLinktree=codigo-publico";
+  const html = renderToStaticMarkup(<SellerIndicationQr link={link} linkTreeUrl={linkTreeUrl} venueName="AR756" />);
 
   expect(html).toContain("<canvas");
   expect(html).toContain('width="768"');
@@ -55,5 +57,32 @@ it("mostra o QR Code com download, impressão e cópia sem exibir o endereço", 
   expect(html).toContain("Imprimir");
   expect(html).not.toContain("<input");
   expect(html).toContain("Copiar link");
+  expect(html).toContain("Copiar Linktree</button>");
   expect(html).not.toContain(link);
+  expect(html).not.toContain(linkTreeUrl);
+  expect(renderToStaticMarkup(<SellerIndicationQr link={link} venueName="AR756" />)).not.toContain("Copiar Linktree");
+});
+
+vi.mock("@/components/sellers/seller-market-scope", () => ({
+  SellerMarketFrame: ({ children }: { children: React.ReactNode }) => children,
+  useSellerMarketScope: () => ({ key: ["venue-seller-market", "venue-1"], canManage: true }),
+}));
+
+it("mostra um único toggle de Linktree nas preferências da casa", () => {
+  const client = new QueryClient();
+  client.setQueryData(["venue-seller-market", "venue-1", "publication"], {
+    version: 1, acceptingApplications: true, shareMetrics: false, shareSellerMetrics: false,
+    linkTreeEnabled: true, eventTypes: null, rentalRange: null,
+  });
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={client}>
+      <SellerDiscoveryPreferences side="VENUE" />
+    </QueryClientProvider>,
+  );
+  expect(html.match(/role="switch"/g)).toHaveLength(4);
+  expect(html).toContain("Liberar o Linktree da casa para todos os vendedores ativos");
+  expect(html).toMatch(/role="switch" aria-checked="true"[^>]*id="[^"]+-link-tree"/);
+  expect(html).toContain("Salvar preferências");
+  expect(html).not.toContain("Buscar vendedor");
+  expect(html).not.toContain("Selecione um vendedor");
 });

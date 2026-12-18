@@ -9,17 +9,19 @@ export function PublicShareButton({
   label,
   iconOnly = false,
   className,
+  shareUrl,
 }: {
   label: string;
   iconOnly?: boolean;
   className?: string;
+  shareUrl?: string;
 }) {
   const [manualUrl, setManualUrl] = useState("");
   const buttonRef = useRef<HTMLButtonElement>(null);
 
   async function sharePage() {
     const { origin, pathname } = window.location;
-    const url = origin + pathname;
+    const url = shareUrl ?? origin + pathname;
     const data = { url };
 
     if (navigator.share && (!navigator.canShare || navigator.canShare(data))) {

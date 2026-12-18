@@ -48,7 +48,7 @@ describe("codigo no formulario", () => {
         for (const form of ["ClientPerDayProposalForm.tsx", "ClientPerPersonProposalForm.tsx"]) {
             const source = readFileSync(`src/components/proposal/forms/${form}`, "utf8");
             expect(source).toContain("withReferralPayload");
-            expect(source).toContain("referralOriginLocked");
+            expect(source).toContain("useLinkTreeReferral");
             expect(source).toContain("disabled={originLocked}");
             expect(source).toContain("LOCKED_REFERRAL_OPTION");
             expect(source).not.toContain("Vendedor");
@@ -93,5 +93,20 @@ describe("codigo no formulario", () => {
         clearReferralAttempt("Z", firstTab);
         const common = withReferralPayload("Z", draft, { search: "", storage: firstTab, random: () => "chave-6" });
         expect(common).toEqual(draft);
+    });
+
+    it("envia o código do Linktree com uma chave própria e descarta parâmetros conflitantes", () => {
+        const storage = memory();
+        const code = "Abcdefghijklmnopqrstu1";
+        const search = `?indicacaoLinktree=${code}`;
+        const build = (query: string, key: string) =>
+            withReferralPayload("Y", draft, { search: query, storage, random: () => key });
+        expect(build(search, "link-tree")).toEqual({
+            ...draft, trafficSource: "SELLER", linkTreeReferralCode: code, submissionKey: "link-tree",
+        });
+        expect(build(search, "retry").submissionKey).toBe("link-tree");
+        expect(build(`?indicacao=${code}`, "direto").submissionKey).toBe("direto");
+        expect(build(`${search}&indicacao=${code}`, "ambiguo")).toEqual(draft);
+        expect(build(`${search}&indicacaoLinktree=${code}`, "duplicado")).toEqual(draft);
     });
 });

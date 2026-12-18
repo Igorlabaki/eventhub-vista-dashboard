@@ -165,6 +165,7 @@ export interface CreateProposalPerPersonDTO {
   eventCategory?: EventCategory | null;
   trafficSource: TrafficSource;
   referralCode?: string;
+  linkTreeReferralCode?: string;
   submissionKey?: string;
 }
 
@@ -239,6 +240,7 @@ export interface CreateProposalPerDayDTO {
   eventCategory?: EventCategory | null;
   trafficSource: TrafficSource;
   referralCode?: string;
+  linkTreeReferralCode?: string;
   submissionKey?: string;
 }
 

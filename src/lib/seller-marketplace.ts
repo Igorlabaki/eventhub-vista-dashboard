@@ -95,7 +95,7 @@ export type SellerSpace = {
   proposalSecondaryColor?: string | null;
   proposalTextColor?: string | null;
 };
-export type SellerSpaceLink = { venue: { name: string; host: string }; publicCode: string };
+export type SellerSpaceLink = { venue: { name: string; host: string }; publicCode: string; linkTreeUrl?: string | null };
 export type MarketSide = "SELLER" | "VENUE";
 export type MarketStatus = "PENDING_RESPONSE" | "COUNTERED" | "ACCEPTED" | "DECLINED" | "WITHDRAWN";
 export type MarketAction = "accept" | "decline" | "counter" | "withdraw";
@@ -129,6 +129,7 @@ export type SellerPublication = {
 export type VenueRecruitment = {
   version: number; eventTypes: string | null; rentalRange: string | null;
   acceptingApplications: boolean; shareMetrics: boolean; shareSellerMetrics: boolean;
+  linkTreeEnabled: boolean;
 };
 
 export const commissionBasisLabel = "Locação e horas extras após desconto, sem serviços adicionais. Permutas não geram comissão.";

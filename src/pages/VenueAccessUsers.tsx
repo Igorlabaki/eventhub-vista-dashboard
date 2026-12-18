@@ -1,4 +1,5 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
 import { useParams } from "react-router-dom";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ChevronRight, Search, UserPlus, Users } from "lucide-react";
@@ -8,10 +9,11 @@ import { DashboardLayout } from "@/components/DashboardLayout";
 import { EmptyState } from "@/components/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { FormLayout } from "@/components/ui/form-layout";
 import { PageTabs } from "@/components/ui/page-header";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useListFilterState } from "@/hooks/useListFilterState";
@@ -22,10 +24,13 @@ import { PermissionFunctionForm } from "@/components/permissions/PermissionFunct
 import { PermissionFunctionPanel } from "@/components/permissions/PermissionFunctionPanel";
 import { PermissionFunctionSelect, type PermissionFunctionOption } from "@/components/permissions/PermissionFunctionSelect";
 import { omittedPermissionMessage } from "@/lib/permission-grant";
+import { accessCountLabel, permissionFunctionGroups, permissionFunctionKeys, withGroup } from "@/lib/permission-function-form";
 import { useUserStore } from "@/store/userStore";
 import { generalPermissions, venueEditPermissions, venueViewPermissions, proposalEditPermissions, proposalViewPermissions } from "@/types/permissions";
 
-type Action = { kind: "grant" } | { kind: "details" | "revoke"; user: VenueAccessUser };
+type Action = { kind: "grant" } | { kind: "details"; user: VenueAccessUser } | { kind: "revoke"; user: VenueAccessUser };
+
+type EditorAction = Exclude<Action, { kind: "revoke" }>;
 
 const accessTabs = [
   { value: "users", label: "Usuários" },
@@ -45,8 +50,27 @@ function permissionLabel(key: string) {
   return label;
 }
 
-function AccessDialog({ action, venueId, actorId, venueName, delegable, functions, pending, onClose, onRevoke, onConfirm }: {
-  action: Action;
+function AccessSwitchRow({ label, detail, checked, disabled, ariaLabel, onCheckedChange }: {
+  label: string;
+  detail?: string;
+  checked: boolean;
+  disabled: boolean;
+  ariaLabel: string;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <li className="flex items-center justify-between gap-4 py-3">
+      <div>
+        <p className="text-sm font-medium">{label}</p>
+        {detail ? <p className="text-sm text-muted-foreground">{detail}</p> : null}
+      </div>
+      <Switch checked={checked} disabled={disabled} aria-label={ariaLabel} onCheckedChange={(value) => onCheckedChange(value === true)} />
+    </li>
+  );
+}
+
+export function AccessForm({ action, venueId, actorId, venueName, delegable, functions, pending, onClose, onRevoke, onConfirm }: {
+  action: EditorAction;
   venueId: string;
   actorId: string;
   venueName: string;
@@ -54,7 +78,7 @@ function AccessDialog({ action, venueId, actorId, venueName, delegable, function
   functions: PermissionFunctionOption[];
   pending: boolean;
   onClose: () => void;
-  onRevoke: (user: VenueAccessUser) => void;
+  onRevoke: () => void;
   onConfirm: (values: { userId: string; permissions: string[]; functionId?: string }) => void;
 }) {
   const [target, setTarget] = useState<string | null>(null);
@@ -71,9 +95,11 @@ function AccessDialog({ action, venueId, actorId, venueName, delegable, function
     getNextPageParam: (page) => page.nextCursor,
     enabled: action.kind === "grant",
   });
+  const [confirmRevoke, setConfirmRevoke] = useState(false);
+  const form = useForm({ defaultValues: {} });
   const username = action.kind === "grant" ? "" : action.user.name;
-  const revoking = action.kind === "revoke";
-  const canEdit = action.kind === "grant" || (action.kind === "details" && action.user.canEdit);
+  const canEdit = action.kind === "grant" || action.user.canEdit;
+  const canRevoke = action.kind === "details" && action.user.canRevoke;
   const chosenFunction = functions.find((item) => item.id === functionChoice);
   const usingFunction = Boolean(chosenFunction);
   const partialFunction = chosenFunction?.permissions.some((permission) => !delegable.includes(permission));
@@ -84,110 +110,186 @@ function AccessDialog({ action, venueId, actorId, venueName, delegable, function
   const checkedPermissions = chosenFunction?.permissions ?? permissions;
   const submittingGrant = action.kind === "grant" && (!target || (!usingFunction && !permissions.length));
   const unavailableFunction = functionChoice !== "custom" && !chosenFunction;
-  const canSubmit = !pending && !submittingGrant && !unavailableFunction && (canEdit || revoking);
-  const title = action.kind === "grant" ? "Conceder acesso" : revoking ? "Revogar acesso" : username;
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    if (canSubmit) {
-      onConfirm({
-        userId: action.kind === "grant" ? target! : action.user.userId,
-        permissions,
-        functionId: usingFunction ? functionChoice : undefined,
-      });
-    }
+  const canSubmit = !pending && !submittingGrant && !unavailableFunction && canEdit;
+  const title = action.kind === "grant" ? "Conceder acesso" : username;
+  const catalog = new Set(permissionFunctionKeys());
+  const extraShown = shownPermissions.filter((permission) => !catalog.has(permission));
+  const extraRetained = retained.filter((permission) => !catalog.has(permission));
+  const locked = pending || usingFunction;
+  const toggle = (keys: string[], on: boolean) => setPermissions((current) => withGroup(current, keys, on));
+  const submit = () => {
+    if (!canSubmit) return;
+    onConfirm({
+      userId: action.kind === "grant" ? target! : action.user.userId,
+      permissions,
+      functionId: usingFunction ? functionChoice : undefined,
+    });
   };
-  return (
-    <Dialog open onOpenChange={(open) => { if (!open && !pending) onClose(); }}>
-      <DialogContent className="max-h-[90dvh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
-            {action.kind === "grant" ? <>Selecione um usuário da organização para acessar <strong>{venueName}</strong>.</>
-              : revoking ? <><strong>{username}</strong> perderá o acesso à casa <strong>{venueName}</strong>.</>
-              : <>Permissões em <strong>{venueName}</strong>{action.user.role ? <> · Função atual: <strong>{action.user.role}</strong></> : null}</>}
-          </DialogDescription>
-        </DialogHeader>
-        <form className="space-y-4" onSubmit={submit}>
-          {action.kind === "grant" && (
-            <fieldset className="space-y-2" disabled={pending}>
-              <legend className="mb-2 text-sm font-medium">Usuário</legend>
-              <Input aria-label="Buscar usuário da organização" placeholder="Buscar por nome" maxLength={100} value={search}
-                onChange={(event) => { setSearch(event.target.value); setTarget(null); }} />
-              <div className="max-h-36 space-y-1 overflow-y-auto rounded-md border p-2">
-                {candidates.isLoading && <Skeleton className="h-8" />}
-                {candidates.isError && <Button type="button" variant="outline" onClick={() => void candidates.refetch()}>Tentar carregar usuários novamente</Button>}
-                {candidates.data?.pages.flatMap((page) => page.users).map((user) => (
-                  <label key={user.userId} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-                    <input type="radio" name="access-user" checked={target === user.userId} onChange={() => setTarget(user.userId)} />
-                    {user.name}
-                  </label>
-                ))}
-                {candidates.isSuccess && !candidates.data.pages.some((page) => page.users.length)
-                  && <p className="text-sm text-muted-foreground">Nenhum usuário disponível.</p>}
-              </div>
-              {candidates.hasNextPage && <Button type="button" variant="outline" size="sm" disabled={candidates.isFetchingNextPage}
-                onClick={() => void candidates.fetchNextPage()}>Mais usuários</Button>}
-            </fieldset>
-          )}
-          {canEdit && (functions.length > 0 || unavailableFunction) && (
-            <PermissionFunctionSelect functions={functions} value={functionChoice} onChange={setFunctionChoice} />
-          )}
-          {partialFunction && (
-            <p className="text-sm text-muted-foreground">Serão aplicadas as permissões da função que seu perfil pode conceder.</p>
-          )}
-          {unavailableFunction && (
-            <div>
-              <p role="alert" className="text-sm text-destructive">A função selecionada ficou indisponível.</p>
-              <Button type="button" variant="link" className="h-auto px-0" onClick={() => setFunctionChoice("custom")}>
-                Voltar para Personalizado
-              </Button>
+  const groupSections = permissionFunctionGroups.map((group) => {
+    const editable = group.items.filter((item) => shownPermissions.includes(item.key));
+    const held = group.items.filter((item) => retained.includes(item.key));
+    if (!editable.length && !held.length) return null;
+    const keys = editable.map((item) => item.key);
+    return (
+      <section key={group.id} aria-label={group.title} className="space-y-3 border-t pt-4">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-1">
+            <h3 className="text-base font-semibold">{group.title}</h3>
+            <p className="text-sm text-muted-foreground">{group.description}</p>
+          </div>
+          {canEdit && !usingFunction && keys.length > 0 && (
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" size="sm" disabled={pending} onClick={() => toggle(keys, true)}>Marcar todos</Button>
+              <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={() => toggle(keys, false)}>Limpar</Button>
             </div>
           )}
-          {!revoking && (
-            <fieldset className="space-y-2" disabled={pending}>
-              <legend className="mb-2 text-sm font-medium">Permissões</legend>
-              {shownPermissions.length + retained.length > 0 ? (
-                <div className="max-h-64 space-y-3 overflow-y-auto rounded-xl border p-3">
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {shownPermissions.map((permission) => (
-                      <label key={permission} className="flex min-h-8 items-center gap-2 text-sm">
-                        <Checkbox checked={checkedPermissions.includes(permission)} disabled={pending || usingFunction} onCheckedChange={(checked) => {
-                          setPermissions((current) => checked === true
-                            ? [...current, permission] : current.filter((value) => value !== permission));
-                        }} />
-                        {permissionLabel(permission)}
-                      </label>
-                    ))}
-                  </div>
-                  {retained.length > 0 && (
-                    <div className="space-y-2">
-                      {canEdit && <p className="text-sm text-muted-foreground">Permissões sem edição pelo seu perfil</p>}
-                      <ul className="grid list-disc gap-2 pl-4 text-sm sm:grid-cols-2">
-                        {retained.map((permission) => <li key={permission}>{permissionLabel(permission)}</li>)}
-                      </ul>
-                    </div>
-                  )}
-                </div>
-              ) : <p className="text-sm text-muted-foreground">Nenhuma permissão disponível.</p>}
-            </fieldset>
-          )}
-          <DialogFooter className="gap-2 sm:space-x-0">
-            {action.kind === "details" && action.user.canRevoke && (
-              <Button type="button" variant="ghost" className="text-destructive sm:mr-auto" disabled={pending}
-                onClick={() => onRevoke(action.user)}>Revogar acesso</Button>
-            )}
-            <Button type="button" variant="outline" disabled={pending} onClick={onClose}>
-              {canEdit || revoking ? "Cancelar" : "Fechar"}
-            </Button>
-            {(canEdit || revoking) && (
-              <Button type="submit" variant={revoking ? "destructive" : "default"} disabled={!canSubmit}>
-                {pending ? "Salvando…" : revoking || action.kind === "grant" ? title : "Salvar permissões"}
+        </div>
+        {editable.length > 0 && (
+          <ul className="divide-y">
+            {editable.map((item) => (
+              <AccessSwitchRow
+                key={item.key}
+                label={item.label}
+                detail={item.detail}
+                checked={checkedPermissions.includes(item.key)}
+                disabled={locked}
+                ariaLabel={`${group.title}: ${item.label}`}
+                onCheckedChange={(checked) => toggle([item.key], checked)}
+              />
+            ))}
+          </ul>
+        )}
+        {held.length > 0 && (
+          <div className="space-y-2">
+            {canEdit && <p className="text-sm text-muted-foreground">Permissões sem edição pelo seu perfil</p>}
+            <ul className="divide-y">
+              {held.map((item) => (
+                <li key={item.key} className="py-3">
+                  <p className="text-sm font-medium">{item.label}</p>
+                  <p className="text-sm text-muted-foreground">{item.detail}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+    );
+  });
+  return (
+    <>
+      <FormLayout
+        form={form}
+        title={title}
+        onSubmit={submit}
+        onCancel={() => { if (!pending) onClose(); }}
+        isSubmitting={pending}
+        hideActions={!canEdit && !canRevoke}
+        customSubmitButton={
+          <>
+            {canRevoke && (
+              <Button type="button" variant="ghost" className="mr-auto text-destructive" disabled={pending} onClick={() => setConfirmRevoke(true)}>
+                Revogar acesso
               </Button>
             )}
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+            {canEdit && (
+              <Button type="submit" disabled={!canSubmit}>
+                {pending ? "Salvando…" : action.kind === "grant" ? "Conceder acesso" : "Salvar permissões"}
+              </Button>
+            )}
+          </>
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          {action.kind === "grant"
+            ? <>Selecione um usuário da organização para acessar <strong>{venueName}</strong>.</>
+            : <>Permissões em <strong>{venueName}</strong>{action.user.role ? <> · Função atual: <strong>{action.user.role}</strong></> : null}</>}
+        </p>
+        {action.kind === "grant" && (
+          <fieldset className="space-y-2" disabled={pending}>
+            <legend className="mb-2 text-sm font-medium">Usuário</legend>
+            <Input aria-label="Buscar usuário da organização" placeholder="Buscar por nome" maxLength={100} value={search}
+              onChange={(event) => { setSearch(event.target.value); setTarget(null); }} />
+            <div className="max-h-36 space-y-1 overflow-y-auto rounded-md border p-2">
+              {candidates.isLoading && <Skeleton className="h-8" />}
+              {candidates.isError && <Button type="button" variant="outline" onClick={() => void candidates.refetch()}>Tentar carregar usuários novamente</Button>}
+              {candidates.data?.pages.flatMap((page) => page.users).map((user) => (
+                <label key={user.userId} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
+                  <input type="radio" name="access-user" checked={target === user.userId} onChange={() => setTarget(user.userId)} />
+                  {user.name}
+                </label>
+              ))}
+              {candidates.isSuccess && !candidates.data.pages.some((page) => page.users.length)
+                && <p className="text-sm text-muted-foreground">Nenhum usuário disponível.</p>}
+            </div>
+            {candidates.hasNextPage && <Button type="button" variant="outline" size="sm" disabled={candidates.isFetchingNextPage}
+              onClick={() => void candidates.fetchNextPage()}>Mais usuários</Button>}
+          </fieldset>
+        )}
+        {canEdit && (functions.length > 0 || unavailableFunction) && (
+          <PermissionFunctionSelect functions={functions} value={functionChoice} onChange={setFunctionChoice} />
+        )}
+        {partialFunction && (
+          <p className="text-sm text-muted-foreground">Serão aplicadas as permissões da função que seu perfil pode conceder.</p>
+        )}
+        {unavailableFunction && (
+          <div>
+            <p role="alert" className="text-sm text-destructive">A função selecionada ficou indisponível.</p>
+            <Button type="button" variant="link" className="h-auto px-0" onClick={() => setFunctionChoice("custom")}>
+              Voltar para Personalizado
+            </Button>
+          </div>
+        )}
+        {shownPermissions.length + retained.length > 0 ? groupSections : <p className="text-sm text-muted-foreground">Nenhuma permissão disponível.</p>}
+        {(extraShown.length > 0 || extraRetained.length > 0) && (
+          <section aria-label="Outros acessos" className="space-y-3 border-t pt-4">
+            <h3 className="text-base font-semibold">Outros acessos</h3>
+            {extraShown.length > 0 && (
+              <ul className="divide-y">
+                {extraShown.map((permission) => (
+                  <AccessSwitchRow
+                    key={permission}
+                    label={permissionLabel(permission)}
+                    checked={checkedPermissions.includes(permission)}
+                    disabled={locked}
+                    ariaLabel={`Outros acessos: ${permissionLabel(permission)}`}
+                    onCheckedChange={(checked) => toggle([permission], checked)}
+                  />
+                ))}
+              </ul>
+            )}
+            {extraRetained.length > 0 && (
+              <div className="space-y-2">
+                {canEdit && <p className="text-sm text-muted-foreground">Permissões sem edição pelo seu perfil</p>}
+                <ul className="divide-y">
+                  {extraRetained.map((permission) => (
+                    <li key={permission} className="py-3 text-sm font-medium">{permissionLabel(permission)}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        )}
+        {canEdit && <p className="text-sm font-medium">{accessCountLabel(shownPermissions.filter((permission) => checkedPermissions.includes(permission)).length)}</p>}
+      </FormLayout>
+      {confirmRevoke && action.kind === "details" && (
+        <Dialog open onOpenChange={(open) => { if (!open && !pending) setConfirmRevoke(false); }}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Revogar acesso</DialogTitle>
+              <DialogDescription>
+                <strong>{username}</strong> perderá o acesso à casa <strong>{venueName}</strong>.
+              </DialogDescription>
+            </DialogHeader>
+            <DialogFooter className="gap-2 sm:space-x-0">
+              <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirmRevoke(false)}>Cancelar</Button>
+              <Button type="button" variant="destructive" disabled={pending} onClick={onRevoke}>
+                {pending ? "Salvando…" : "Revogar acesso"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      )}
+    </>
   );
 }
 
@@ -242,6 +344,7 @@ function VenueAccessContent({ venueId, actorId }: { venueId: string; actorId: st
     },
   });
   const users = list.data?.pages.flatMap((page) => page.users) ?? [];
+  const editor = action && action.kind !== "revoke" ? action : null;
   return (
     <DashboardLayout title="Usuários e acessos" subtitle={first?.venue.name}>
       <Tabs value={visibleTab} onValueChange={setActiveTab} className="space-y-4">
@@ -249,6 +352,16 @@ function VenueAccessContent({ venueId, actorId }: { venueId: string; actorId: st
           <PageTabs tabs={accessTabs} activeTab={visibleTab} aria-label="Usuários e funções" className="w-fit" />
         )}
         <TabsContent value="users" className="space-y-4">
+          {editor && first && !list.isError ? (
+            <AccessForm key={editor.kind === "grant" ? "grant" : editor.user.userId} action={editor} venueId={venueId} actorId={actorId}
+              venueName={first.venue.name} delegable={first.delegablePermissions} functions={functions} pending={mutation.isPending}
+              onClose={() => setAction(null)}
+              onRevoke={() => {
+                if (editor.kind !== "details") return;
+                mutation.mutate({ selected: { kind: "revoke", user: editor.user }, userId: editor.user.userId, permissions: [] });
+              }}
+              onConfirm={(values) => mutation.mutate({ selected: editor, ...values })} />
+          ) : <>
           <div className="flex flex-col gap-3 rounded-3xl border bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:p-5">
             <div className="relative min-w-0 flex-1">
               <Search aria-hidden="true" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -300,6 +413,7 @@ function VenueAccessContent({ venueId, actorId }: { venueId: string; actorId: st
           )}
           {list.hasNextPage && <Button variant="outline" className="rounded-full" disabled={list.isFetchingNextPage}
             onClick={() => void list.fetchNextPage()}>Mais usuários</Button>}
+          </>}
         </TabsContent>
         {first?.canViewFunctions && organizationId && (
           <TabsContent value="functions">
@@ -312,13 +426,6 @@ function VenueAccessContent({ venueId, actorId }: { venueId: string; actorId: st
           </TabsContent>
         )}
       </Tabs>
-      {action && first && !list.isError && (
-        <AccessDialog key={action.kind} action={action} venueId={venueId} actorId={actorId} venueName={first.venue.name}
-          delegable={first.delegablePermissions} functions={functions} pending={mutation.isPending}
-          onClose={() => setAction(null)}
-          onRevoke={(user) => setAction({ kind: "revoke", user })}
-          onConfirm={(values) => mutation.mutate({ selected: action, ...values })} />
-      )}
     </DashboardLayout>
   );
 }

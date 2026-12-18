@@ -14,6 +14,7 @@ export type PortalProjection = {
     venue: { name: string; host: string };
     profile: { name: string; role: string | null; category: string | null };
     publicCode: string;
+    linkTreeUrl?: string | null;
     rateBps: number | null;
     summary: {
         requests: number;
