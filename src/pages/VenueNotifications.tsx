@@ -227,6 +227,9 @@ export default function VenueNotifications() {
               ? `/venue/${encodeURIComponent(venueId)}/sellers/solicitacoes/${encodeURIComponent(notification.applicationId)}`
               : null;
             const proposal = !commercial && notification.proposalId ? `/proposal/${encodeURIComponent(notification.proposalId)}` : null;
+            const availability = notification.dateAvailability;
+            const hasDateTag = availability === "available" || availability === "occupied";
+            const origin = canSeeOrigin ? notification.referrer : null;
             return (
             <Card
               key={`${notification.type}-${notification.id}`}
@@ -239,17 +242,24 @@ export default function VenueNotifications() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-gray-800">{notification.content}</p>
-                    <div className="mt-1 flex flex-wrap items-center gap-2 text-sm text-gray-600">
+                    <div className="mt-1 flex flex-col gap-2 text-sm text-gray-600 md:flex-row md:flex-wrap md:items-center">
                       <span>
                         Criada em {format(new Date(notification.createdAt), "dd/MM/yyyy HH:mm", { locale: ptBR })}
                       </span>
-                      {!notification.isRead && (
-                        <span className="bg-eventhub-primary text-white text-xs px-2 py-0.5 rounded-full">
-                          Novo
-                        </span>
-                      )}
-                      {canSeeOrigin && notification.referrer && (
-                        <PartnerOriginSeal origin={notification.referrer} />
+                      {(!notification.isRead || hasDateTag || origin) && (
+                        <div className="flex flex-wrap items-center gap-2 md:contents">
+                          {!notification.isRead && (
+                            <span className="bg-eventhub-primary text-white text-xs px-2 py-0.5 rounded-full">
+                              Novo
+                            </span>
+                          )}
+                          {hasDateTag && (
+                            <span className="inline-flex md:hidden">
+                              <NotificationDateTag availability={availability} />
+                            </span>
+                          )}
+                          {origin && <PartnerOriginSeal origin={origin} />}
+                        </div>
                       )}
                     </div>
                     {detail && (
@@ -260,7 +270,11 @@ export default function VenueNotifications() {
                     {proposal && <Link to={proposal} className="absolute inset-0 rounded-xl focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                       aria-label={`Abrir orçamento: ${notification.content}`} />}
                   </div>
-                  <NotificationDateTag availability={notification.dateAvailability} />
+                  {hasDateTag && (
+                    <div className="hidden shrink-0 md:block">
+                      <NotificationDateTag availability={availability} />
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>
