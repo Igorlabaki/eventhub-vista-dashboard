@@ -52,6 +52,7 @@ export const permissionFunctionGroups: PermissionAccessGroup[] = [
       { key: Permissions.VIEW_VENUE_CALENDAR, label: "Agenda", detail: "Datas ocupadas e livres.", short: "agenda", kind: "see" },
       { key: Permissions.VIEW_VENUE_EVENTS, label: "Eventos", detail: "Festas já marcadas.", short: "eventos", kind: "see" },
       { key: Permissions.VIEW_VENUE_PROPOSALS, label: "Orçamentos", detail: "Propostas em andamento.", short: "orçamentos", kind: "see" },
+      { key: Permissions.VIEW_VENUE_LOGS, label: "Logs do espaço", detail: "Histórico de alterações nas áreas que a pessoa pode consultar.", short: "logs", kind: "see" },
       { key: Permissions.VIEW_VENUE_EXPENSES, label: "Despesas", detail: "Gastos lançados.", short: "despesas", kind: "see" },
       { key: Permissions.VIEW_VENUE_TASKS, label: "Tarefas", detail: "O que a equipe tem para fazer.", short: "tarefas", kind: "see" },
       { key: Permissions.VIEW_VENUE_SERVICES, label: "Serviços", detail: "Itens vendidos com o espaço.", short: "serviços", kind: "see" },

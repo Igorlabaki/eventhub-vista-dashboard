@@ -12,6 +12,7 @@ export interface SidebarNavItemModel {
   opensExternalUrl?: boolean;
   opensDialog?: SidebarDialog;
   matchesDescendants?: boolean;
+  pinToEnd?: boolean;
 }
 
 export interface SidebarNavSectionModel {
@@ -47,6 +48,7 @@ export const venueSections: SidebarNavSectionModel[] = [
       { title: "Tarefas", path: "/tasks", permission: Permissions.VIEW_VENUE_TASKS },
       { title: "Eventos", path: "/events", permission: Permissions.VIEW_VENUE_EVENTS },
       { title: "Notificações", path: "/notifications", permission: Permissions.VIEW_VENUE_NOTIFICATIONS },
+      { title: "Logs", path: "/logs", permission: Permissions.VIEW_VENUE_LOGS, pinToEnd: true },
     ],
   },
   {
@@ -188,6 +190,7 @@ export interface PresentedNavItem {
   badgeDescription?: string;
   pending?: boolean;
   disabled?: boolean;
+  pinToEnd?: boolean;
 }
 
 export function presentNavItems(
@@ -209,7 +212,7 @@ export function presentNavItems(
       if (!href) return [];
       return [{ title: item.title, href, icon, external: true }];
     }
-    return [{ title: item.title, href: itemHref(base, item.path), icon }];
+    return [{ title: item.title, href: itemHref(base, item.path), icon, ...(item.pinToEnd && { pinToEnd: true }) }];
   });
 }
 

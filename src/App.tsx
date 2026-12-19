@@ -16,6 +16,7 @@ import OrganizationWebsite from "./pages/OrganizationWebsite";
 import VenueDashboard from "./pages/VenueDashboard";
 import VenueBudgets from "./pages/VenueBudgets";
 import VenueNotifications from "./pages/VenueNotifications";
+import VenueLogs from "./pages/VenueLogs";
 import VenueWebsite from "./pages/VenueWebsite";
 import VenueWebsiteTexts from "./pages/website/VenueWebsiteTexts";
 import VenueEvents from "./pages/VenueEvents";
@@ -168,6 +169,7 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/venue/:id/website/faq" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SITES"><VenueWebsiteFaq /></ProtectedRoute>} />
                 <Route path="/venue/:id/website/texts" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SITES"><VenueWebsiteTexts /></ProtectedRoute>} />
                 <Route path="/venue/:id/notifications" element={<ProtectedRoute requiredPermission="VIEW_VENUE_NOTIFICATIONS"><VenueNotifications /></ProtectedRoute>} />
+                <Route path="/venue/:id/logs" element={<ProtectedRoute requiredPermission="VIEW_VENUE_LOGS"><VenueLogs /></ProtectedRoute>} />
                 <Route path="/venue/:id/website/images" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SITES"><VenueWebsiteImages /></ProtectedRoute>} />
               {/* Proposal */}
                 <Route path="/espaco/:venueName/orcamento/:ref" element={<ProposalView />} />

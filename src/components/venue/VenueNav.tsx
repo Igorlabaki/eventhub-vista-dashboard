@@ -60,6 +60,7 @@ const venueIcons: Record<string, ElementType> = {
   Agenda: CalendarDays,
   Eventos: Calendar,
   "Notificações": Bell,
+  Logs: ClipboardList,
   "Metas/Preços": Target,
   Serviços: Wrench,
   Tarefas: ListChecks,
@@ -91,6 +92,10 @@ export function VenueNav({
     const keys = new Set(raw?.split(",").map((permission) => permission.trim()).filter(Boolean));
     if (keys.has("EDIT_VENUE_TASKS")) keys.add("VIEW_VENUE_TASKS");
     if (keys.has("EDIT_VENUE_EXPENSES")) keys.add("VIEW_VENUE_EXPENSES");
+    if (!["VIEW_VENUE_PROPOSALS", "MANAGE_VENUE_ACCESS", "VIEW_VENUE_TASKS", "VIEW_VENUE_CALENDAR",
+      "VIEW_PROPOSAL_DATES", "VIEW_VENUE_EVENTS", "VIEW_VENUE_EXPENSES", "EDIT_VENUE_INFO"].some((key) => keys.has(key))) {
+      keys.delete("VIEW_VENUE_LOGS");
+    }
     return keys;
   }, [raw]);
   const base = `/venue/${venue.id}`;

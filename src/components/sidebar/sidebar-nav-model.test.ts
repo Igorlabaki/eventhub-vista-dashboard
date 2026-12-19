@@ -39,6 +39,7 @@ describe("sidebar por secoes", () => {
       "Tarefas",
       "Eventos",
       "Notificações",
+      "Logs",
     ]);
     expect(venueSections.find((section) => section.id === "comercial")?.items.map((item) => item.title)).toEqual([
       "Metas/Preços",
@@ -82,7 +83,7 @@ describe("sidebar por secoes", () => {
 
   it("no espaco recolhido mostra so o dia a dia", () => {
     const titles = itemsWhenCollapsed(venueSections, "always-open").map((item) => item.title);
-    expect(titles).toEqual(["Visão Geral", "Orçamentos", "Vendedores", "Agenda", "Tarefas", "Eventos", "Notificações"]);
+    expect(titles).toEqual(["Visão Geral", "Orçamentos", "Vendedores", "Agenda", "Tarefas", "Eventos", "Notificações", "Logs"]);
   });
 
   it("agrupa o orcamento pelo ciclo e a organizacao por rotulos sempre abertos", () => {
@@ -184,6 +185,7 @@ describe("sidebar por secoes", () => {
         .sort(compareNavLabels);
 
     expect(ordered(venueSections, "dia-a-dia")).toEqual([
+      "Logs",
       "Tarefas",
       "Agenda",
       "Eventos",

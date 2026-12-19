@@ -16,7 +16,11 @@ function markup(pathname: string, collapsed = false) {
             id: "dia-a-dia",
             title: "Dia a dia",
             alwaysOpen: true,
-            items: [{ title: "Visão Geral", href: "/venue/1", icon }],
+            items: [
+              { title: "Logs", href: "/venue/1/logs", icon, pinToEnd: true },
+              { title: "Visão Geral", href: "/venue/1", icon },
+              { title: "Notificações", href: "/venue/1/notifications", icon: Bell },
+            ],
           },
           {
             id: "comercial",
@@ -47,6 +51,7 @@ describe("SectionedNav", () => {
 
     expect(html).toContain("Dia a dia");
     expect(html).toContain("Visão Geral");
+    expect(html.indexOf(">Logs<")).toBeGreaterThan(html.indexOf(">Notificações<"));
     expect(html).toContain("Serviços");
     expect(html).toContain(">Regras<");
     expect(html).not.toContain("aria-expanded");

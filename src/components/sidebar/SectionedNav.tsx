@@ -39,7 +39,9 @@ export function SectionedNav({
 }: SectionedNavProps) {
   const orderedSections = sections.map((section) => ({
     ...section,
-    items: [...section.items].sort((left, right) => compareNavLabels(left.title, right.title)),
+    items: [...section.items].sort((left, right) =>
+      Number(Boolean(left.pinToEnd)) - Number(Boolean(right.pinToEnd)) || compareNavLabels(left.title, right.title),
+    ),
   }));
   const collapsedItems = itemsWhenCollapsed(orderedSections, collapsedMode);
 
