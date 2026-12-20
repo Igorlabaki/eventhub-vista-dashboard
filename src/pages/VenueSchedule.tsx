@@ -487,6 +487,7 @@ function VenueScheduleContent() {
   const calendar = (
     <VenueScheduleView
       key={venueId}
+      venueId={venueId}
       localizer={localizer}
       events={events}
       loading={isLoading || loadedVenueId !== venueId}

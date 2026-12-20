@@ -27,6 +27,7 @@ export interface Service {
     updatedAt: Date;
     rpaRequired: boolean,
     rpaMinPeople?: number,
+    warnWhenTeamMissing?: boolean;
 }
 
 export interface CreateServiceDTO {
@@ -40,6 +41,7 @@ export interface CreateServiceDTO {
     file?: File;
     photoId?: string;
     rpaRequired?: boolean;
+    warnWhenTeamMissing?: boolean;
     rpaMinPeople?: number | null;
 }
 
@@ -54,6 +56,7 @@ export interface UpdateServiceDTO {
         menu?: ServiceMenu;
         gallery?: ServiceArtwork[];
         removeImage?: boolean;
+        warnWhenTeamMissing?: boolean;
         photoId?: string;
         rpaRequired?: boolean;
         rpaMinPeople?: number | null;

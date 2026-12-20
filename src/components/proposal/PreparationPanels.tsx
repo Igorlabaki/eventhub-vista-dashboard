@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Calendar } from "lucide-react";
 import { wallClockDateTimeBr } from "@/lib/wall-clock-datetime";
@@ -118,7 +118,7 @@ function PersonGroups({ people, selected, canEdit, onToggle }: {
   </div>;
 }
 
-function PreparationDateCard({ date, contacts, selected, canEdit, confirmAlone, onToggle, onSave, onConfirm }: {
+function PreparationDateCard({ date, contacts, selected, canEdit, confirmAlone, onToggle, onSave, onConfirm, focused }: {
   date: PreparationServiceView["dates"][number];
   contacts: PreparationContact[];
   selected: string[];
@@ -127,14 +127,19 @@ function PreparationDateCard({ date, contacts, selected, canEdit, confirmAlone, 
   onToggle: (contactId: string) => void;
   onSave: () => void;
   onConfirm: () => void;
+  focused?: boolean;
 }) {
   const [query, setQuery] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focused) heading.current?.focus();
+  }, [focused]);
   const visible = contacts.filter((contact) => personMatches(contact.name, query));
   return <section className="rounded-2xl border bg-white p-4 shadow-sm sm:p-5">
     <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
       <div className="flex min-w-0 items-start gap-2">
         <Calendar className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-        <h3 className="text-sm font-medium leading-5">{wallClockDateTimeBr(date.startDate)} até {wallClockDateTimeBr(date.endDate)}</h3>
+        <h3 ref={heading} tabIndex={focused ? -1 : undefined} className="scroll-mt-6 text-sm font-medium leading-5">{wallClockDateTimeBr(date.startDate)} até {wallClockDateTimeBr(date.endDate)}</h3>
       </div>
       <Badge variant="outline" className={date.confirmed
         ? "w-fit shrink-0 border-emerald-200 bg-emerald-50 text-emerald-800"
@@ -166,7 +171,7 @@ function PreparationDateCard({ date, contacts, selected, canEdit, confirmAlone, 
   </section>;
 }
 
-export function PreparationDetailBody({ service, drafts, contacts, canEdit, conflict, onToggle, onSave, onConfirmGroup }: {
+export function PreparationDetailBody({ service, drafts, contacts, canEdit, conflict, onToggle, onSave, onConfirmGroup, focusedDateId }: {
   service: PreparationServiceView;
   drafts: Record<string, string[]>;
   contacts: PreparationContact[];
@@ -177,6 +182,7 @@ export function PreparationDetailBody({ service, drafts, contacts, canEdit, conf
   onSave: (dateEventId: string) => void;
   onConfirmGroup: (dateEventIds: string[], contactIds: string[]) => void;
   onCreate: () => void;
+  focusedDateId?: string;
 }) {
   if (!service.dates.length) {
     return <div className="space-y-4">
@@ -201,6 +207,7 @@ export function PreparationDetailBody({ service, drafts, contacts, canEdit, conf
       return <PreparationDateCard
         key={date.dateEventId}
         date={date}
+        focused={focusedDateId === date.dateEventId}
         contacts={contacts}
         selected={selected}
         canEdit={canEdit}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate, useParams } from "react-router-dom";
+import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { ContactForm } from "@/components/contact/contact-form";
@@ -51,6 +51,7 @@ export function EventPreparationPage() {
 
 export function EventPreparationServicePage() {
   const { id, serviceId } = useParams<{ id: string; serviceId: string }>();
+  const [search] = useSearchParams();
   const { proposal, view } = usePreparationProposal(id);
   const service = view?.services.find((item) => item.serviceId === serviceId) ?? null;
   const { contacts, fetchContacts, createContact } = useContactStore();
@@ -96,6 +97,7 @@ export function EventPreparationServicePage() {
     </div>}
     <PreparationDetailBody
       service={service}
+      focusedDateId={search.get("dateEventId") || undefined}
       drafts={drafts}
       contacts={team.map((contact) => ({ id: contact.id, name: contact.name, type: contact.type ?? null }))}
       canEdit={canEdit}

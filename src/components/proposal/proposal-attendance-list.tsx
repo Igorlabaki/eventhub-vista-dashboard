@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { PersonType } from "@/types/person";
 
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { PersonSection } from "../person/person-section";
 
 interface ProposalAttendanceListProps {
@@ -14,14 +14,20 @@ interface ProposalAttendanceListProps {
 
 export function ProposalAttendanceList({ hasEditPermission, hasConfirmPermission }: ProposalAttendanceListProps) {
   const { id: proposalId } = useParams();
-  const [activeTab, setActiveTab] = useState<PersonType>(PersonType.GUEST);
+  const [search, setSearch] = useSearchParams();
+  const activeTab = search.get("tab") === "workers" ? PersonType.WORKER : PersonType.GUEST;
   const [isCreating, setIsCreating] = useState(false);
   const [selectedPerson, setSelectedPerson] = useState(null);
 
-  const handleTabChange = (tab: PersonType) => {
-    setActiveTab(tab);
+  useEffect(() => {
     setIsCreating(false);
     setSelectedPerson(null);
+  }, [activeTab]);
+
+  const handleTabChange = (tab: PersonType) => {
+    const next = new URLSearchParams(search);
+    next.set("tab", tab === PersonType.WORKER ? "workers" : "guests");
+    setSearch(next, { replace: true });
   };
 
   const handleCreateClick = () => {
@@ -104,4 +110,4 @@ export function ProposalAttendanceList({ hasEditPermission, hasConfirmPermission
       />
     </div>
   );
-} 
+}

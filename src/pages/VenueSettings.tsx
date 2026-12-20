@@ -30,6 +30,7 @@ import { Venue } from "@/types/venue";
 import { Skeleton } from "@/components/ui/skeleton";
 import { handleBackendError, handleBackendSuccess } from "@/lib/error-handler";
 import { FormLayout } from "@/components/ui/form-layout";
+import { VenueEventPendenciesSettingsForm } from "@/components/venue/VenueEventPendenciesSettingsForm";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -699,7 +700,7 @@ export default function VenueSettings() {
       )}
       <Tabs value={activeTab} onValueChange={(value) => setActiveTab(value as SettingsTab)} className="w-full">
         <div className="mb-4 flex items-center justify-between gap-4">
-          <TabsList className="bg-white/80 shadow-sm rounded-lg flex gap-1 w-fit">
+          <TabsList className="bg-white/80 shadow-sm rounded-lg flex h-auto flex-wrap justify-start gap-1 w-fit [&>button]:w-auto">
             {SETTINGS_TABS.map((tab) => (
               <TabsTrigger
                 key={tab.value}
@@ -718,7 +719,11 @@ export default function VenueSettings() {
             Voltar
           </Button>
         </div>
-      <FormLayout
+      {activeTab === "pendencias" ? (
+        <TabsContent value="pendencias" className="mt-0">
+          <VenueEventPendenciesSettingsForm key={selectedVenue.id} venueId={selectedVenue.id} />
+        </TabsContent>
+      ) : <FormLayout
         form={form}
         onSubmit={onSubmit}
         submitLabel="Salvar Alterações"
@@ -1476,7 +1481,7 @@ export default function VenueSettings() {
             />
           </div>
           </TabsContent>
-      </FormLayout>
+      </FormLayout>}
       </Tabs>
     </DashboardLayout>
   );

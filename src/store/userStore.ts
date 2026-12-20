@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { userService } from '@/services/user.service';
 import { AxiosError } from 'axios';
 import { UpdateUserResponse } from '@/types/user';
-import { invalidateScheduleOpportunities } from '@/lib/query-client';
+import { invalidateEventPendencies, invalidateScheduleOpportunities } from '@/lib/query-client';
 
 interface User {
   id: string;
@@ -57,12 +57,18 @@ interface UserState {
 export const useUserStore = create<UserState>((set, get) => ({
   user: null,
   setUser: (user) => {
-    if (get().user?.id !== user?.id) invalidateScheduleOpportunities(true);
+    if (get().user?.id !== user?.id) {
+      invalidateScheduleOpportunities(true);
+      invalidateEventPendencies(undefined, true);
+    }
     set({ user });
   },
   isAuthenticated: false,
   setIsAuthenticated: (auth) => {
-    if (!auth && get().isAuthenticated) invalidateScheduleOpportunities(true);
+    if (!auth && get().isAuthenticated) {
+      invalidateScheduleOpportunities(true);
+      invalidateEventPendencies(undefined, true);
+    }
     set({ isAuthenticated: auth });
   },
   updateUser: async (data) => {

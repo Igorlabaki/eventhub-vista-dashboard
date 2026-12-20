@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { invalidateScheduleOpportunities } from '@/lib/query-client';
+import { invalidateEventPendencies, invalidateScheduleOpportunities } from '@/lib/query-client';
 
 const baseURL = import.meta.env.VITE_API_URL;
 
@@ -81,9 +81,19 @@ export function isPublicRoute() {
 api.interceptors.response.use(
   (response) => {
     const { method, url } = response.config;
+    const successfulWrite = method && ['post', 'put', 'patch', 'delete'].includes(method) && response.data?.success !== false;
     const rankingMutation = /^\/(?:dateEvent|payment|document)\/|^\/proposal\/(?:create|update|delete|options\/|presentation\/[^/]+\/(?:recalculate|options\/choose))/.test(url ?? '');
-    if (method && ['post', 'put', 'patch', 'delete'].includes(method) && rankingMutation && response.data?.success !== false) {
+    if (successfulWrite && rankingMutation) {
       invalidateScheduleOpportunities();
+    }
+    if (successfulWrite) {
+      const pendencySettings = /^\/venue\/([^/]+)\/event-pendency-settings$/.exec(url ?? '');
+      const pendencyMutation = /^\/(?:dateEvent|person|schedule|service)\/(?:create|update|delete)|^\/proposal\/(?:create|updatePer|delete|service-preparation\/|options\/|presentation\/[^/]+\/(?:recalculate|services|options|service-revisions))/.test(url ?? '');
+      if (pendencySettings) invalidateEventPendencies(decodeURIComponent(pendencySettings[1]));
+      else if (pendencyMutation) {
+        const venueId = response.data?.data?.venueId;
+        invalidateEventPendencies(typeof venueId === 'string' ? venueId : undefined);
+      }
     }
     return response;
   },
@@ -92,6 +102,7 @@ api.interceptors.response.use(
     const denial = error.response?.data;
     if (error.response?.status === 403 && denial?.code === "VENUE_ACCESS_REVOKED"
       && typeof denial.venueId === "string" && typeof window !== "undefined" && !isPublicRoute()) {
+      invalidateEventPendencies(denial.venueId, true);
       window.dispatchEvent(new CustomEvent("eventhub:venue-access-revoked", { detail: denial.venueId }));
     }
 
@@ -119,6 +130,7 @@ api.interceptors.response.use(
         localStorage.removeItem('@EventHub:token');
         localStorage.removeItem('@EventHub:session');
         invalidateScheduleOpportunities(true);
+        invalidateEventPendencies(undefined, true);
         
         // Só redireciona para login se não for uma rota pública
         if (!isPublicRoute()) {

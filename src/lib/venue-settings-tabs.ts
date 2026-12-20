@@ -6,6 +6,7 @@ export const SETTINGS_TABS = [
   { value: "precos", label: "PREÇOS" },
   { value: "redes", label: "REDES" },
   { value: "apresentacao", label: "APRESENTAÇÃO" },
+  { value: "pendencias", label: "PENDÊNCIAS" },
 ] as const;
 
 export type SettingsTab = (typeof SETTINGS_TABS)[number]["value"];

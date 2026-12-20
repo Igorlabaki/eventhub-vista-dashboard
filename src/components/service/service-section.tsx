@@ -42,6 +42,7 @@ export function ServiceSection({ venueId, canEdit }: ServiceSectionProps) {
             menu: data.menu ?? undefined,
             gallery: data.gallery ?? undefined,
             rpaRequired: data.rpaRequired,
+            warnWhenTeamMissing: data.warnWhenTeamMissing,
             rpaMinPeople: data.rpaMinPeople,
           },
         });
@@ -62,6 +63,7 @@ export function ServiceSection({ venueId, canEdit }: ServiceSectionProps) {
           menu: data.menu ?? undefined,
           gallery: data.gallery ?? undefined,
           rpaRequired: data.rpaRequired,
+          warnWhenTeamMissing: data.warnWhenTeamMissing,
           rpaMinPeople: data.rpaMinPeople,
         });
         const { title, message } = handleBackendSuccess(response, "Serviço criado com sucesso!");

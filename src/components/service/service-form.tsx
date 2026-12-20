@@ -4,6 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Input } from "@/components/ui/input";
+import { Switch } from "@/components/ui/switch";
 import { useState } from "react";
 import { useServiceStore } from "@/store/serviceStore";
 import { useToast } from "@/hooks/use-toast";
@@ -14,6 +15,7 @@ import {
   FormItem,
   FormLabel,
   FormControl,
+  FormDescription,
   FormMessage,
 } from "@/components/ui/form";
 import {
@@ -39,6 +41,7 @@ const formSchema = z.object({
   pricingType: z.enum(["FIXED", "PER_HOUR", "PER_PERSON"]),
   description: z.string().max(500, "A descrição passa de 500 caracteres").optional(),
   rpaRequired: z.boolean().default(false),
+  warnWhenTeamMissing: z.boolean().default(false),
   rpaMinPeople: z.number().optional(),
 }).refine((data) => {
   if (data.rpaRequired && (!data.rpaMinPeople || data.rpaMinPeople < 1)) {
@@ -76,6 +79,7 @@ interface ServiceFormProps {
     photoId?: string;
     removeImage?: boolean;
     rpaRequired: boolean;
+    warnWhenTeamMissing: boolean;
     rpaMinPeople?: number | null;
   }) => Promise<void>;
   onCancel: () => void;
@@ -104,6 +108,7 @@ export function ServiceForm({ service, copy = false, onDuplicate, onSubmit, onCa
       pricingType: service?.pricingType ?? "FIXED",
       description: service?.description ?? "",
       rpaRequired: service?.rpaRequired ?? false,
+      warnWhenTeamMissing: !copy && (service?.warnWhenTeamMissing ?? false),
       rpaMinPeople: service?.rpaMinPeople,
     },
   });
@@ -115,13 +120,14 @@ export function ServiceForm({ service, copy = false, onDuplicate, onSubmit, onCa
       pricingType: service?.pricingType ?? "FIXED",
       description: service?.description ?? "",
       rpaRequired: service?.rpaRequired ?? false,
+      warnWhenTeamMissing: !copy && (service?.warnWhenTeamMissing ?? false),
       rpaMinPeople: service?.rpaMinPeople,
     });
     setPicked([]);
     setRemoveImage(false);
     setMenu(service?.menu ?? []);
     setGallery(service?.gallery ?? []);
-  }, [service, serviceName, form]);
+  }, [service, serviceName, copy, form]);
  
   const handleDelete = async () => {
     if (!service) return;
@@ -162,6 +168,7 @@ export function ServiceForm({ service, copy = false, onDuplicate, onSubmit, onCa
         photoId: picked[0]?.id,
         removeImage,
         rpaRequired: values.rpaRequired,
+        warnWhenTeamMissing: values.warnWhenTeamMissing,
         rpaMinPeople: values.rpaMinPeople ?? null,
       });
     } finally {
@@ -361,6 +368,15 @@ export function ServiceForm({ service, copy = false, onDuplicate, onSubmit, onCa
           )}
         />
       )}
+      <FormField control={form.control} name="warnWhenTeamMissing" render={({ field }) => (
+        <FormItem className="flex items-start justify-between gap-4 rounded-md border p-3">
+          <div className="space-y-1">
+            <FormLabel>Avisar se este serviço estiver sem equipe</FormLabel>
+            <FormDescription>Mostra uma pendência no evento enquanto este serviço estiver sem equipe selecionada.</FormDescription>
+          </div>
+          <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
+        </FormItem>
+      )} />
     </FormLayout>
   );
 }

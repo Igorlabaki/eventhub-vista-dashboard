@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { addMonths, format, isSameMonth, isToday, parseISO, startOfDay, startOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { Calendar, type dateFnsLocalizer } from "react-big-calendar";
-import { CalendarDays, ChevronLeft, ChevronRight, HelpCircle, X } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, HelpCircle, TriangleAlert, X } from "lucide-react";
 import { VenueScheduleDetails } from "@/components/dateEvent/VenueScheduleDetails";
 import { ScheduleOpportunitiesPanel } from "./ScheduleOpportunitiesPanel";
 import { Button } from "@/components/ui/button";
@@ -19,9 +19,11 @@ import {
   scheduleTypes, createOpportunitySelection, type ScheduleEvent, type OpportunitySelection,
 } from "@/lib/venue-schedule";
 import type { DateEvent } from "@/types/dateEvent";
+import { eventPendencyCopy, isPendencyAccessError, pendencyCountLabel, useEventPendencies, type EventPendency } from "@/lib/event-pendencies";
 import "@/styles/venue-schedule.css";
 
 type ScheduleProps = {
+  venueId?: string;
   localizer: ReturnType<typeof dateFnsLocalizer>;
   events: ScheduleEvent[];
   loading: boolean;
@@ -49,6 +51,7 @@ const saoPauloDay = new Intl.DateTimeFormat("sv-SE", {
 
 const MonthActions = createContext<{
   selectedId?: string;
+  pendencies: ReadonlyMap<string, EventPendency[]>;
   selectEvent: (event: ScheduleEvent, trigger: HTMLButtonElement) => void;
   showMore: (day: Date, trigger: HTMLButtonElement) => void;
   canOpenDay: (day: Date) => boolean;
@@ -75,15 +78,21 @@ function MonthEvent({ event }: { event: ScheduleEvent }) {
   const actions = useContext(MonthActions);
   const type = scheduleTypes[scheduleType(event.resource)];
   const time = wallClockTime(event.resource.startDate);
+  const count = actions?.pendencies.get(event.id)?.length ?? 0;
   return (
     <button
       type="button"
       className={cn("venue-schedule-event", type.tone)}
       aria-pressed={actions?.selectedId === event.id}
-      aria-label={`${type.label}, ${time}, ${event.title}`}
+      aria-label={`${type.label}, ${time}, ${event.title}${count ? `, ${pendencyCountLabel(count)}` : ""}`}
       onClick={(e) => actions?.selectEvent(event, e.currentTarget)}
     >
-      <span className="block truncate font-medium">{time} {event.title}</span>
+      <span className="flex items-center gap-0.5">
+        <span className="min-w-0 flex-1 truncate font-medium">{time} {event.title}</span>
+        {count > 0 && <span aria-hidden="true" className="inline-flex shrink-0 items-center gap-0.5 rounded bg-amber-100 px-0.5 font-semibold text-amber-950 dark:bg-amber-900 dark:text-amber-100">
+          <TriangleAlert className="size-2.5 sm:size-3" />{count}
+        </span>}
+      </span>
       <span className="block truncate text-[0.65rem]">{type.label}</span>
     </button>
   );
@@ -155,15 +164,18 @@ function TypeBadge({ event }: { event: ScheduleEvent }) {
   return <span className={cn("inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold", type.tone)}>{type.label}</span>;
 }
 
-function ScheduleRows({ events, date, selectedId, onSelect }: {
+function ScheduleRows({ events, date, selectedId, onSelect, pendencies }: {
   events: ScheduleEvent[];
   date: Date;
   selectedId?: string;
   onSelect: (event: ScheduleEvent, trigger: HTMLButtonElement, day: Date) => void;
+  pendencies: ReadonlyMap<string, EventPendency[]>;
 }) {
   return (
     <ul className="divide-y divide-border">
-      {events.map((event) => (
+      {events.map((event) => {
+        const summaries = (pendencies.get(event.id) ?? []).map(item => eventPendencyCopy(item).short);
+        return (
         <li key={event.id}>
           <button
             type="button"
@@ -175,19 +187,28 @@ function ScheduleRows({ events, date, selectedId, onSelect }: {
             onClick={(e) => onSelect(event, e.currentTarget, date)}
           >
             <span className="text-xs tabular-nums text-muted-foreground">{scheduleTimeRange(event, date)}</span>
-            <span className="col-start-1 row-start-2 break-words font-medium lg:col-start-2 lg:row-start-1">{event.title}</span>
+            <span className="col-start-1 row-start-2 min-w-0 break-words font-medium lg:col-start-2 lg:row-start-1">
+              {event.title}
+              {summaries.length > 0 && <span className="mt-1 block text-xs font-normal text-amber-800 dark:text-amber-200">
+                <span className="sm:hidden">{summaries[0]}{summaries.length > 1 && ` · +${summaries.length - 1}`}</span>
+                <span className="hidden sm:inline">{summaries.slice(0, 3).join(" · ")}{summaries.length > 3 && ` · +${summaries.length - 3}`}</span>
+              </span>}
+            </span>
             <span className="col-start-2 row-span-2 row-start-1 lg:col-start-3 lg:row-span-1"><TypeBadge event={event} /></span>
           </button>
         </li>
-      ))}
+        );
+      })}
     </ul>
   );
 }
 
 export function VenueScheduleView({
-  localizer, events, loading, error, hasInvalidEvents, onRetry, permissions, onEdit, opportunities,
+  venueId, localizer, events, loading, error, hasInvalidEvents, onRetry, permissions, onEdit, opportunities,
 }: ScheduleProps) {
   const [date, setDate] = useState(() => opportunities?.selection ? parseISO(opportunities.selection.date) : new Date());
+  const pendingQuery = useEventPendencies(venueId, { month: format(date, "yyyy-MM") });
+  const pendencies = new Map((pendingQuery.isError ? [] : pendingQuery.data?.dates ?? []).map(entry => [entry.dateEventId, entry.items]));
   const [preferredMode, setPreferredMode] = useState<ScheduleMode | undefined>(() => opportunities?.selection ? "month" : undefined);
   const [filter, setFilter] = useState<ScheduleFilter>("all");
   const [selection, setSelection] = useState<{ id: string; day: Date }>();
@@ -292,6 +313,8 @@ export function VenueScheduleView({
       <VenueScheduleDetails
         event={selected}
         permissions={permissions}
+        pendencies={pendencies.get(selected.id)}
+        includeEventDate={!!venueId}
         onEdit={onEdit && (() => { closeDetails(); onEdit(selected.resource); })}
       />
     </div>
@@ -339,6 +362,10 @@ export function VenueScheduleView({
           </div>
         </div>
       </Card>
+      {pendingQuery.isError && !isPendencyAccessError(pendingQuery.error) && <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3 text-sm">
+        <p role="status">Não foi possível carregar as pendências da Agenda.</p>
+        <Button size="sm" variant="outline" onClick={() => void pendingQuery.refetch()}>Tentar novamente</Button>
+      </div>}
       {loading ? (
         <ScheduleSkeleton mode={mode} />
       ) : error ? (
@@ -356,7 +383,7 @@ export function VenueScheduleView({
           )}
           {mode === "month" ? (
             <Card ref={grid} className="min-w-0 p-2 sm:p-4">
-              <MonthActions.Provider value={{ selectedId: selected?.id, selectEvent, showMore, canOpenDay, openDay }}>
+              <MonthActions.Provider value={{ selectedId: selected?.id, pendencies, selectEvent, showMore, canOpenDay, openDay }}>
                 <Calendar
                   localizer={localizer}
                   culture="pt-BR"
@@ -388,7 +415,7 @@ export function VenueScheduleView({
                       <h3 className="rounded-md bg-muted px-3 py-2 text-sm font-semibold capitalize" aria-current={isToday(group.date) ? "date" : undefined}>
                         {scheduleDayLabel(group.date)}
                       </h3>
-                      <ScheduleRows events={group.events} date={group.date} selectedId={selectedId} onSelect={selectEvent} />
+                      <ScheduleRows events={group.events} date={group.date} selectedId={selectedId} onSelect={selectEvent} pendencies={pendencies} />
                     </section>
                   ))}
                 </Card>
@@ -496,7 +523,7 @@ export function VenueScheduleView({
                 </Button>
               </footer>
             </>
-          ) : overflow && <ScheduleRows events={overflow.events} date={overflow.date} onSelect={selectEvent} />}
+          ) : overflow && <ScheduleRows events={overflow.events} date={overflow.date} onSelect={selectEvent} pendencies={pendencies} />}
         </SheetContent>
       </Sheet>
     </div>

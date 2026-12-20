@@ -6,8 +6,9 @@ import { DateEventType, type DateEvent } from "@/types/dateEvent";
 import { EventCategory } from "@/types/proposal";
 import { Permissions } from "@/types/permissions";
 import { VenueScheduleDetails } from "./VenueScheduleDetails";
+import type { EventPendency } from "@/lib/event-pendencies";
 
-function renderDetails(type: DateEventType, permissions: Permissions[], linked = true, canReschedule = true) {
+function renderDetails(type: DateEventType, permissions: Permissions[], linked = true, canReschedule = true, pendencies?: EventPendency[]) {
   const proposalId = linked ? "proposal-1" : undefined;
   const event = toScheduleEvent({
     id: "event-1",
@@ -32,12 +33,23 @@ function renderDetails(type: DateEventType, permissions: Permissions[], linked =
   } as DateEvent)!;
   return renderToStaticMarkup(
     <StaticRouter location="/venue/venue-1/schedule">
-      <VenueScheduleDetails event={event} permissions={permissions} onEdit={() => {}} />
+      <VenueScheduleDetails event={event} permissions={permissions} onEdit={() => {}} pendencies={pendencies} includeEventDate={!!pendencies} />
     </StaticRouter>
   );
 }
 
 describe("Detalhes da Agenda", () => {
+  it("mostra o resumo das pendências e mantém a data ao abrir o evento", () => {
+    const html = renderDetails(DateEventType.EVENT, [Permissions.VIEW_PROPOSAL_INFO], true, true, [
+      { kind: "GUEST_LIST_INCOMPLETE", registered: 30, expected: 40, missing: 10 },
+      { kind: "SERVICE_TEAM_MISSING", serviceId: "photo", name: "Fotografia" },
+    ]);
+    expect(html).toContain("2 pendências");
+    expect(html).toContain("30 de 40 convidados previstos");
+    expect(html).toContain("Fotografia sem equipe");
+    expect(html).toContain('href="/proposal/proposal-1?dateEventId=event-1"');
+  });
+
   it("mostra o resumo e conecta os atalhos ao evento vinculado", () => {
     const html = renderDetails(DateEventType.EVENT, [
       Permissions.VIEW_PROPOSAL_INFO, Permissions.VIEW_PROPOSAL_PERSONAL_INFO,

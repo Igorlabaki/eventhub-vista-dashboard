@@ -1,5 +1,6 @@
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import { EventPendenciesCard } from "@/components/proposal/EventPendenciesCard";
 import { useProposalStore } from "@/store/proposalStore";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -83,6 +84,7 @@ function ProposalDetailsSkeleton() {
 }
 
 export default function ProposalDetails() {
+  const [search] = useSearchParams();
   const { id } = useParams();
   const { selectedVenue } = useVenueStore();
   const shareHost = useVenueShareHost(selectedVenue?.name);
@@ -211,6 +213,8 @@ export default function ProposalDetails() {
       title="Orçamento"
       subtitle="Visão geral do orçamento/proposta"
     >
+      {proposalReady && id && <EventPendenciesCard venueId={currentProposal.venueId} proposalId={id}
+        dateEventId={search.get("dateEventId") || undefined} permissions={new Set(permissions?.split(",").map(value => value.trim()))} />}
       {(permissions?.includes("VIEW_VENUE_TASKS") || permissions?.includes("EDIT_VENUE_TASKS")) &&
         (permissions.includes("VIEW_VENUE_EVENTS") || permissions.includes("VIEW_VENUE_CALENDAR")) && (
           <Link className="mb-3 inline-block text-sm font-medium text-primary hover:underline"

@@ -1,5 +1,5 @@
 import { parsePhoneNumberFromString } from "libphonenumber-js";
-import { CalendarDays, ClipboardList, ExternalLink, MessageCircle, Pencil, Users } from "lucide-react";
+import { CalendarDays, ClipboardList, ExternalLink, MessageCircle, Pencil, TriangleAlert, Users } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { EVENT_CATEGORY_OPTIONS } from "@/lib/event-category";
@@ -7,11 +7,14 @@ import { scheduleDayKey, scheduleEditLabel, type ScheduleEvent } from "@/lib/ven
 import { wallClockDateBr, wallClockTime } from "@/lib/wall-clock-datetime";
 import { DateEventType } from "@/types/dateEvent";
 import { Permissions } from "@/types/permissions";
+import { eventPendencyCopy, eventPendencyId, pendencyCountLabel, type EventPendency } from "@/lib/event-pendencies";
 
-export function VenueScheduleDetails({ event, permissions = [], onEdit }: {
+export function VenueScheduleDetails({ event, permissions = [], onEdit, pendencies = [], includeEventDate = false }: {
   event: ScheduleEvent;
   permissions?: readonly string[];
   onEdit?: () => void;
+  pendencies?: EventPendency[];
+  includeEventDate?: boolean;
 }) {
   const { resource, start, end } = event;
   const { proposalId, proposal } = resource;
@@ -27,6 +30,7 @@ export function VenueScheduleDetails({ event, permissions = [], onEdit }: {
   const phone = proposal?.whatsapp?.trim();
   const whatsapp = canMessage && phone ? parsePhoneNumberFromString(phone, { defaultCountry: "BR", extract: false }) : undefined;
   const proposalPath = proposalId && proposal ? `/proposal/${proposalId}` : undefined;
+  const eventPath = proposalPath && includeEventDate && !visit ? `${proposalPath}?dateEventId=${encodeURIComponent(resource.id)}` : proposalPath;
   const editProposal = permissions.includes(Permissions.EDIT_VENUE_INFO) ||
     permissions.includes(Permissions.EDIT_VENUE_PROPOSALS);
   const editDate = proposalId
@@ -60,12 +64,19 @@ export function VenueScheduleDetails({ event, permissions = [], onEdit }: {
           <dd className="whitespace-pre-wrap break-words">{notes}</dd>
         </dl>
       )}
+      {pendencies.length > 0 && <section className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100">
+        <h4 className="flex items-center gap-2 font-semibold"><TriangleAlert className="size-4" aria-hidden="true" />{pendencyCountLabel(pendencies.length)}</h4>
+        <ul className="space-y-1 break-words">{pendencies.map(item => {
+          const copy = eventPendencyCopy(item);
+          return <li key={eventPendencyId(item)}>{copy.short}{copy.detail && <small className="block">{copy.detail}</small>}</li>;
+        })}</ul>
+      </section>}
       <div className="grid grid-cols-1 gap-2 empty:hidden [&>*]:min-h-11 md:[&>*]:min-h-9" aria-label="Atalhos do compromisso" role="group">
         {proposalPath && !visit && permissions.includes(Permissions.VIEW_PROPOSAL_ATTENDANCE_LIST) && (
           <Button asChild size="sm"><Link to={`${proposalPath}/attendance-list`}><Users aria-hidden />Lista de convidados</Link></Button>
         )}
-        {proposalPath && canView && (
-          <Button asChild variant="outline" size="sm"><Link to={proposalPath}><ExternalLink aria-hidden />{visit ? "Ver orçamento" : "Ver evento"}</Link></Button>
+        {eventPath && canView && (
+          <Button asChild variant="outline" size="sm"><Link to={eventPath}><ExternalLink aria-hidden />{visit ? "Ver orçamento" : "Ver evento"}</Link></Button>
         )}
         {proposalPath && !visit && editProposal && (
           <Button asChild variant="outline" size="sm"><Link to={`${proposalPath}/edit`}><Pencil aria-hidden />Editar evento</Link></Button>
