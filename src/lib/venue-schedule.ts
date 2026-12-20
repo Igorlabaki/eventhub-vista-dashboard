@@ -70,6 +70,11 @@ export function scheduleEditLabel(event: DateEvent) {
   return event.proposalId ? "Alterar data e horário" : "Editar data";
 }
 
+export function scheduleAssignmentLabel(event: Pick<DateEvent, "myConfirmedServices">) {
+  const names = event.myConfirmedServices?.map(({ name }) => name.trim() || "Serviço");
+  return names?.length ? `Você está escalado · ${[...new Set(names)].join(", ")}` : null;
+}
+
 export function toScheduleEvent(event: DateEvent): ScheduleEvent | undefined {
   if (!event.startDate || !event.endDate) return undefined;
   const start = wallClockToCalendarDate(event.startDate);

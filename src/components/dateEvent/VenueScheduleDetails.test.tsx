@@ -8,7 +8,7 @@ import { Permissions } from "@/types/permissions";
 import { VenueScheduleDetails } from "./VenueScheduleDetails";
 import type { EventPendency } from "@/lib/event-pendencies";
 
-function renderDetails(type: DateEventType, permissions: Permissions[], linked = true, canReschedule = true, pendencies?: EventPendency[]) {
+function renderDetails(type: DateEventType, permissions: Permissions[], linked = true, canReschedule = true, pendencies?: EventPendency[], myConfirmedServices?: DateEvent["myConfirmedServices"]) {
   const proposalId = linked ? "proposal-1" : undefined;
   const event = toScheduleEvent({
     id: "event-1",
@@ -17,6 +17,7 @@ function renderDetails(type: DateEventType, permissions: Permissions[], linked =
     startDate: "2026-12-10T18:15:00.000Z",
     endDate: "2026-12-11T02:00:00.000Z",
     venueId: "venue-1",
+    myConfirmedServices,
     proposalId,
     proposal: linked ? {
       completeClientName: "Marina Silva",
@@ -39,6 +40,20 @@ function renderDetails(type: DateEventType, permissions: Permissions[], linked =
 }
 
 describe("Detalhes da Agenda", () => {
+  it("mostra vários serviços próprios uma vez junto das pendências, sem permissões de proposta", () => {
+    const html = renderDetails(DateEventType.EVENT, [Permissions.VIEW_VENUE_CALENDAR], true, true, [
+      { kind: "SERVICE_TEAM_MISSING", serviceId: "photo", name: "Fotografia" },
+    ], [
+      { serviceId: "reception", name: "Recepcionista" },
+      { serviceId: "security", name: "Segurança" },
+    ]);
+    expect(html).toContain("Você está escalado · Recepcionista, Segurança");
+    expect(html.match(/Você está escalado/g)).toHaveLength(1);
+    expect(html).toContain("Fotografia sem equipe");
+    expect(html).not.toContain("Marina Silva");
+    expect(renderDetails(DateEventType.EVENT, [Permissions.VIEW_VENUE_CALENDAR])).not.toContain("Você está escalado");
+  });
+
   it("mostra o resumo das pendências e mantém a data ao abrir o evento", () => {
     const html = renderDetails(DateEventType.EVENT, [Permissions.VIEW_PROPOSAL_INFO], true, true, [
       { kind: "GUEST_LIST_INCOMPLETE", registered: 30, expected: 40, missing: 10 },

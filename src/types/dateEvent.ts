@@ -33,6 +33,7 @@ export interface DateEvent {
   type: DateEventType;
   venue: Venue;
   proposal?: DateEventProposal | null;
+  myConfirmedServices?: { serviceId: string; name: string }[];
   notifications: Notification[];
 }
 

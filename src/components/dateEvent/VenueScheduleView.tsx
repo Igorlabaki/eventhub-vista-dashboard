@@ -15,7 +15,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import { wallClockTime } from "@/lib/wall-clock-datetime";
 import {
-  adjacentScheduleDay, groupScheduleMonth, scheduleDayKey, scheduleDayLabel, scheduleTimeRange, scheduleType,
+  adjacentScheduleDay, groupScheduleMonth, scheduleAssignmentLabel, scheduleDayKey, scheduleDayLabel, scheduleTimeRange, scheduleType,
   scheduleTypes, createOpportunitySelection, type ScheduleEvent, type OpportunitySelection,
 } from "@/lib/venue-schedule";
 import type { DateEvent } from "@/types/dateEvent";
@@ -79,12 +79,13 @@ function MonthEvent({ event }: { event: ScheduleEvent }) {
   const type = scheduleTypes[scheduleType(event.resource)];
   const time = wallClockTime(event.resource.startDate);
   const count = actions?.pendencies.get(event.id)?.length ?? 0;
+  const assignment = scheduleAssignmentLabel(event.resource);
   return (
     <button
       type="button"
       className={cn("venue-schedule-event", type.tone)}
       aria-pressed={actions?.selectedId === event.id}
-      aria-label={`${type.label}, ${time}, ${event.title}${count ? `, ${pendencyCountLabel(count)}` : ""}`}
+      aria-label={[type.label, time, event.title, assignment, count ? pendencyCountLabel(count) : null].filter(Boolean).join(", ")}
       onClick={(e) => actions?.selectEvent(event, e.currentTarget)}
     >
       <span className="flex items-center gap-0.5">
@@ -93,7 +94,8 @@ function MonthEvent({ event }: { event: ScheduleEvent }) {
           <TriangleAlert className="size-2.5 sm:size-3" />{count}
         </span>}
       </span>
-      <span className="block truncate text-[0.65rem]">{type.label}</span>
+      <span className={cn("block truncate text-[0.65rem]", assignment && "font-semibold underline decoration-1")}
+        title={assignment ?? undefined}>{assignment ?? type.label}</span>
     </button>
   );
 }
@@ -175,6 +177,7 @@ function ScheduleRows({ events, date, selectedId, onSelect, pendencies }: {
     <ul className="divide-y divide-border">
       {events.map((event) => {
         const summaries = (pendencies.get(event.id) ?? []).map(item => eventPendencyCopy(item).short);
+        const assignment = scheduleAssignmentLabel(event.resource);
         return (
         <li key={event.id}>
           <button
@@ -189,6 +192,7 @@ function ScheduleRows({ events, date, selectedId, onSelect, pendencies }: {
             <span className="text-xs tabular-nums text-muted-foreground">{scheduleTimeRange(event, date)}</span>
             <span className="col-start-1 row-start-2 min-w-0 break-words font-medium lg:col-start-2 lg:row-start-1">
               {event.title}
+              {assignment && <span className="mt-1 block text-xs text-primary">{assignment}</span>}
               {summaries.length > 0 && <span className="mt-1 block text-xs font-normal text-amber-800 dark:text-amber-200">
                 <span className="sm:hidden">{summaries[0]}{summaries.length > 1 && ` · +${summaries.length - 1}`}</span>
                 <span className="hidden sm:inline">{summaries.slice(0, 3).join(" · ")}{summaries.length > 3 && ` · +${summaries.length - 3}`}</span>

@@ -1,6 +1,8 @@
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
-import { Component, useState, useEffect, useMemo, useCallback, useSyncExternalStore, type ReactNode } from "react";
+import { Component, useState, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
+import { useQuery } from "@tanstack/react-query";
+import { isAxiosError } from "axios";
 import { Button } from "@/components/ui/button";
 import { Plus, CalendarDays } from "lucide-react";
 import { useDateEventStore } from "@/store/dateEventStore";
@@ -42,6 +44,7 @@ import { scheduleOpportunityRevision, subscribeToScheduleOpportunities } from "@
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { googleCalendarIntegrationService } from "@/services/google-calendar-integration.service";
 import { Permissions } from "@/types/permissions";
+import { dateEventService } from "@/services/dateEvent.service";
 
 const locales = {
   "pt-BR": ptBR,
@@ -97,19 +100,18 @@ class ScheduleErrorBoundary extends Component<{ children: ReactNode }, { failed:
 
 export default function VenueSchedule() {
   const { id } = useParams();
+  const userId = useUserStore((state) => state.user?.id);
   return (
-    <ScheduleErrorBoundary key={id}>
+    <ScheduleErrorBoundary key={`${id}:${userId}`}>
       <VenueScheduleContent />
     </ScheduleErrorBoundary>
   );
 }
 
 function VenueScheduleContent() {
+  const { id: routeVenueId } = useParams();
   const {
-    dateEvents,
-    fetchDateEvents,
     isLoading,
-    error: eventsError,
     createOvernightEvent,
     updateOvernightEvent,
     deleteDateEvent,
@@ -119,8 +121,21 @@ function VenueScheduleContent() {
   const [isEditing, setIsEditing] = useState(false);
   const { selectedVenue } = useVenueStore();
   const venueId = selectedVenue.id;
-  const [loadedVenueId, setLoadedVenueId] = useState<string>();
   const { user } = useUserStore();
+  const schedule = useQuery({
+    queryKey: ["venue-agenda", user?.id, venueId],
+    enabled: Boolean(user?.id && venueId && venueId === routeVenueId),
+    queryFn: async ({ signal }) => (await dateEventService.getAllDateEvents(venueId, undefined, true, signal)).data.dateEventList,
+    gcTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+    retry: false,
+  });
+  const scheduleData = schedule.isError || venueId !== routeVenueId ? undefined : schedule.data;
+  const eventsError = schedule.isError
+    ? (isAxiosError<{ message?: string }>(schedule.error) && schedule.error.response?.data?.message) || "Não foi possível carregar os eventos."
+    : null;
+  const fetchSchedule = schedule.refetch;
   const [isDeleting, setIsDeleting] = useState(false);
   const { currentUserVenuePermission } = useUserVenuePermissionStore();
   const [googleCalendarStatus, setGoogleCalendarStatus] = useState<{
@@ -174,20 +189,10 @@ function VenueScheduleContent() {
   };
 
   const { events, hasInvalidEvents } = useMemo(() => {
-    const venueEvents = dateEvents.filter((event) => event?.venueId === venueId);
+    const venueEvents = (scheduleData ?? []).filter((event) => event?.venueId === venueId);
     const events = venueEvents.flatMap((event) => toScheduleEvent(event) ?? []);
     return { events, hasInvalidEvents: events.length !== venueEvents.length };
-  }, [dateEvents, venueId]);
-
-  const fetchSchedule = useCallback(() => fetchDateEvents(venueId, undefined, true), [fetchDateEvents, venueId]);
-
-  useEffect(() => {
-    let active = true;
-    void fetchSchedule().then(() => {
-      if (active) setLoadedVenueId(venueId);
-    });
-    return () => { active = false; };
-  }, [fetchSchedule, venueId]);
+  }, [scheduleData, venueId]);
 
   useEffect(() => {
     if (!selectedVenue?.organizationId) return;
@@ -490,7 +495,7 @@ function VenueScheduleContent() {
       venueId={venueId}
       localizer={localizer}
       events={events}
-      loading={isLoading || loadedVenueId !== venueId}
+      loading={isLoading || schedule.isPending || venueId !== routeVenueId}
       error={eventsError}
       hasInvalidEvents={hasInvalidEvents}
       onRetry={() => void fetchSchedule()}

@@ -19,9 +19,10 @@ export const dateEventService = {
     return response.data;
   },
 
-  getAllDateEvents: async (venueId?: string, proposalId?: string, includeDetails?: boolean) => {
+  getAllDateEvents: async (venueId?: string, proposalId?: string, includeDetails?: boolean, signal?: AbortSignal) => {
     const response = await api.get<DateEventListResponse>('/dateEvent/list', {
       params: { venueId, proposalId, includeDetails: includeDetails ? 'true' : undefined },
+      signal,
     });
     return response.data;
   },

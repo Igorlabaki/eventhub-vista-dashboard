@@ -3,7 +3,7 @@ import { CalendarDays, ClipboardList, ExternalLink, MessageCircle, Pencil, Trian
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { EVENT_CATEGORY_OPTIONS } from "@/lib/event-category";
-import { scheduleDayKey, scheduleEditLabel, type ScheduleEvent } from "@/lib/venue-schedule";
+import { scheduleAssignmentLabel, scheduleDayKey, scheduleEditLabel, type ScheduleEvent } from "@/lib/venue-schedule";
 import { wallClockDateBr, wallClockTime } from "@/lib/wall-clock-datetime";
 import { DateEventType } from "@/types/dateEvent";
 import { Permissions } from "@/types/permissions";
@@ -38,9 +38,13 @@ export function VenueScheduleDetails({ event, permissions = [], onEdit, pendenci
     : permissions.includes(Permissions.EDIT_VENUE_CALENDAR);
   const budgetLabel = visit && canView && (proposal?.publicCode || (canViewPersonalInfo && (proposal?.completeCompanyName?.trim() || client)));
   const notes = canView && proposal?.description?.trim();
+  const assignment = scheduleAssignmentLabel(resource);
 
   return (
     <div className="min-w-0 space-y-4 border-t pt-4">
+      {assignment && <p className="break-words rounded-md border border-primary/30 bg-primary/5 p-3 text-sm font-semibold text-primary">
+        {assignment}
+      </p>}
       <dl className="grid grid-cols-2 gap-3 text-sm [&_dd]:break-words [&_dd]:font-medium [&_dt]:text-muted-foreground">
         <div>
           <dt>Data</dt>
