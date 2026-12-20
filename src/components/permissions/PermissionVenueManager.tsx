@@ -15,6 +15,8 @@ import { Switch } from "@/components/ui/switch";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PermissionFunctionSelect } from "@/components/permissions/PermissionFunctionSelect";
 import { permissionFunctionService } from "@/services/permission-function.service";
+import { TeamAccessChoice } from "@/components/permissions/TeamAccessChoice";
+import type { TeamChoice } from "@/services/venue-access.service";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useCreateUserPermissionMutations } from "@/hooks/permissions/mutation/create";
 import { useUpdateUserPermissionMutations } from "@/hooks/permissions/mutation/update";
@@ -80,6 +82,8 @@ export function PermissionVenueManager({
   // Estado que controla o papel do usuário (admin/user)
   const [role, setRole] = React.useState<string | null>(initialRole);
   const [functionChoice, setFunctionChoice] = React.useState("custom");
+  const [team, setTeam] = React.useState<TeamChoice>();
+  const granting = !userVenuePermissionId;
   const functionsQuery = useQuery({
     queryKey: ["permission-function", organizationId],
     queryFn: () => permissionFunctionService.list(organizationId || ""),
@@ -186,10 +190,11 @@ export function PermissionVenueManager({
   );
 
   const handleSave = async () => {
+    if (granting && !team) return;
     try {
       if (functionChoice !== "custom") {
-        await permissionFunctionService.apply(venueId, userId, functionChoice, "organization");
-        await queryClient.invalidateQueries({ queryKey: ["venue-access", venueId, "list"] });
+        await permissionFunctionService.apply(venueId, userId, functionChoice, "organization", undefined, granting ? team : undefined);
+        await queryClient.invalidateQueries({ queryKey: ["venue-access", venueId] });
         notifySuccess({ title: "Função concedida!", description: "As permissões da função foram gravadas no vínculo." });
         onGoBack();
         return;
@@ -220,6 +225,7 @@ export function PermissionVenueManager({
           userId: userId,
           organizationId: organizationId || "",
           permissions: flatPermissions,
+          team,
         };
         await createUserVenuePermission(createData);
         notifySuccess({
@@ -227,6 +233,7 @@ export function PermissionVenueManager({
           description: "As permissões do usuário foram criadas com sucesso.",
         });
       }
+      await queryClient.invalidateQueries({ queryKey: ["venue-access", venueId] });
       onGoBack();
     } catch (error) {
       notifyError(error, { title: "Erro", fallback: "Ocorreu um erro ao salvar as permissões." });
@@ -239,6 +246,7 @@ export function PermissionVenueManager({
         userVenuePermissionId,
         organizationId || ""
       );
+      await queryClient.invalidateQueries({ queryKey: ["venue-access", venueId] });
       notifySuccess({
         title: "Permissão removida!",
         description: "As permissões do usuário foram removidas com sucesso.",
@@ -296,6 +304,9 @@ export function PermissionVenueManager({
         </div>
 
         <div className="space-y-8">
+          {granting && hasEditPermission() && (
+            <TeamAccessChoice key={`${venueId}:${userId}`} venueId={venueId} userId={userId} mode="organization" value={team} onChange={setTeam} />
+          )}
           {/* View Permissions Section */}
           <div>
             <h2 className="text-lg font-bold text-gray-800 mt-10">Espaço</h2>
@@ -319,7 +330,7 @@ export function PermissionVenueManager({
 
           <div className="mt-8">
             <Button
-              disabled={!hasEditPermission() || isLoading}
+              disabled={!hasEditPermission() || isLoading || (granting && !team)}
               className="w-full"
               onClick={() => {
                 handleSave();

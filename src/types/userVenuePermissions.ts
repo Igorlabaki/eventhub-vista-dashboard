@@ -1,5 +1,6 @@
 import { UserOrganization } from "./userOrganization";
 import { Venue } from "./venue";
+import type { TeamChoice } from "@/services/venue-access.service";
 
 export type UserVenuePermission = {
   id: string;
@@ -13,6 +14,9 @@ export type UserVenuePermission = {
 };
 
 export interface CreateUserVenuePermissionDTO {
+  team?: TeamChoice;
+  organizationId: string;
+  userId: string;
   userOrganizationId: string;
   permissions: string[];
   venueId: string;

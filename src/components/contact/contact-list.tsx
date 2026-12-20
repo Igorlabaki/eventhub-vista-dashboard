@@ -16,6 +16,8 @@ import { useState } from "react";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 
+const accessLabels = { ADMIN: "Admin", USER: "Usuário", NO_ACCESS: "Sem acesso" };
+
 interface ContactListProps {
   contacts?: Contact[];
   isLoading: boolean;
@@ -77,7 +79,16 @@ export function ContactList({
               className="hover:bg-gray-50 cursor-pointer"
               onClick={() => hasEditPermission() && onEditClick(contact)}
             >
-              <TableCell className="font-medium">{contact.name}</TableCell>
+              <TableCell className="font-medium">
+                <span className="inline-flex flex-wrap items-center gap-2">
+                  {contact.name}
+                  {contact.type === ContactType.TEAM_MEMBER && contact.accessStatus && (
+                    <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
+                      {accessLabels[contact.accessStatus]}
+                    </span>
+                  )}
+                </span>
+              </TableCell>
               {showCategory && (
                 <TableCell>
                   {contact.type === ContactType.SUPPLIER ? (
@@ -104,7 +115,7 @@ export function ContactList({
               </TableCell>
               <TableCell className="text-center">
                 <div className="flex items-center justify-center gap-2">
-                  <button
+                  {contact.whatsapp?.replace(/\D/g, "") && <button
                     onClick={(e) => {
                       e.stopPropagation();
                       const whatsappNumber = (contact.whatsapp ?? "").replace(/\D/g, "");
@@ -114,7 +125,7 @@ export function ContactList({
                     title="Entrar em contato via WhatsApp"
                   >
                     <Phone className="h-4 w-4" />
-                  </button>
+                  </button>}
                   {hasPermission && (
                     <>
                       <button

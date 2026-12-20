@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { eventPreparationService } from "@/services/event-preparation.service";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
@@ -54,7 +56,12 @@ export function EventPreparationServicePage() {
   const [search] = useSearchParams();
   const { proposal, view } = usePreparationProposal(id);
   const service = view?.services.find((item) => item.serviceId === serviceId) ?? null;
-  const { contacts, fetchContacts, createContact } = useContactStore();
+  const createContact = useContactStore((state) => state.createContact);
+  const contacts = useQuery({
+    queryKey: ["preparation-contacts", id],
+    enabled: Boolean(id && service),
+    queryFn: ({ signal }) => eventPreparationService.contacts(id!, signal),
+  });
   const permissions = useUserVenuePermissionStore((state) => state.currentUserVenuePermission?.permissions ?? "");
   const save = useEventPreparationStore((state) => state.save);
   const confirm = useEventPreparationStore((state) => state.confirm);
@@ -65,10 +72,6 @@ export function EventPreparationServicePage() {
   const { selectedVenue } = useVenueStore();
   const canEdit = permissions.includes("EDIT_VENUE_PROPOSALS");
   const canCreate = permissions.includes("EDIT_VENUE_CONTACTS");
-
-  useEffect(() => {
-    if (proposal?.venueId) void fetchContacts({ venueId: proposal.venueId });
-  }, [proposal?.venueId, fetchContacts]);
 
   useEffect(() => {
     if (!service) return;
@@ -82,8 +85,6 @@ export function EventPreparationServicePage() {
     return <DashboardLayout title="Preparação de serviços"><p>Carregando.</p></DashboardLayout>;
   }
 
-  const team = contacts.filter((contact) => contact.type === ContactType.TEAM_MEMBER || contact.type === ContactType.SUPPLIER);
-
   const publicPath = proposalClientPath({
     proposalId: proposal.id,
     publicCode: proposal.publicCode,
@@ -92,6 +93,10 @@ export function EventPreparationServicePage() {
   });
 
   return <DashboardLayout title={service.name}>
+    {contacts.isError && <div role="alert" className="mb-4 flex items-center gap-2">
+      Não foi possível carregar a equipe e os parceiros.
+      <Button type="button" variant="outline" onClick={() => void contacts.refetch()}>Tentar novamente</Button>
+    </div>}
     {canCreate && <div className="mb-4 flex justify-end">
       <Button type="button" variant="outline" onClick={() => setCreating(true)}>Cadastrar parceiro</Button>
     </div>}
@@ -99,7 +104,7 @@ export function EventPreparationServicePage() {
       service={service}
       focusedDateId={search.get("dateEventId") || undefined}
       drafts={drafts}
-      contacts={team.map((contact) => ({ id: contact.id, name: contact.name, type: contact.type ?? null }))}
+      contacts={contacts.data ?? []}
       canEdit={canEdit}
       canCreate={canCreate}
       conflict={conflict}
@@ -138,6 +143,7 @@ export function EventPreparationServicePage() {
           onCancel={() => setCreating(false)}
           onSubmit={async (data, extra) => {
             await createContact({ ...data, type: ContactType.SUPPLIER, venueId: proposal.venueId }, extra?.file);
+            await contacts.refetch();
             setCreating(false);
           }}
         />

@@ -36,6 +36,10 @@ export type PreparationConflictBody = {
 const path = (proposalId: string) => `/proposal/service-preparation/${encodeURIComponent(proposalId)}`;
 
 export const eventPreparationService = {
+  contacts: async (proposalId: string, signal: AbortSignal) => {
+    const response = await api.get<{ data: PreparationContact[] }>(`${path(proposalId)}/contacts`, { signal });
+    return response.data.data;
+  },
   read: async (proposalId: string) => {
     const response = await api.get<{ data: PreparationView }>(path(proposalId));
     return response.data.data;

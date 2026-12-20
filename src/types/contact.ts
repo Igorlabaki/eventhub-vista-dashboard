@@ -11,7 +11,8 @@ export interface Contact {
   id: string;
   name?: string;
   role?: string;
-  whatsapp?: string;
+  whatsapp?: string | null;
+  accessStatus?: "ADMIN" | "USER" | "NO_ACCESS";
   venueId: string;
   email?: string;
   type?: ContactType;

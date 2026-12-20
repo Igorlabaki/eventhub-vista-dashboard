@@ -1,5 +1,6 @@
 import { api } from "@/lib/axios";
 import type { PermissionFunctionOption } from "@/components/permissions/PermissionFunctionSelect";
+import type { TeamChoice } from "./venue-access.service";
 
 export type AppliedFunction = {
   user: { permissions: string[] } | null;
@@ -17,10 +18,10 @@ export const permissionFunctionService = {
     const response = await api.post<PermissionFunctionOption>(listPath(organizationId), body);
     return response.data;
   },
-  async apply(venueId: string, userId: string, functionId: string, mode: "venue" | "organization", revision?: string) {
+  async apply(venueId: string, userId: string, functionId: string, mode: "venue" | "organization", revision?: string, team?: TeamChoice) {
     const response = await api.post<AppliedFunction>(
       `/venues/${encodeURIComponent(venueId)}/access-users/${encodeURIComponent(userId)}/function`,
-      { functionId, mode },
+      { functionId, mode, team },
       revision ? { headers: { "If-Match": revision } } : undefined,
     );
     return response.data;

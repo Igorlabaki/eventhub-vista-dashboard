@@ -18,7 +18,8 @@ import { PageTabs } from "@/components/ui/page-header";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useListFilterState } from "@/hooks/useListFilterState";
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
-import { venueAccessService, type VenueAccessUser } from "@/services/venue-access.service";
+import { venueAccessService, type TeamChoice, type VenueAccessUser } from "@/services/venue-access.service";
+import { TeamAccessChoice } from "@/components/permissions/TeamAccessChoice";
 import { permissionFunctionService } from "@/services/permission-function.service";
 import { PermissionFunctionForm } from "@/components/permissions/PermissionFunctionForm";
 import { PermissionFunctionPanel } from "@/components/permissions/PermissionFunctionPanel";
@@ -79,9 +80,10 @@ export function AccessForm({ action, venueId, actorId, venueName, delegable, fun
   pending: boolean;
   onClose: () => void;
   onRevoke: () => void;
-  onConfirm: (values: { userId: string; permissions: string[]; functionId?: string }) => void;
+  onConfirm: (values: { userId: string; permissions: string[]; functionId?: string; team?: TeamChoice }) => void;
 }) {
   const [target, setTarget] = useState<string | null>(null);
+  const [team, setTeam] = useState<TeamChoice>();
   const [search, setSearch] = useState("");
   const [debounced] = useDebounce(search.trim(), 250);
   const [functionChoice, setFunctionChoice] = useState("custom");
@@ -108,7 +110,7 @@ export function AccessForm({ action, venueId, actorId, venueName, delegable, fun
     : [];
   const shownPermissions = canEdit ? delegable : [];
   const checkedPermissions = chosenFunction?.permissions ?? permissions;
-  const submittingGrant = action.kind === "grant" && (!target || (!usingFunction && !permissions.length));
+  const submittingGrant = action.kind === "grant" && (!target || !team || (!usingFunction && !permissions.length));
   const unavailableFunction = functionChoice !== "custom" && !chosenFunction;
   const canSubmit = !pending && !submittingGrant && !unavailableFunction && canEdit;
   const title = action.kind === "grant" ? "Conceder acesso" : username;
@@ -123,6 +125,7 @@ export function AccessForm({ action, venueId, actorId, venueName, delegable, fun
       userId: action.kind === "grant" ? target! : action.user.userId,
       permissions,
       functionId: usingFunction ? functionChoice : undefined,
+      team: action.kind === "grant" ? team : undefined,
     });
   };
   const groupSections = permissionFunctionGroups.map((group) => {
@@ -208,13 +211,14 @@ export function AccessForm({ action, venueId, actorId, venueName, delegable, fun
           <fieldset className="space-y-2" disabled={pending}>
             <legend className="mb-2 text-sm font-medium">Usuário</legend>
             <Input aria-label="Buscar usuário da organização" placeholder="Buscar por nome" maxLength={100} value={search}
-              onChange={(event) => { setSearch(event.target.value); setTarget(null); }} />
+              onChange={(event) => { setSearch(event.target.value); setTarget(null); setTeam(undefined); }} />
             <div className="max-h-36 space-y-1 overflow-y-auto rounded-md border p-2">
               {candidates.isLoading && <Skeleton className="h-8" />}
               {candidates.isError && <Button type="button" variant="outline" onClick={() => void candidates.refetch()}>Tentar carregar usuários novamente</Button>}
               {candidates.data?.pages.flatMap((page) => page.users).map((user) => (
                 <label key={user.userId} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
-                  <input type="radio" name="access-user" checked={target === user.userId} onChange={() => setTarget(user.userId)} />
+                  <input type="radio" name="access-user" checked={target === user.userId}
+                    onChange={() => { setTarget(user.userId); setTeam(undefined); }} />
                   {user.name}
                 </label>
               ))}
@@ -224,6 +228,12 @@ export function AccessForm({ action, venueId, actorId, venueName, delegable, fun
             {candidates.hasNextPage && <Button type="button" variant="outline" size="sm" disabled={candidates.isFetchingNextPage}
               onClick={() => void candidates.fetchNextPage()}>Mais usuários</Button>}
           </fieldset>
+        )}
+        {action.kind === "grant" && target && (
+          <TeamAccessChoice key={target} venueId={venueId} userId={target} mode="venue" value={team} onChange={setTeam} />
+        )}
+        {action.kind === "details" && action.user.teamContact && (
+          <p className="text-sm">Equipe: {action.user.teamContact.name}</p>
         )}
         {canEdit && (functions.length > 0 || unavailableFunction) && (
           <PermissionFunctionSelect functions={functions} value={functionChoice} onChange={setFunctionChoice} />
@@ -319,19 +329,21 @@ function VenueAccessContent({ venueId, actorId }: { venueId: string; actorId: st
   const functions = first?.canViewFunctions ? (functionsQuery.data ?? []).filter((item) =>
     item.permissions.some((permission) => first.delegablePermissions.includes(permission))) : [];
   const mutation = useMutation({
-    mutationFn: async ({ selected, userId, permissions, functionId }: { selected: Action; userId: string; permissions: string[]; functionId?: string }) => {
+    mutationFn: async ({ selected, userId, permissions, functionId, team }: {
+      selected: Action; userId: string; permissions: string[]; functionId?: string; team?: TeamChoice;
+    }) => {
       if (functionId) {
         const revision = selected.kind === "details" ? selected.user.revision : undefined;
-        return permissionFunctionService.apply(venueId, userId, functionId, "venue", revision);
+        return permissionFunctionService.apply(venueId, userId, functionId, "venue", revision, team);
       }
-      if (selected.kind === "grant") await venueAccessService.grant(venueId, userId, permissions);
+      if (selected.kind === "grant") await venueAccessService.grant(venueId, userId, permissions, team);
       else if (selected.kind === "details") await venueAccessService.edit(venueId, selected.user, permissions);
       else await venueAccessService.revoke(venueId, selected.user);
       return { omitted: [] as string[] };
     },
     onSuccess: async (result, input) => {
       setAction(null);
-      await queryClient.invalidateQueries({ queryKey: key });
+      await queryClient.invalidateQueries({ queryKey: ["venue-access", venueId] });
       notifySuccess({
         title: input.selected.kind === "revoke" ? "Acesso revogado" : "Acesso atualizado",
         description: omittedPermissionMessage(result?.omitted ?? []),
@@ -340,7 +352,7 @@ function VenueAccessContent({ venueId, actorId }: { venueId: string; actorId: st
     onError: async (error) => {
       notifyError(error, { fallback: "Não foi possível atualizar o acesso. Tente novamente." });
       if (isAxiosError(error) && [403, 404, 409].includes(error.response?.status ?? 0)) setAction(null);
-      await queryClient.invalidateQueries({ queryKey: key });
+      await queryClient.invalidateQueries({ queryKey: ["venue-access", venueId] });
     },
   });
   const users = list.data?.pages.flatMap((page) => page.users) ?? [];
