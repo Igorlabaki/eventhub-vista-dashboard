@@ -11,6 +11,8 @@ const options = [
   ["warnGuests", "Lista de convidados vazia ou incompleta"],
   ["warnWorkers", "Evento sem colaboradores"],
   ["warnSchedule", "Evento sem programação"],
+  ["warnContract", "Avisar quando faltar contrato assinado"],
+  ["warnPayment", "Avisar quando houver pagamento pendente"],
 ] as const;
 
 export function VenueEventPendenciesSettingsForm({ venueId }: { venueId: string }) {

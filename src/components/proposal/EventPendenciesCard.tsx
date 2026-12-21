@@ -16,6 +16,11 @@ function actionFor(item: EventPendency, proposalId: string, dateEventId: string,
       return { to: `${path}/attendance-list?tab=workers`, label: "Abrir colaboradores" };
     case "SCHEDULE_MISSING":
       return { to: `${path}/schedule`, label: "Abrir programação" };
+    case "SIGNED_CONTRACT_MISSING":
+      return { to: `${path}/documents`, label: "Abrir documentos" };
+    case "PAYMENT_MISSING":
+    case "PAYMENT_BALANCE_DUE":
+      return { to: `${path}/payment`, label: "Abrir pagamentos" };
     case "SERVICE_TEAM_MISSING":
       return {
         to: `${path}/preparacao/${encodeURIComponent(item.serviceId)}?dateEventId=${encodeURIComponent(dateEventId)}`,

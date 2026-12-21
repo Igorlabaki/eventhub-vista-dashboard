@@ -15,6 +15,7 @@ import { DocumentListSkeleton } from "./document-list-skeleton";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { Document, DocumentType } from "@/types/document";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Plus } from "lucide-react";
 import { useDocumentStore } from "@/store/documentStore";
 import { useToast } from "@/hooks/use-toast";
@@ -89,7 +90,7 @@ export function DocumentList({
     if (!currentUserVenuePermission?.permissions) return false;
     return currentUserVenuePermission.permissions.includes(
       "VIEW_PROPOSAL_DOCUMENTS"
-    );
+    ) || hasEditPermission();
   };
 
   if (!documents || documents.length === 0) {
@@ -123,7 +124,10 @@ export function DocumentList({
                 selectedDocumentIds.includes(document.id) && "bg-violet-100"
               )}
             >
-              <TableCell className="font-medium">{document.title}</TableCell>
+              <TableCell className="font-medium">
+                {document.title}
+                {document.isSignedContract && <Badge variant="secondary" className="ml-2">Contrato assinado</Badge>}
+              </TableCell>
               <TableCell className="text-center">
                 <div className="flex items-center justify-center gap-2">
                   {onArchive && document.imageUrl && (!document.paymentId ||

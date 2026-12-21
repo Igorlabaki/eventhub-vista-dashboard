@@ -4,11 +4,15 @@ import { useEffect } from "react";
 import { api } from "@/lib/axios";
 import { eventPendencyKey, queryClient } from "@/lib/query-client";
 import { useUserStore } from "@/store/userStore";
+import { formatCurrency } from "@/lib/utils";
 
-export type EventPendencySettings = { leadDays: number; warnGuests: boolean; warnWorkers: boolean; warnSchedule: boolean };
+export type EventPendencySettings = {
+  leadDays: number; warnGuests: boolean; warnWorkers: boolean; warnSchedule: boolean; warnContract: boolean; warnPayment: boolean;
+};
 
 export type EventPendency =
-  | { kind: "GUEST_LIST_EMPTY" | "WORKERS_MISSING" | "SCHEDULE_MISSING" }
+  | { kind: "GUEST_LIST_EMPTY" | "WORKERS_MISSING" | "SCHEDULE_MISSING" | "SIGNED_CONTRACT_MISSING" | "PAYMENT_MISSING" }
+  | { kind: "PAYMENT_BALANCE_DUE"; remainingCents: number }
   | { kind: "GUEST_LIST_INCOMPLETE"; registered: number; expected: number; missing: number }
   | { kind: "SERVICE_TEAM_MISSING"; serviceId: string; name: string };
 
@@ -71,9 +75,16 @@ export function eventPendencyCopy(item: EventPendency) {
     case "WORKERS_MISSING": return { title: "Nenhum colaborador adicionado", short: "Sem colaboradores" };
     case "SCHEDULE_MISSING": return { title: "Programação ainda não montada", short: "Sem programação" };
     case "SERVICE_TEAM_MISSING": return { title: `${item.name} está sem equipe`, short: `${item.name} sem equipe` };
+    case "SIGNED_CONTRACT_MISSING": return { title: "Contrato assinado não registrado", short: "Sem contrato assinado" };
+    case "PAYMENT_MISSING": return { title: "Nenhum pagamento registrado", short: "Sem pagamento registrado" };
+    case "PAYMENT_BALANCE_DUE": {
+      const amount = formatCurrency(item.remainingCents / 100);
+      return { title: `Saldo a pagar de ${amount}`, short: `Saldo a pagar ${amount}` };
+    }
   }
 }
 
 export function eventPendencyId(item: EventPendency) {
+  if (item.kind === "PAYMENT_BALANCE_DUE") return "PAYMENT_MISSING";
   return item.kind === "SERVICE_TEAM_MISSING" ? `${item.kind}:${item.serviceId}` : item.kind;
 }

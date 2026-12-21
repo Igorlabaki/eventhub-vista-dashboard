@@ -15,6 +15,7 @@ export interface Document {
   updatedAt: Date;
   thumbnailUrl?: string;
   fileType: DocumentType;
+  isSignedContract?: boolean;
   proposalId: string;
   paymentId?: string;
   proposal: Proposal;
@@ -25,6 +26,7 @@ export interface CreateDocumentDTO {
   title: string;
   proposalId: string;
   fileType: DocumentType;
+  isSignedContract?: boolean;
   file?: File | null;
   pdfUrl?: string;
   imageUrl?: string;
@@ -33,8 +35,10 @@ export interface CreateDocumentDTO {
 
 export interface UpdateDocumentDTO {
   documentId: string;
+  proposalId?: string;
   title: string;
   fileType?: DocumentType;
+  isSignedContract?: boolean;
   file?: File | null;
   imageUrl?: string;
 }

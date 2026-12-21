@@ -8,7 +8,7 @@ import { useToast } from "@/hooks/use-toast";
 import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
 import { useEffect } from "react";
-import { CreateDocumentDTO } from "@/types/document";
+import { CreateDocumentDTO, UpdateDocumentDTO } from "@/types/document";
 import { useArchiveOffer } from "@/components/documentation/useArchiveOffer";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 
@@ -55,18 +55,7 @@ export function DocumentSection({
 
   const handleSubmit = async (data: CreateDocumentDTO) => {
     try {
-      let response;
-      if (selectedDocument) {
-        response = await updateDocument({
-          documentId: selectedDocument.id,
-          title: data.title,
-          imageUrl: data.imageUrl || "",
-          file: data.file,
-          fileType: data.fileType,
-        });
-      } else {
-        response = await createDocument(data);
-      }
+      const response = await createDocument(data);
 
       const { title, message } = handleBackendSuccess(
         response,
@@ -83,17 +72,9 @@ export function DocumentSection({
     }
   };
 
-  const handleUpdate = async (
-    data: CreateDocumentDTO & { documentId: string }
-  ) => {
+  const handleUpdate = async (data: UpdateDocumentDTO) => {
     try {
-      const response = await updateDocument({
-        documentId: data.documentId,
-        title: data.title,
-        imageUrl: data.imageUrl || "",
-        file: data.file,
-        fileType: data.fileType,
-      });
+      const response = await updateDocument(data);
 
       const { title, message } = handleBackendSuccess(
         response,
@@ -140,7 +121,7 @@ export function DocumentSection({
           showForm={showForm}
           list={
             <DocumentList
-              documents={documents}
+              documents={documents.filter(document => document.proposalId === proposalId)}
               onCreateClick={onCreateClick}
               onEditClick={setSelectedDocument}
               onDeleteDocument={(document) => handleDelete(document.id)}

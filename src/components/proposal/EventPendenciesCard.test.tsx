@@ -35,4 +35,16 @@ describe("card de pendências", () => {
     readPendencies.mockReturnValue({ data: { dates: [] } });
     expect(renderCard()).toBe("");
   });
+
+  it("mostra o contrato e o saldo com atalhos do mesmo orçamento", () => {
+    readPendencies.mockReturnValue({ data: { dates: [{ dateEventId: "date", startDate: "2026-04-25T17:00:00.000Z", items: [
+      { kind: "SIGNED_CONTRACT_MISSING" }, { kind: "PAYMENT_BALANCE_DUE", remainingCents: 75_000 },
+    ] }] } });
+    const markup = renderCard();
+    expect(markup).toContain("Contrato assinado não registrado");
+    expect(markup).toMatch(/Saldo a pagar de R\$\s750,00/);
+    expect(markup).toContain('href="/proposal/proposal/documents"');
+    expect(markup).toContain('href="/proposal/proposal/payment"');
+    expect(markup).toContain('aria-label="2 pendências"');
+  });
 });

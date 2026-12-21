@@ -19,6 +19,7 @@ export const documentService = {
     formData.append('title', data.title);
     formData.append('proposalId', data.proposalId);
     formData.append('fileType', data.fileType);
+    if (data.isSignedContract !== undefined) formData.append('isSignedContract', String(data.isSignedContract));
     if (data.file) {
       formData.append('file', data.file);
     }
@@ -36,10 +37,12 @@ export const documentService = {
     return response.data;
   },
 
-  async updateDocument({ documentId, title, fileType, file, imageUrl }: UpdateDocumentDTO): Promise<DocumentUpdateResponse> {
+  async updateDocument({ documentId, proposalId, title, fileType, file, imageUrl, isSignedContract }: UpdateDocumentDTO): Promise<DocumentUpdateResponse> {
     const formData = new FormData();
     formData.append('title', title);
     formData.append('documentId', documentId);
+    if (proposalId) formData.append('proposalId', proposalId);
+    if (isSignedContract !== undefined) formData.append('isSignedContract', String(isSignedContract));
     if (fileType) {
       formData.append('fileType', fileType);
     }
@@ -67,4 +70,4 @@ export const documentService = {
     const response = await api.delete(`/document/delete/${id}`);
     return response.data;
   }
-}; 
+};

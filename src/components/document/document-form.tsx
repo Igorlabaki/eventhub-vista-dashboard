@@ -3,6 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useState } from "react";
 import { useVenueFilePreview } from "@/lib/venue-file";
 import { FormLayout } from "@/components/ui/form-layout";
@@ -35,6 +36,7 @@ interface DocumentFormProps {
 type DocumentFormValues = {
   title: string;
   fileType: DocumentType;
+  isSignedContract: boolean;
   file?: File | null;
 };
 
@@ -51,6 +53,7 @@ export function DocumentForm({ document, proposalId, onSubmit, onUpdate, onDelet
       required_error: "Tipo de arquivo é obrigatório",
     }),
     file: z.any().optional(),
+    isSignedContract: z.boolean(),
   });
 
   const form = useForm<DocumentFormValues>({
@@ -59,6 +62,7 @@ export function DocumentForm({ document, proposalId, onSubmit, onUpdate, onDelet
       title: document?.title || '',
       fileType: document?.fileType || undefined,
       file: null,
+      isSignedContract: !!document?.isSignedContract && !document.paymentId,
     },
   });
 
@@ -67,6 +71,7 @@ export function DocumentForm({ document, proposalId, onSubmit, onUpdate, onDelet
       title: document?.title || '',
       fileType: document?.fileType || undefined,
       file: null,
+      isSignedContract: !!document?.isSignedContract && !document.paymentId,
     });
     setPreview(document?.imageUrl || null);
   }, [document, form]);
@@ -81,27 +86,17 @@ export function DocumentForm({ document, proposalId, onSubmit, onUpdate, onDelet
     }
   };
 
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>, onChange: (file: File | null) => void) => {
-    const file = e.target.files?.[0] || null;
-    if (file) {
-      const url = URL.createObjectURL(file);
-      setPreview(url);
-      onChange(file);
-    } else {
-      setPreview(document?.imageUrl || null);
-      onChange(null);
-    }
-  };
-
   const handleSubmit = async (values: DocumentFormValues) => {
     setIsSubmitting(true);
     try {
       if (document) {
         await onUpdate({
           documentId: document.id,
+          proposalId,
           title: values.title,
           fileType: values.fileType,
           file: values.file,
+          isSignedContract: document.paymentId ? undefined : values.isSignedContract,
         });
       } else {
         await onSubmit({
@@ -109,6 +104,7 @@ export function DocumentForm({ document, proposalId, onSubmit, onUpdate, onDelet
           proposalId,
           fileType: values.fileType,
           file: values.file,
+          isSignedContract: values.isSignedContract,
         });
       }
     } finally {
@@ -185,6 +181,7 @@ export function DocumentForm({ document, proposalId, onSubmit, onUpdate, onDelet
                   const file = e.target.files?.[0] || null;
                   setPreview(file ? URL.createObjectURL(file) : document?.imageUrl || null);
                   field.onChange(file);
+                  form.setValue("isSignedContract", !file && !!document?.isSignedContract && !document.paymentId);
                 }}
                 required={!isEditing}
               />
@@ -215,6 +212,18 @@ export function DocumentForm({ document, proposalId, onSubmit, onUpdate, onDelet
           </FormItem>
         )}
       />
+      {!document?.paymentId && <FormField
+        control={form.control}
+        name="isSignedContract"
+        render={({ field }) => (
+          <FormItem className="flex items-center gap-2 space-y-0">
+            <FormControl>
+              <Checkbox checked={field.value} onCheckedChange={checked => field.onChange(checked === true)} />
+            </FormControl>
+            <FormLabel>Contrato assinado</FormLabel>
+          </FormItem>
+        )}
+      />}
     </FormLayout>
   );
 } 

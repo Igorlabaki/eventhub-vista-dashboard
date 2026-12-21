@@ -88,7 +88,7 @@ api.interceptors.response.use(
     }
     if (successfulWrite) {
       const pendencySettings = /^\/venue\/([^/]+)\/event-pendency-settings$/.exec(url ?? '');
-      const pendencyMutation = /^\/(?:dateEvent|person|schedule|service)\/(?:create|update|delete)|^\/proposal\/(?:create|updatePer|delete|service-preparation\/|options\/|presentation\/[^/]+\/(?:recalculate|services|options|service-revisions))/.test(url ?? '');
+      const pendencyMutation = /^\/(?:dateEvent|person|schedule|service|document|payment)\/(?:create|update|delete)|^\/proposal\/(?:create|updatePer|delete|service-preparation\/|options\/|service-revisions\/|presentation\/[^/]+\/(?:recalculate|services|options|service-revisions))/.test(url ?? '');
       if (pendencySettings) invalidateEventPendencies(decodeURIComponent(pendencySettings[1]));
       else if (pendencyMutation) {
         const venueId = response.data?.data?.venueId;

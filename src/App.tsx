@@ -199,7 +199,7 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/proposal/:id/contact" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_CONTACT"><ProposalContact /></ProtectedRoute>} />
                 <Route path="/proposal/:id/payment" element={<ProtectedRoute requiredPermission={["VIEW_PROPOSAL_PAYMENTS", "EDIT_PROPOSAL_PAYMENTS"]}><ProposalPayment /></ProtectedRoute>} />
                 <Route path="/proposal/:id/contract" element={<ProtectedRoute requiredPermission="SEND_PROPOSAL_DOCUMENTS"><ProposalContract /></ProtectedRoute>} />
-                <Route path="/proposal/:id/documents" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_DOCUMENTS"><ProposalDocuments /></ProtectedRoute>} />
+                <Route path="/proposal/:id/documents" element={<ProtectedRoute requiredPermission={["VIEW_PROPOSAL_DOCUMENTS", "EDIT_PROPOSAL_DOCUMENTS"]}><ProposalDocuments /></ProtectedRoute>} />
                 <Route path="/proposal/:id/schedule" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_SCHEDULE"><ProposalSchedulePage /></ProtectedRoute>} />
                 <Route path="/proposal/:id/send-message" element={<ProposalOverviewRedirect />} />
                 <Route path="/proposal/:id/send-suppliers" element={<ProtectedRoute requiredPermission="SEND_PROPOSAL_INFO"><SendSuppliers /></ProtectedRoute>} />
