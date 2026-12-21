@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
-import { FileText, Folder as FolderIcon, FolderPlus, Upload, MoreHorizontal } from "lucide-react";
+import { FileText, Folder as FolderIcon, FolderPlus, LockKeyhole, Search, Trash2, Upload, MoreHorizontal } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { FolderBrowser, MemberPicker } from "@/components/documentation/ArchiveDialog";
 import { useArchiveOffer } from "@/components/documentation/useArchiveOffer";
 import {
   documentationApi, documentationError, documentationKindLabel, documentationPage, useDocumentation, useDocumentationFolders,
-  type Entries, type Folder, type Item, type Members, type TrashEntry, type TrashPage,
+  type DocumentationSort, type DocumentationSummary, type Entries, type FileFormat, type Folder, type Item,
+  type Members, type TrashEntry, type TrashPage,
 } from "@/components/documentation/api";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/axios";
 import { notifySuccess } from "@/lib/user-feedback";
 
@@ -23,6 +25,24 @@ const titles: Record<Action, string> = {
   new: "Nova pasta", rename: "Renomear", move: "Mover para outra pasta",
   remove: "Remover da pasta?", audience: "Acesso à pasta", restore: "Restaurar",
 };
+
+type TypeFilter = "all" | "folders" | FileFormat;
+const typeLabels: Record<TypeFilter, string> = {
+  all: "Todos os tipos", folders: "Pastas", pdf: "PDF", image: "Imagem", xml: "XML", other: "Outros arquivos",
+};
+const sortLabels: Record<DocumentationSort, string> = { recent: "Mais recentes", oldest: "Mais antigos", name: "Nome de A a Z" };
+const summaryCards = [
+  { key: "folders", label: "Pastas", icon: FolderIcon, color: "bg-indigo-100 text-indigo-600" },
+  { key: "files", label: "Arquivos", icon: FileText, color: "bg-sky-100 text-sky-600" },
+  { key: "restrictedFolders", label: "Pastas restritas", icon: LockKeyhole, color: "bg-violet-100 text-violet-600" },
+] as const;
+const dateFormat = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" });
+const numberFormat = new Intl.NumberFormat("pt-BR");
+const filterControl = "h-10 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+function EntryType({ label }: { label: string }) {
+  return <span className="inline-flex rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{label}</span>;
+}
 
 function ManageEntry({ venueId, folderId, selection, onClose }: {
   venueId: string; folderId: string | null; selection: Selection; onClose: (folder?: string) => void;
@@ -184,20 +204,36 @@ function DocumentationLibrary({ venueId, folderId }: { venueId: string; folderId
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
+  const [type, setType] = useState<TypeFilter>("all");
+  const [sort, setSort] = useState<DocumentationSort>("recent");
   const [trashOpen, setTrashOpen] = useState(false);
   const [selection, setSelection] = useState<Selection>();
   const [preview, setPreview] = useState<Item>();
   const [uploadError, setUploadError] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const base = documentationApi(venueId);
+  const showFiles = type !== "folders" && !trashOpen;
+  const showFolders = !trashOpen && (type === "folders" || (type === "all" && !query));
+  const format = type === "all" || type === "folders" ? undefined : type;
+  const filtered = Boolean(query || type !== "all");
+  useEffect(() => {
+    const timer = window.setTimeout(() => setQuery(search.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [search]);
+  const summary = useQuery({
+    queryKey: [...access.scope, "summary", folderId], enabled: Boolean(access.capabilities) && !trashOpen,
+    queryFn: async ({ signal }) => (await api.get<DocumentationSummary>(`${base}/summary`, {
+      params: { folderId: folderId ?? undefined }, signal,
+    })).data,
+  });
   const listing = useInfiniteQuery({
-    queryKey: [...access.scope, "entries", folderId, query], enabled: Boolean(access.capabilities), initialPageParam: "",
+    queryKey: [...access.scope, "entries", folderId, query, format, sort], enabled: Boolean(access.capabilities) && showFiles, initialPageParam: "",
     queryFn: async ({ pageParam, signal }) => (await api.get<Entries>(`${base}/entries`, {
-      params: { folderId: folderId ?? undefined, q: query, cursor: pageParam || undefined }, signal,
+      params: { folderId: folderId ?? undefined, q: query, format, sort, cursor: pageParam || undefined }, signal,
     })).data,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
-  const folderListing = useDocumentationFolders(venueId, folderId, !query && !trashOpen);
+  const folderListing = useDocumentationFolders(venueId, folderId, showFolders, { sort, q: type === "folders" ? query : "" });
   const trash = useInfiniteQuery({
     queryKey: [...access.scope, "trash"], enabled: trashOpen && access.capabilities?.manage === true, initialPageParam: "",
     queryFn: async ({ pageParam, signal }) => (await api.get<TrashPage>(`${base}/trash`, {
@@ -206,12 +242,21 @@ function DocumentationLibrary({ venueId, folderId }: { venueId: string; folderId
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
   const trashEntries = trash.data?.pages.flatMap((page) => page.entries) ?? [];
-  const page = listing.data?.pages[0];
-  const items = listing.data?.pages.flatMap((section) => section.items) ?? [];
-  const folders = query ? [] : folderListing.data?.pages.flatMap((section) => section.folders) ?? [];
+  const breadcrumbs = (showFiles ? listing.data?.pages[0]?.breadcrumbs : folderListing.data?.pages[0]?.breadcrumbs) ?? [];
+  const items = showFiles ? listing.data?.pages.flatMap((section) => section.items) ?? [] : [];
+  const folders = showFolders ? folderListing.data?.pages.flatMap((section) => section.folders) ?? [] : [];
   const editable = Boolean(access.capabilities?.edit);
-  const uploadAllowed = editable;
+  const uploadAllowed = editable && !trashOpen;
   const manage = Boolean(access.capabilities?.manage);
+  const loading = (showFolders && folderListing.isPending) || (showFiles && listing.isPending);
+  const empty = (!showFolders || folderListing.isSuccess) && (!showFiles || listing.isSuccess) && !folders.length && !items.length;
+
+  function clearFilters() {
+    setSearch("");
+    setQuery("");
+    setType("all");
+    setSort("recent");
+  }
 
 
   function filesSelected(files: File[]) {
@@ -245,90 +290,168 @@ function DocumentationLibrary({ venueId, folderId }: { venueId: string; folderId
     {access.enabled && <Button variant="outline" onClick={() => void access.refresh()}>Tentar novamente</Button>}</div>;
   return <div className="space-y-5" onDragOver={(event) => { if (uploadAllowed) event.preventDefault(); }}
     onDrop={(event) => { if (uploadAllowed) { event.preventDefault(); filesSelected(Array.from(event.dataTransfer.files)); } }}>
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <nav aria-label="Caminho da pasta" className="flex flex-wrap gap-2 text-sm">
-        <Link to={documentationPage(venueId)} className="underline-offset-4 hover:underline">Documentação</Link>
-        {page?.breadcrumbs.map((folder) => <span key={folder.id}>
-          <span aria-hidden="true" className="pr-2">/</span><Link to={documentationPage(venueId, folder.id)} className="hover:underline">{folder.name}</Link>
-        </span>)}
-      </nav>
-      <div className="flex flex-wrap gap-2">
-        {manage && <Button variant="ghost" onClick={() => setTrashOpen(!trashOpen)}>{trashOpen ? "Voltar aos arquivos" : "Lixeira"}</Button>}
-        {editable && !trashOpen && <>
+    {!trashOpen && <>
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
+        <dl aria-label="Indicadores da pasta" className="grid min-w-0 flex-1 gap-3 sm:grid-cols-3">
+          {summaryCards.map(({ key, label, icon: Icon, color }) => <div key={key}
+            className="flex min-w-0 items-center gap-3 rounded-2xl border bg-white px-4 py-3">
+            <span className={"flex h-11 w-11 shrink-0 items-center justify-center rounded-xl " + color}>
+              <Icon aria-hidden="true" className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <dt className="text-sm text-muted-foreground">{label}</dt>
+              <dd className="text-2xl font-semibold tabular-nums">
+                {summary.isPending ? <Skeleton aria-label="Carregando indicador" className="my-1 h-6 w-10" />
+                  : summary.data ? numberFormat.format(summary.data[key]) : "—"}
+              </dd>
+            </div>
+          </div>)}
+        </dl>
+        {editable && <div className="flex flex-wrap gap-2 sm:justify-end">
           <Button variant="outline" onClick={() => setSelection({ action: "new" })}><FolderPlus className="mr-2 h-4 w-4" />Nova pasta</Button>
-          {uploadAllowed && <Button onClick={() => input.current?.click()}><Upload className="mr-2 h-4 w-4" />Enviar arquivos</Button>}
+          <Button onClick={() => input.current?.click()}><Upload className="mr-2 h-4 w-4" />Enviar arquivos</Button>
           <input ref={input} type="file" multiple className="hidden" accept=".pdf,.xml,.jpg,.jpeg,.png,.webp"
             onChange={(event) => { filesSelected(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
-        </>}
+        </div>}
       </div>
-    </div>
-    {uploadError && <p role="alert">{uploadError}</p>}
-    {trashOpen ? <section className="space-y-2">
-      <h2 className="text-lg font-semibold">Lixeira</h2>
-      {trash.isPending && <p role="status">Carregando itens da lixeira…</p>}
-      {trash.isError && <p role="alert">{documentationError(trash.error, "Não foi possível abrir a lixeira.").message}</p>}
-      {!trash.isPending && !trash.isError && !trashEntries.length && <p className="text-sm text-muted-foreground">A lixeira está vazia.</p>}
-      {trashEntries.map((entry) => <div key={entry.id} className="flex items-center justify-between gap-3 rounded-md border p-3">
-        <span className="min-w-0 break-words">{entry.name}
-          <span className="block text-xs text-muted-foreground">
-            {entry.type === "folder" ? "Pasta" : "Arquivo"}
-            {entry.path?.length ? ` · ${["Documentação", ...entry.path.map((folder) => folder.name)].join(" / ")}` : ""}
-            {entry.deletedAt ? ` · ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" }).format(new Date(entry.deletedAt))}` : ""}
-          </span>
-        </span>
-        <Button variant="outline" onClick={() => setSelection({ action: "restore", trash: entry })}>Restaurar</Button>
-      </div>)}
-      {trash.hasNextPage && <Button variant="outline" disabled={trash.isFetchingNextPage} onClick={() => void trash.fetchNextPage()}>
-        {trash.isFetchingNextPage ? "Carregando…" : "Carregar mais"}
-      </Button>}
-    </section> : <>
-      {folderId && page?.breadcrumbs.length ? <p className="text-sm text-muted-foreground">
-        Destino do envio: {["Documentação", ...page.breadcrumbs.map((folder) => folder.name)].join(" / ")}
-      </p> : null}
-      <form className="flex max-w-lg gap-2" onSubmit={(event) => { event.preventDefault(); setQuery(search.trim()); }}>
-        <Input type="search" aria-label="Buscar documentos" placeholder="Buscar documentos pelo nome" value={search}
-          onChange={(event) => { setSearch(event.target.value); if (!event.target.value) setQuery(""); }} />
-        <Button type="submit" variant="outline">Buscar</Button>
+      {summary.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+        <span>Não foi possível atualizar os indicadores.</span>
+        <Button variant="ghost" size="sm" onClick={() => void summary.refetch()}>Tentar novamente</Button>
+      </div>}
+      <form aria-label="Filtros da Documentação"
+        className="flex flex-wrap items-center gap-3 rounded-2xl border bg-white p-4"
+        onSubmit={(event) => { event.preventDefault(); setQuery(search.trim()); }}>
+        <div className="relative w-full min-w-0 lg:w-auto lg:flex-[2]">
+          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+          <Input type="search" aria-label={type === "folders" ? "Buscar subpastas pelo nome" : "Buscar arquivos pelo nome"}
+            placeholder={type === "folders" ? "Buscar subpastas pelo nome" : "Buscar pelo nome"}
+            value={search} maxLength={120} className="pl-9"
+            onChange={(event) => { setSearch(event.target.value); if (!event.target.value) setQuery(""); }} />
+        </div>
+        <div className="grid min-w-0 flex-1 grid-cols-2 gap-3">
+          <select aria-label="Tipo" className={filterControl} value={type} onChange={(event) => {
+            setType(event.target.value as TypeFilter); setQuery(search.trim());
+          }}>
+            {Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          <select aria-label="Ordenação" className={filterControl} value={sort} onChange={(event) => {
+            setSort(event.target.value as DocumentationSort); setQuery(search.trim());
+          }}>
+            {Object.entries(sortLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+        </div>
+        <Button type="button" variant="ghost" onClick={clearFilters}>Limpar</Button>
       </form>
-      {listing.isPending && <p role="status">Carregando pastas e arquivos…</p>}
-      {listing.isError && <div className="space-y-2" role="alert">
-        <p>{documentationError(listing.error, "Não foi possível carregar a pasta.").message}</p>
-        <Button variant="outline" onClick={() => void listing.refetch()}>Atualizar</Button>
-      </div>}
-      {!query && folderListing.isError && <div role="alert" className="text-sm">
-        {documentationError(folderListing.error, "Não foi possível carregar as subpastas.").message}
-        <Button variant="ghost" onClick={() => void folderListing.refetch()}>Atualizar pastas</Button>
-      </div>}
-      {!listing.isPending && !listing.isError && (query || folderListing.isSuccess) && !items.length && !folders.length &&
-        <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
-          {query ? "Nenhum arquivo encontrado. Tente outro nome." : editable ? "Crie uma pasta ou envie seu primeiro arquivo." : "Esta pasta está vazia."}
-        </p>}
-      <ul className="divide-y rounded-md border empty:hidden">
-        {folders.map((folder) => <li key={folder.id} className="flex min-w-0 items-center justify-between gap-2 p-2">
-          <Link to={documentationPage(venueId, folder.id)} className="flex min-w-0 items-center gap-2 px-2 py-1 hover:underline">
-            <FolderIcon aria-hidden className="h-4 w-4 shrink-0" /><span className="break-words">{folder.name}</span>
-            {folder.restricted && <span className="text-xs text-muted-foreground">Restrita</span>}
-          </Link>{actions({ type: "folder", entry: folder })}
-        </li>)}
-        {items.map((item) => <li key={item.id} className="flex min-w-0 items-center justify-between gap-2 p-2">
-          <button type="button" className="flex min-w-0 items-center gap-2 px-2 py-1 text-left hover:underline" onClick={() => setPreview(item)}>
-            <FileText aria-hidden className="h-4 w-4 shrink-0" />
-            <span className="min-w-0 break-words">{item.name}
-              <span className="block text-xs text-muted-foreground">
-                {documentationKindLabel(item.kind, item.mime)}
-                {query && ` · ${["Documentação", ...item.path.map((folder) => folder.name)].join(" / ")}`}
-                {` · ${new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" }).format(new Date(item.createdAt))}`}{item.author && ` · ${item.author}`}
-              </span>
-            </span>
-          </button>{actions({ type: "item", entry: item })}
-        </li>)}
-      </ul>
-      {!query && folderListing.hasNextPage && <Button variant="outline" disabled={folderListing.isFetchingNextPage}
-        onClick={() => void folderListing.fetchNextPage()}>Carregar mais pastas</Button>}
-      {listing.hasNextPage && <Button variant="outline" disabled={listing.isFetchingNextPage} onClick={() => void listing.fetchNextPage()}>
-        {listing.isFetchingNextPage ? "Carregando…" : "Carregar mais"}
-      </Button>}
     </>}
+    {uploadError && <p role="alert">{uploadError}</p>}
+    <section aria-label={trashOpen ? "Lixeira" : "Arquivos e pastas"} className="min-w-0 overflow-hidden rounded-2xl border bg-white">
+      {(folderId || manage) && <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+        {folderId && !trashOpen && <nav aria-label="Caminho da pasta" className="flex min-w-0 flex-wrap gap-2 break-words text-sm">
+          <Link to={documentationPage(venueId)} className="text-primary hover:underline">Documentação</Link>
+          {breadcrumbs.map((folder) => <span key={folder.id} className="min-w-0">
+            <span aria-hidden="true" className="pr-2 text-muted-foreground">/</span>
+            {folder.id === folderId ? <span aria-current="location">{folder.name}</span>
+              : <Link to={documentationPage(venueId, folder.id)} className="text-primary hover:underline">{folder.name}</Link>}
+          </span>)}
+        </nav>}
+        {manage && <Button className="ml-auto" variant="outline" size="sm" onClick={() => setTrashOpen(!trashOpen)}>
+          {!trashOpen && <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />}
+          {trashOpen ? "Voltar aos arquivos" : "Lixeira"}
+        </Button>}
+      </div>}
+      {trashOpen ? <div className="divide-y">
+        {trash.isPending && <p role="status" className="p-5 text-sm">Carregando itens da lixeira…</p>}
+        {trash.isError && <div role="alert" className="space-y-2 p-5 text-sm">
+          <p>{documentationError(trash.error, "Não foi possível abrir a lixeira.").message}</p>
+          <Button variant="outline" size="sm" onClick={() => void trash.refetch()}>Tentar novamente</Button>
+        </div>}
+        {trash.isSuccess && !trashEntries.length && <p className="p-5 text-sm text-muted-foreground">A lixeira está vazia.</p>}
+        {trashEntries.map((entry) => <div key={entry.id} className="flex items-center justify-between gap-3 px-4 py-3">
+          <span className="min-w-0 break-words text-sm font-medium">{entry.name}
+            <span className="block text-xs font-normal text-muted-foreground">
+              {entry.type === "folder" ? "Pasta" : "Arquivo"}
+              {entry.path?.length ? " · " + ["Documentação", ...entry.path.map((folder) => folder.name)].join(" / ") : ""}
+              {entry.deletedAt ? " · " + dateFormat.format(new Date(entry.deletedAt)) : ""}
+            </span>
+          </span>
+          <Button size="sm" variant="outline" onClick={() => setSelection({ action: "restore", trash: entry })}>Restaurar</Button>
+        </div>)}
+        {trash.hasNextPage && <div className="p-4"><Button variant="outline" disabled={trash.isFetchingNextPage}
+          onClick={() => void trash.fetchNextPage()}>{trash.isFetchingNextPage ? "Carregando…" : "Carregar mais"}</Button></div>}
+      </div> : <>
+        {loading && <p role="status" className="p-5 text-sm text-muted-foreground">Carregando pastas e arquivos…</p>}
+        {showFolders && folderListing.isError && <div role="alert" className="space-y-2 p-5 text-sm">
+          <p>{documentationError(folderListing.error, "Não foi possível carregar as pastas.").message}</p>
+          <Button variant="outline" size="sm" onClick={() => void folderListing.refetch()}>Atualizar pastas</Button>
+        </div>}
+        {showFiles && listing.isError && <div role="alert" className="space-y-2 p-5 text-sm">
+          <p>{documentationError(listing.error, "Não foi possível carregar os arquivos.").message}</p>
+          <Button variant="outline" size="sm" onClick={() => void listing.refetch()}>Atualizar arquivos</Button>
+        </div>}
+        {empty && <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
+          <FolderIcon aria-hidden="true" className="h-7 w-7 text-indigo-500" />
+          <p className="text-sm font-medium">{filtered ? "Nenhum item encontrado." : "Esta pasta está vazia."}</p>
+          {filtered ? <Button variant="ghost" size="sm" onClick={clearFilters}>Limpar filtros</Button>
+            : editable && <p className="text-sm text-muted-foreground">Crie uma pasta ou envie seu primeiro arquivo.</p>}
+        </div>}
+        {(folders.length > 0 || items.length > 0) && <table className="w-full table-fixed text-sm">
+          <thead className="bg-muted/60 text-left text-xs font-medium text-muted-foreground">
+            <tr>
+              <th scope="col" className="px-4 py-2.5">Nome</th>
+              <th scope="col" className="hidden w-24 px-2 py-2.5 md:table-cell">Tipo</th>
+              <th scope="col" className="hidden w-28 px-2 py-2.5 md:table-cell">Criado em</th>
+              <th scope="col" className="w-16 px-2 py-2.5 text-center">Ações</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y">
+            {folders.map((folder) => <tr key={folder.id}>
+              <td className="px-4 py-2.5">
+                <Link to={documentationPage(venueId, folder.id)} className="flex min-w-0 items-center gap-3 hover:underline">
+                  <FolderIcon aria-hidden="true" className="h-5 w-5 shrink-0 text-amber-600" />
+                  <span className="min-w-0 break-words font-medium">{folder.name}
+                    {folder.restricted && <span className="ml-2 inline-flex items-center gap-1 text-xs font-normal text-muted-foreground">
+                      <LockKeyhole aria-hidden="true" className="h-3 w-3" />Restrita
+                    </span>}
+                    <span className="block text-xs font-normal text-muted-foreground md:hidden">Pasta · {dateFormat.format(new Date(folder.createdAt))}</span>
+                  </span>
+                </Link>
+              </td>
+              <td className="hidden px-2 md:table-cell"><EntryType label="Pasta" /></td>
+              <td className="hidden px-2 text-muted-foreground md:table-cell">{dateFormat.format(new Date(folder.createdAt))}</td>
+              <td className="px-2 text-center">{actions({ type: "folder", entry: folder })}</td>
+            </tr>)}
+            {items.map((item) => {
+              const formatLabel = item.format === "other" ? "Arquivo" : item.format ? typeLabels[item.format] : documentationKindLabel(undefined, item.mime);
+              const origin = documentationKindLabel(item.kind, item.mime);
+              const date = dateFormat.format(new Date(item.createdAt));
+              return <tr key={item.id}>
+                <td className="px-4 py-2.5">
+                  <button type="button" className="flex w-full min-w-0 items-center gap-3 text-left hover:underline" onClick={() => setPreview(item)}>
+                    <FileText aria-hidden="true" className="h-5 w-5 shrink-0 text-indigo-600" />
+                    <span className="min-w-0 break-words font-medium">{item.name}
+                      {(origin !== formatLabel || query || item.author) && <span className="block text-xs font-normal text-muted-foreground">
+                        {[origin !== formatLabel ? origin : "", query ? ["Documentação", ...item.path.map((folder) => folder.name)].join(" / ") : "", item.author].filter(Boolean).join(" · ")}
+                      </span>}
+                      <span className="block text-xs font-normal text-muted-foreground md:hidden">{formatLabel} · {date}</span>
+                    </span>
+                  </button>
+                </td>
+                <td className="hidden px-2 md:table-cell"><EntryType label={formatLabel} /></td>
+                <td className="hidden px-2 text-muted-foreground md:table-cell">{date}</td>
+                <td className="px-2 text-center">{actions({ type: "item", entry: item })}</td>
+              </tr>;
+            })}
+          </tbody>
+        </table>}
+        {((showFolders && folderListing.hasNextPage) || (showFiles && listing.hasNextPage)) &&
+          <div className="flex flex-wrap gap-2 border-t p-4">
+            {showFolders && folderListing.hasNextPage && <Button variant="outline" disabled={folderListing.isFetchingNextPage}
+              onClick={() => void folderListing.fetchNextPage()}>{folderListing.isFetchingNextPage ? "Carregando…" : "Carregar mais pastas"}</Button>}
+            {showFiles && listing.hasNextPage && <Button variant="outline" disabled={listing.isFetchingNextPage}
+              onClick={() => void listing.fetchNextPage()}>{listing.isFetchingNextPage ? "Carregando…" : "Carregar mais arquivos"}</Button>}
+          </div>}
+      </>}
+    </section>
     {archive.dialog}
     {selection && <ManageEntry venueId={venueId} folderId={folderId} selection={selection}
       onClose={(id) => { setSelection(undefined); if (id) navigate(documentationPage(venueId, id)); }} />}
@@ -339,8 +462,14 @@ function DocumentationLibrary({ venueId, folderId }: { venueId: string; folderId
 export default function VenueDocumentation() {
   const { id = "", folderId } = useParams();
   const client = useQueryClient();
+  useEffect(() => {
+    const previousTitle = document.title;
+    document.title = "Documentação | EventHub";
+    return () => { document.title = previousTitle; };
+  }, []);
   useEffect(() => () => { void client.removeQueries({ queryKey: ["venue-documentation", id] }); }, [client, id]);
-  return <DashboardLayout title="Documentação">
+  return <DashboardLayout>
+    <h1 className="sr-only">Documentação</h1>
     <DocumentationLibrary key={`${id}:${folderId ?? ""}`} venueId={id} folderId={folderId ?? null} />
   </DashboardLayout>;
 }

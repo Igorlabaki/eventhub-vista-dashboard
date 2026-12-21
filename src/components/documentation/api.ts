@@ -11,8 +11,11 @@ export const documentationPage = (venueId: string, folderId?: string | null) =>
 export type Folder = { id: string; name: string; parentId: string | null; restricted: boolean; revision: number; createdAt: string };
 export type Item = {
   id: string; name: string; revision: number; folderId: string | null; mime?: string; kind: string;
-  createdAt: string; createdBy: string; author?: string; path: Folder[];
+  createdAt: string; createdBy: string; author?: string; path: Folder[]; format?: FileFormat;
 };
+export type FileFormat = "pdf" | "image" | "xml" | "other";
+export type DocumentationSort = "name" | "recent" | "oldest";
+export type DocumentationSummary = { folders: number; files: number; restrictedFolders: number };
 export type Capabilities = { edit: boolean; manage: boolean };
 export type Entries = {
   items: Item[]; breadcrumbs: Folder[]; nextCursor: string | null; capabilities: Capabilities;
@@ -60,12 +63,13 @@ export function useDocumentation(venueId?: string) {
   };
 }
 
-export function useDocumentationFolders(venueId: string, folderId: string | null, visible = true) {
+export function useDocumentationFolders(venueId: string, folderId: string | null, visible = true,
+  options?: { sort: DocumentationSort; q: string }) {
   const access = useDocumentation(venueId);
   return useInfiniteQuery({
-    queryKey: [...access.scope, "folders", folderId], initialPageParam: "", enabled: visible && Boolean(access.capabilities),
+    queryKey: [...access.scope, "folders", folderId, options], initialPageParam: "", enabled: visible && Boolean(access.capabilities),
     queryFn: async ({ pageParam, signal }) => (await api.get<FolderList>(`${documentationApi(venueId)}/folders`, {
-      params: { parentId: folderId ?? undefined, cursor: pageParam || undefined }, signal,
+      params: { parentId: folderId ?? undefined, cursor: pageParam || undefined, ...options }, signal,
     })).data,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
   });
