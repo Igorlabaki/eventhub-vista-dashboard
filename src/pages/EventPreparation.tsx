@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { eventPreparationService } from "@/services/event-preparation.service";
-import { Navigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useParams, useSearchParams } from "react-router-dom";
+import { ArrowLeft, Plus } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ContactForm } from "@/components/contact/contact-form";
 import { PreparationDetailBody, PreparationGeneral } from "@/components/proposal/PreparationPanels";
 import { ServiceRevisionEditor } from "@/components/proposal/ServiceRevisionEditor";
@@ -32,12 +34,15 @@ function usePreparationProposal(proposalId: string | undefined) {
 
 export function EventPreparationPage() {
   const { id } = useParams<{ id: string }>();
+  const [search] = useSearchParams();
   const { proposal, view } = usePreparationProposal(id);
   const { selectedVenue } = useVenueStore();
   if (!id || !proposal || (proposal.approved && !view)) {
     return <DashboardLayout title="Preparação de serviços"><p>Carregando.</p></DashboardLayout>;
   }
-  const entry = proposal.approved ? preparationEntryPath(view?.services ?? []) : null;
+  const entry = proposal.approved && search.get("visao") !== "geral"
+    ? preparationEntryPath(view?.services ?? [])
+    : null;
   if (entry) return <Navigate to={`/proposal/${id}${entry}`} replace />;
   const publicPath = proposalClientPath({
     proposalId: proposal.id,
@@ -93,47 +98,65 @@ export function EventPreparationServicePage() {
   });
 
   return <DashboardLayout title={service.name}>
-    {contacts.isError && <div role="alert" className="mb-4 flex items-center gap-2">
-      Não foi possível carregar a equipe e os parceiros.
-      <Button type="button" variant="outline" onClick={() => void contacts.refetch()}>Tentar novamente</Button>
-    </div>}
-    {canCreate && <div className="mb-4 flex justify-end">
-      <Button type="button" variant="outline" onClick={() => setCreating(true)}>Cadastrar parceiro</Button>
-    </div>}
-    <PreparationDetailBody
-      service={service}
-      focusedDateId={search.get("dateEventId") || undefined}
-      drafts={drafts}
-      contacts={contacts.data ?? []}
-      canEdit={canEdit}
-      canCreate={canCreate}
-      conflict={conflict}
-      onToggle={(dateEventId, contactId) => {
-        setConflict(null);
-        setDrafts((current) => {
-          const selected = current[dateEventId] ?? [];
-          const next = selected.includes(contactId) ? selected.filter((id) => id !== contactId) : [...selected, contactId];
-          return { ...current, [dateEventId]: next };
-        });
-      }}
-      onSave={(dateEventId) => { void save(id, serviceId, dateEventId, drafts[dateEventId] ?? []); }}
-      onConfirmGroup={(dateEventIds, contactIds) => {
-        const versions = Object.fromEntries(dateEventIds.map((dateEventId) => {
-          const date = service.dates.find((item) => item.dateEventId === dateEventId);
-          return [dateEventId, date?.version ?? 0];
-        }));
-        void confirm(id, serviceId, { dateEventIds, contactIds, versions }).then(() => setConflict(null)).catch((error: unknown) => {
-          if (error instanceof PreparationConflictError) {
-            setDrafts((current) => applyConflictToDrafts(current, error.current));
-            setConflict("A equipe mudou. Confira a composição atual antes de confirmar.");
-            return;
-          }
-          setConflict(error instanceof Error ? error.message : "Não foi possível confirmar.");
-        });
-      }}
-      onCreate={() => setCreating(true)}
-    />
-    <ServiceRevisionEditor proposal={proposal} publicPath={publicPath} onlyServiceId={serviceId} />
+    <div className="mx-auto max-w-7xl space-y-4 sm:space-y-5">
+      <Link
+        to={`/proposal/${id}/preparacao?visao=geral`}
+        className="inline-flex items-center gap-2 rounded-sm text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <ArrowLeft className="size-4" aria-hidden="true" />
+        Preparação de serviços
+      </Link>
+      {contacts.isError && <Alert variant="destructive" className="bg-card">
+        <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+          <span>Não foi possível carregar a equipe e os parceiros.</span>
+          <Button type="button" variant="outline" onClick={() => void contacts.refetch()}>Tentar novamente</Button>
+        </AlertDescription>
+      </Alert>}
+      <PreparationDetailBody
+        service={service}
+        focusedDateId={search.get("dateEventId") || undefined}
+        drafts={drafts}
+        contacts={contacts.data ?? []}
+        contactsStatus={contacts.isPending
+          ? <p role="status" className="py-5 text-sm text-muted-foreground">Carregando equipe e parceiros…</p>
+          : contacts.isError ? false : undefined}
+        canEdit={canEdit}
+        headerAction={canCreate && <Button
+          type="button"
+          variant="outline"
+          className="border-primary/40 text-primary"
+          onClick={() => setCreating(true)}
+        >
+          <Plus className="size-4" aria-hidden="true" />
+          Cadastrar parceiro
+        </Button>}
+        conflict={conflict}
+        onToggle={(dateEventId, contactId) => {
+          setConflict(null);
+          setDrafts((current) => {
+            const selected = current[dateEventId] ?? [];
+            const next = selected.includes(contactId) ? selected.filter((id) => id !== contactId) : [...selected, contactId];
+            return { ...current, [dateEventId]: next };
+          });
+        }}
+        onSave={(dateEventId) => { void save(id, serviceId, dateEventId, drafts[dateEventId] ?? []); }}
+        onConfirmGroup={(dateEventIds, contactIds) => {
+          const versions = Object.fromEntries(dateEventIds.map((dateEventId) => {
+            const date = service.dates.find((item) => item.dateEventId === dateEventId);
+            return [dateEventId, date?.version ?? 0];
+          }));
+          void confirm(id, serviceId, { dateEventIds, contactIds, versions }).then(() => setConflict(null)).catch((error: unknown) => {
+            if (error instanceof PreparationConflictError) {
+              setDrafts((current) => applyConflictToDrafts(current, error.current));
+              setConflict("A equipe mudou. Confira a composição atual antes de confirmar.");
+              return;
+            }
+            setConflict(error instanceof Error ? error.message : "Não foi possível confirmar.");
+          });
+        }}
+      />
+      <ServiceRevisionEditor proposal={proposal} publicPath={publicPath} onlyServiceId={serviceId} />
+    </div>
     <Dialog open={creating} onOpenChange={setCreating}>
       <DialogContent>
         <DialogHeader><DialogTitle>Cadastrar parceiro</DialogTitle></DialogHeader>

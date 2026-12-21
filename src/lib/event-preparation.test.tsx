@@ -118,12 +118,10 @@ describe("página da preparação", () => {
           drafts={{}}
           contacts={[{ id: "ana", name: "Ana", type: "TEAM_MEMBER" }]}
           canEdit
-          canCreate={false}
           conflict="A equipe mudou. Confira a composição atual antes de confirmar."
           onToggle={() => undefined}
           onSave={() => undefined}
           onConfirmGroup={() => undefined}
-          onCreate={() => undefined}
         />
       </MemoryRouter>,
     );
@@ -140,15 +138,14 @@ describe("página da preparação", () => {
         drafts={{ sexta: ["ana"], sabado: [] }}
         contacts={[{ id: "ana", name: "Ana", type: "TEAM_MEMBER" }, { id: "bia", name: "Bia", type: "SUPPLIER" }]}
         canEdit={false}
-        canCreate={false}
         conflict={null}
         onToggle={() => undefined}
         onSave={() => undefined}
         onConfirmGroup={() => undefined}
-        onCreate={() => undefined}
       />,
     );
     expect(html).toContain("Quem vai fazer este serviço?");
+    expect(html).toMatch(/role="checkbox"[^>]*disabled/);
     expect(html).not.toContain("Salvar");
     expect(html).not.toContain("Confirmar equipe");
     expect(html).not.toContain("Cadastrar parceiro");
@@ -158,21 +155,28 @@ describe("página da preparação", () => {
   it("edição mostra busca, grupos, salvar e confirmar sem repetir o botão do grupo", () => {
     const html = renderToStaticMarkup(
       <PreparationDetailBody
-        service={service}
+        service={{
+          ...service,
+          dates: [
+            service.dates[0],
+            { ...service.dates[1], endDate: "2026-12-13T02:00:00.000Z" },
+          ],
+        }}
         drafts={{ sexta: ["ana"], sabado: ["ana"] }}
         contacts={[{ id: "ana", name: "Ana", type: "TEAM_MEMBER" }, { id: "bia", name: "Bia", type: "SUPPLIER" }]}
         canEdit
-        canCreate
         conflict={null}
         onToggle={() => undefined}
         onSave={() => undefined}
         onConfirmGroup={() => undefined}
-        onCreate={() => undefined}
       />,
     );
     expect(html).toContain("Quem vai fazer este serviço?");
     expect(html).toContain("1 de 2 datas confirmadas");
     expect(html).toContain("Buscar pessoa");
+    expect(html).toContain("11 de dezembro de 2026");
+    expect(html).toContain("18:00 às 23:00");
+    expect(html).toContain("18:00 até 13/12/2026 às 02:00");
     expect(html).toContain("Equipe");
     expect(html).toContain("Parceiros");
     expect(html).toContain("Salvar");
