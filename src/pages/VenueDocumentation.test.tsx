@@ -46,14 +46,17 @@ function renderPage() {
 describe("Redesign da Documentação", () => {
   it("abre direto pelos indicadores e mantém pastas antes de arquivos na tabela", () => {
     access.edit = true;
+    access.manage = true;
     const html = renderPage();
     expect(html.match(/<h1[^>]*>/g)).toEqual(['<h1 class="sr-only">']);
     expect(html).not.toContain("Gerencie os arquivos do espaço");
     expect(html).toContain('aria-label="Indicadores da pasta"');
     expect(html).toContain(">24</dd>");
     expect(html).toContain("Pastas restritas");
-    expect(html).toContain("aria-label=\"Filtros da Documentação\"");
-    expect(html).toContain("Enviar arquivos");
+    const filters = html.match(/<form[^>]*aria-label="Filtros da Documentação"[^>]*>[\s\S]*?<\/form>/)?.[0];
+    expect(filters).toContain("Nova pasta");
+    expect(filters).toContain("Enviar arquivos");
+    expect(filters).toContain("Lixeira");
     expect(html).toContain("<table");
     expect(html.indexOf("Empresa")).toBeLessThan(html.indexOf("Nota fiscal.xml"));
     expect(html).not.toContain('aria-label="Caminho da pasta"');
@@ -61,6 +64,7 @@ describe("Redesign da Documentação", () => {
 
   it("mantém filtros e contagens para quem só pode consultar", () => {
     access.edit = false;
+    access.manage = false;
     const html = renderPage();
     expect(html).toContain("Todos os tipos");
     expect(html).toContain("Nota fiscal.xml");

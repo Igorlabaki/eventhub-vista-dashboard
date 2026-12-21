@@ -291,29 +291,21 @@ function DocumentationLibrary({ venueId, folderId }: { venueId: string; folderId
   return <div className="space-y-5" onDragOver={(event) => { if (uploadAllowed) event.preventDefault(); }}
     onDrop={(event) => { if (uploadAllowed) { event.preventDefault(); filesSelected(Array.from(event.dataTransfer.files)); } }}>
     {!trashOpen && <>
-      <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
-        <dl aria-label="Indicadores da pasta" className="grid min-w-0 flex-1 gap-3 sm:grid-cols-3">
-          {summaryCards.map(({ key, label, icon: Icon, color }) => <div key={key}
-            className="flex min-w-0 items-center gap-3 rounded-2xl border bg-white px-4 py-3">
-            <span className={"flex h-11 w-11 shrink-0 items-center justify-center rounded-xl " + color}>
-              <Icon aria-hidden="true" className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <dt className="text-sm text-muted-foreground">{label}</dt>
-              <dd className="text-2xl font-semibold tabular-nums">
-                {summary.isPending ? <Skeleton aria-label="Carregando indicador" className="my-1 h-6 w-10" />
-                  : summary.data ? numberFormat.format(summary.data[key]) : "—"}
-              </dd>
-            </div>
-          </div>)}
-        </dl>
-        {editable && <div className="flex flex-wrap gap-2 sm:justify-end">
-          <Button variant="outline" onClick={() => setSelection({ action: "new" })}><FolderPlus className="mr-2 h-4 w-4" />Nova pasta</Button>
-          <Button onClick={() => input.current?.click()}><Upload className="mr-2 h-4 w-4" />Enviar arquivos</Button>
-          <input ref={input} type="file" multiple className="hidden" accept=".pdf,.xml,.jpg,.jpeg,.png,.webp"
-            onChange={(event) => { filesSelected(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
-        </div>}
-      </div>
+      <dl aria-label="Indicadores da pasta" className="grid gap-3 sm:grid-cols-3">
+        {summaryCards.map(({ key, label, icon: Icon, color }) => <div key={key}
+          className="flex min-w-0 items-center gap-3 rounded-2xl border bg-white px-4 py-3">
+          <span className={"flex h-11 w-11 shrink-0 items-center justify-center rounded-xl " + color}>
+            <Icon aria-hidden="true" className="h-5 w-5" />
+          </span>
+          <div className="min-w-0">
+            <dt className="text-sm text-muted-foreground">{label}</dt>
+            <dd className="text-2xl font-semibold tabular-nums">
+              {summary.isPending ? <Skeleton aria-label="Carregando indicador" className="my-1 h-6 w-10" />
+                : summary.data ? numberFormat.format(summary.data[key]) : "—"}
+            </dd>
+          </div>
+        </div>)}
+      </dl>
       {summary.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
         <span>Não foi possível atualizar os indicadores.</span>
         <Button variant="ghost" size="sm" onClick={() => void summary.refetch()}>Tentar novamente</Button>
@@ -321,32 +313,49 @@ function DocumentationLibrary({ venueId, folderId }: { venueId: string; folderId
       <form aria-label="Filtros da Documentação"
         className="flex flex-wrap items-center gap-3 rounded-2xl border bg-white p-4"
         onSubmit={(event) => { event.preventDefault(); setQuery(search.trim()); }}>
-        <div className="relative w-full min-w-0 lg:w-auto lg:flex-[2]">
-          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-          <Input type="search" aria-label={type === "folders" ? "Buscar subpastas pelo nome" : "Buscar arquivos pelo nome"}
-            placeholder={type === "folders" ? "Buscar subpastas pelo nome" : "Buscar pelo nome"}
-            value={search} maxLength={120} className="pl-9"
-            onChange={(event) => { setSearch(event.target.value); if (!event.target.value) setQuery(""); }} />
+        <div className="flex min-w-0 flex-[1_1_32rem] flex-wrap items-center gap-3">
+          <div className="relative w-full min-w-0 lg:w-auto lg:flex-[2]">
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+            <Input type="search" aria-label={type === "folders" ? "Buscar subpastas pelo nome" : "Buscar arquivos pelo nome"}
+              placeholder={type === "folders" ? "Buscar subpastas pelo nome" : "Buscar pelo nome"}
+              value={search} maxLength={120} className="pl-9"
+              onChange={(event) => { setSearch(event.target.value); if (!event.target.value) setQuery(""); }} />
+          </div>
+          <div className="grid min-w-0 flex-1 grid-cols-2 gap-3">
+            <select aria-label="Tipo" className={filterControl} value={type} onChange={(event) => {
+              setType(event.target.value as TypeFilter); setQuery(search.trim());
+            }}>
+              {Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+            <select aria-label="Ordenação" className={filterControl} value={sort} onChange={(event) => {
+              setSort(event.target.value as DocumentationSort); setQuery(search.trim());
+            }}>
+              {Object.entries(sortLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </div>
+          <Button type="button" variant="ghost" onClick={clearFilters}>Limpar</Button>
         </div>
-        <div className="grid min-w-0 flex-1 grid-cols-2 gap-3">
-          <select aria-label="Tipo" className={filterControl} value={type} onChange={(event) => {
-            setType(event.target.value as TypeFilter); setQuery(search.trim());
-          }}>
-            {Object.entries(typeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-          <select aria-label="Ordenação" className={filterControl} value={sort} onChange={(event) => {
-            setSort(event.target.value as DocumentationSort); setQuery(search.trim());
-          }}>
-            {Object.entries(sortLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select>
-        </div>
-        <Button type="button" variant="ghost" onClick={clearFilters}>Limpar</Button>
+        {(editable || manage) && <div className="flex min-w-0 flex-wrap items-center gap-2 sm:ml-auto sm:justify-end">
+          {editable && <>
+            <Button type="button" variant="outline" onClick={() => setSelection({ action: "new" })}>
+              <FolderPlus aria-hidden="true" />Nova pasta
+            </Button>
+            <Button type="button" onClick={() => input.current?.click()}>
+              <Upload aria-hidden="true" />Enviar arquivos
+            </Button>
+            <input ref={input} type="file" multiple className="hidden" accept=".pdf,.xml,.jpg,.jpeg,.png,.webp"
+              onChange={(event) => { filesSelected(Array.from(event.target.files ?? [])); event.target.value = ""; }} />
+          </>}
+          {manage && <Button type="button" variant="outline" onClick={() => setTrashOpen(true)}>
+            <Trash2 aria-hidden="true" />Lixeira
+          </Button>}
+        </div>}
       </form>
     </>}
     {uploadError && <p role="alert">{uploadError}</p>}
     <section aria-label={trashOpen ? "Lixeira" : "Arquivos e pastas"} className="min-w-0 overflow-hidden rounded-2xl border bg-white">
-      {(folderId || manage) && <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
-        {folderId && !trashOpen && <nav aria-label="Caminho da pasta" className="flex min-w-0 flex-wrap gap-2 break-words text-sm">
+      {(!trashOpen ? folderId : manage) && <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
+        {!trashOpen && <nav aria-label="Caminho da pasta" className="flex min-w-0 flex-wrap gap-2 break-words text-sm">
           <Link to={documentationPage(venueId)} className="text-primary hover:underline">Documentação</Link>
           {breadcrumbs.map((folder) => <span key={folder.id} className="min-w-0">
             <span aria-hidden="true" className="pr-2 text-muted-foreground">/</span>
@@ -354,9 +363,8 @@ function DocumentationLibrary({ venueId, folderId }: { venueId: string; folderId
               : <Link to={documentationPage(venueId, folder.id)} className="text-primary hover:underline">{folder.name}</Link>}
           </span>)}
         </nav>}
-        {manage && <Button className="ml-auto" variant="outline" size="sm" onClick={() => setTrashOpen(!trashOpen)}>
-          {!trashOpen && <Trash2 aria-hidden="true" className="mr-2 h-4 w-4" />}
-          {trashOpen ? "Voltar aos arquivos" : "Lixeira"}
+        {trashOpen && <Button className="ml-auto" variant="outline" size="sm" onClick={() => setTrashOpen(false)}>
+          Voltar aos arquivos
         </Button>}
       </div>}
       {trashOpen ? <div className="divide-y">
