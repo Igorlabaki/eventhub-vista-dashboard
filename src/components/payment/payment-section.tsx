@@ -1,4 +1,5 @@
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
+import { useArchiveOffer } from "@/components/documentation/useArchiveOffer";
 import { Payment, PaymentMethod } from "@/types/payment";
 import { PaymentList } from "./payment-list";
 import { PaymentListSkeleton } from "./payment-list-skeleton";
@@ -51,6 +52,14 @@ export function PaymentSection({
 
   // Calcular total já pago
   const totalPaid = payments.reduce((acc, p) => acc + (p.amount || 0), 0);
+  const archive = useArchiveOffer(venueId);
+  const listError = usePaymentStore((state) => state.error);
+  function offerReceipt(payment: Payment) {
+    archive.show({
+      origin: "Comprovante salvo no pagamento.",
+      sources: [{ kind: "PAYMENT_RECEIPT", id: payment.id, version: payment.documentationVersion, restricted: true }],
+    });
+  }
 
   if (!user || isUserLoading) {
     return <PaymentListSkeleton />;
@@ -68,6 +77,7 @@ export function PaymentSection({
           amount: data.amount,
           paymentDate: data.paymentDate,
           paymentMethod: data.paymentMethod,
+          file: data.file,
         });
       } else {
         response = await createPayment(data);
@@ -78,6 +88,10 @@ export function PaymentSection({
         "Pagamento salvo com sucesso!"
       );
       notifySuccess({ title, description: message });
+      if (response.data?.documentationMirrorPending) {
+        notifySuccess({ title: "Pagamento salvo.", description: "O comprovante ficou no pagamento. A cópia em Documentos ainda não foi confirmada." });
+      }
+      if (data.file && response.data?.imageUrl) offerReceipt(response.data);
 
       await fetchPayments({ proposalId, venueId });
       setSelectedPayment(undefined);
@@ -107,6 +121,10 @@ export function PaymentSection({
         "Pagamento atualizado com sucesso!"
       );
       notifySuccess({ title, description: message });
+      if (response.data?.documentationMirrorPending) {
+        notifySuccess({ title: "Pagamento salvo.", description: "O comprovante ficou no pagamento. A cópia em Documentos ainda não foi confirmada." });
+      }
+      if (data.file && response.data?.imageUrl) offerReceipt(response.data);
 
       await fetchPayments({ proposalId, venueId });
       setSelectedPayment(undefined);
@@ -135,6 +153,10 @@ export function PaymentSection({
 
   return (
     <div className="animate-fade-in">
+      {listError && !showForm && <div role="status" className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+        <span>Arquivo salvo. Não foi possível atualizar a lista.</span>
+        <button className="text-primary underline" type="button" onClick={() => void fetchPayments({ proposalId, venueId })}>Atualizar lista</button>
+      </div>}
       {isLoading ? (
         <PaymentListSkeleton />
       ) : (
@@ -146,6 +168,7 @@ export function PaymentSection({
               onCreateClick={onCreateClick}
               onEditClick={setSelectedPayment}
               onDeletePayment={(payment) => handleDelete(payment.id)}
+              onArchive={archive.canArchive ? offerReceipt : undefined}
             />
           }
           form={
@@ -165,6 +188,7 @@ export function PaymentSection({
           }
         />
       )}
+      {archive.dialog}
     </div>
   );
 }

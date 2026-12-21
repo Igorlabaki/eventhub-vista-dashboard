@@ -8,6 +8,8 @@ export enum PaymentMethod {
 }
 
 export interface Payment {
+    documentationVersion?: string;
+    documentationMirrorPending?: boolean;
     id: string;
     proposalId: string;
     venueId: string;
@@ -89,4 +91,4 @@ export interface PaymentUpdateResponse {
     data: Payment;
     count: number;
     type: string;
-} 
+}

@@ -9,6 +9,8 @@ import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
 import { useEffect } from "react";
 import { CreateDocumentDTO } from "@/types/document";
+import { useArchiveOffer } from "@/components/documentation/useArchiveOffer";
+import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 
 interface DocumentSectionProps {
   proposalId: string;
@@ -36,6 +38,15 @@ export function DocumentSection({
     fetchDocuments,
   } = useDocumentStore();
   const { toast } = useToast();
+  const venue = useUserVenuePermissionStore((state) => state.currentUserVenuePermission);
+  const archive = useArchiveOffer(venue?.venueId ?? undefined);
+  function offerDocument(document: Document) {
+    archive.show({
+      origin: "Documento salvo no orçamento.",
+      sources: [{ kind: "PROPOSAL_DOCUMENT", id: document.id, version: document.documentationVersion, restricted: !!document.paymentId }],
+    });
+  }
+  const listError = useDocumentStore((state) => state.error);
 
   // Carregar documentos quando o componente montar ou proposalId mudar
   useEffect(() => {
@@ -62,6 +73,7 @@ export function DocumentSection({
         "Documento salvo com sucesso!"
       );
       notifySuccess({ title, description: message });
+      if (data.file && response.data?.imageUrl) offerDocument(response.data);
 
       await fetchDocuments({ proposalId });
       setSelectedDocument(undefined);
@@ -88,6 +100,7 @@ export function DocumentSection({
         "Documento atualizado com sucesso!"
       );
       notifySuccess({ title, description: message });
+      if (data.file && response.data?.imageUrl) offerDocument(response.data);
 
       await fetchDocuments({ proposalId });
       setSelectedDocument(undefined);
@@ -116,6 +129,10 @@ export function DocumentSection({
 
   return (
     <div className="animate-fade-in">
+      {listError && !showForm && <div role="status" className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+        <span>Arquivo salvo. Não foi possível atualizar a lista.</span>
+        <button className="text-primary underline" type="button" onClick={() => void fetchDocuments({ proposalId })}>Atualizar lista</button>
+      </div>}
       {isLoading ? (
         <DocumentListSkeleton />
       ) : (
@@ -127,6 +144,7 @@ export function DocumentSection({
               onCreateClick={onCreateClick}
               onEditClick={setSelectedDocument}
               onDeleteDocument={(document) => handleDelete(document.id)}
+              onArchive={archive.canArchive ? offerDocument : undefined}
             />
           }
           form={
@@ -141,6 +159,7 @@ export function DocumentSection({
           }
         />
       )}
+      {archive.dialog}
     </div>
   );
 }

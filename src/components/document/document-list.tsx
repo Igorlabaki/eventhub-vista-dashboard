@@ -31,6 +31,7 @@ interface DocumentListProps {
   isDeleting?: boolean;
   onCreateClick: () => void;
   onEditClick: (document: Document) => void;
+  onArchive?: (document: Document) => void;
 }
 
 export function DocumentList({
@@ -43,6 +44,7 @@ export function DocumentList({
   isDeleting = false,
   onCreateClick,
   onEditClick,
+  onArchive,
 }: DocumentListProps) {
   const [documentToDelete, setDocumentToDelete] =
     React.useState<Document | null>(null);
@@ -107,7 +109,7 @@ export function DocumentList({
         <TableHeader>
           <TableRow>
             <TableHead>Título</TableHead>
-            {(hasEditPermission() || hasViewPermission()) && (
+            {(hasEditPermission() || hasViewPermission() || onArchive) && (
                 <TableHead className="w-[150px] text-center">Ações</TableHead>
               )}
           </TableRow>
@@ -124,6 +126,11 @@ export function DocumentList({
               <TableCell className="font-medium">{document.title}</TableCell>
               <TableCell className="text-center">
                 <div className="flex items-center justify-center gap-2">
+                  {onArchive && document.imageUrl && (!document.paymentId ||
+                    /(?:^|,)\s*(VIEW|EDIT)_PROPOSAL_PAYMENTS\s*(?:,|$)/.test(currentUserVenuePermission?.permissions ?? "")) &&
+                    <button type="button" className="text-sm text-primary hover:underline" onClick={() => onArchive(document)}>
+                      Adicionar à Documentação
+                    </button>}
                   {hasViewPermission() && (
                     <button
                       onClick={(e) => {

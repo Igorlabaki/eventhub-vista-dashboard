@@ -22,6 +22,13 @@ const allow = (...permissions: Permissions[]) => (permission?: Permissions) =>
   permission ? permissions.includes(permission) : false;
 
 describe("sidebar por secoes", () => {
+  it("mantém Documentação ativa nas pastas internas", () => {
+    const base = "/venue/venue-1";
+    const documentation = venueSections.flatMap((section) => section.items).find((item) => item.title === "Documentação")!;
+    expect(matchesInternalItem(base, documentation, `${base}/documentation`)).toBe(true);
+    expect(matchesInternalItem(base, documentation, `${base}/documentation/folder-1`)).toBe(true);
+    expect(matchesInternalItem(base, documentation, `${base}/documentation-extra`)).toBe(false);
+  });
   it("mantém Vendedores ativo em uma ficha sem abrir rotas vizinhas", () => {
     const base = "/venue/venue-1";
     const sellerItem = venueSections.flatMap((section) => section.items).find((item) => item.title === "Vendedores")!;
@@ -38,6 +45,7 @@ describe("sidebar por secoes", () => {
       "Agenda",
       "Tarefas",
       "Eventos",
+      "Documentação",
       "Notificações",
       "Logs",
     ]);
@@ -83,7 +91,7 @@ describe("sidebar por secoes", () => {
 
   it("no espaco recolhido mostra so o dia a dia", () => {
     const titles = itemsWhenCollapsed(venueSections, "always-open").map((item) => item.title);
-    expect(titles).toEqual(["Visão Geral", "Orçamentos", "Vendedores", "Agenda", "Tarefas", "Eventos", "Notificações", "Logs"]);
+    expect(titles).toEqual(["Visão Geral", "Orçamentos", "Vendedores", "Agenda", "Tarefas", "Eventos", "Documentação", "Notificações", "Logs"]);
   });
 
   it("agrupa o orcamento pelo ciclo e a organizacao por rotulos sempre abertos", () => {
@@ -193,6 +201,7 @@ describe("sidebar por secoes", () => {
       "Vendedores",
       "Orçamentos",
       "Notificações",
+      "Documentação",
     ]);
     expect(ordered(venueSections, "comercial")).toEqual([
       "Serviços",

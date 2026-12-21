@@ -26,6 +26,7 @@ import {
 import type { Venue } from "@/types/venue";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { Permissions } from "@/types/permissions";
+import { useDocumentation } from "@/components/documentation/api";
 import { SectionedNav } from "@/components/sidebar/SectionedNav";
 import {
   venueUnreadNotificationsQuery,
@@ -59,6 +60,7 @@ const venueIcons: Record<string, ElementType> = {
   Vendedores: BadgePercent,
   Agenda: CalendarDays,
   Eventos: Calendar,
+  "Documentação": ClipboardList,
   "Notificações": Bell,
   Logs: ClipboardList,
   "Metas/Preços": Target,
@@ -87,17 +89,20 @@ export function VenueNav({
   const navigate = useNavigate();
   const { currentUserVenuePermission } = useUserVenuePermissionStore();
   const count = useTaskSummary(venue.id)?.open;
+  const documentation = useDocumentation(venue.id);
   const raw = currentUserVenuePermission?.venueId === venue.id ? currentUserVenuePermission.permissions : undefined;
   const permissions = useMemo(() => {
     const keys = new Set(raw?.split(",").map((permission) => permission.trim()).filter(Boolean));
     if (keys.has("EDIT_VENUE_TASKS")) keys.add("VIEW_VENUE_TASKS");
     if (keys.has("EDIT_VENUE_EXPENSES")) keys.add("VIEW_VENUE_EXPENSES");
+    if (documentation.capabilities || documentation.loading) keys.add(Permissions.VIEW_VENUE_DOCUMENTATION);
+    else keys.delete(Permissions.VIEW_VENUE_DOCUMENTATION);
     if (!["VIEW_VENUE_PROPOSALS", "MANAGE_VENUE_ACCESS", "VIEW_VENUE_TASKS", "VIEW_VENUE_CALENDAR",
-      "VIEW_PROPOSAL_DATES", "VIEW_VENUE_EVENTS", "VIEW_VENUE_EXPENSES", "EDIT_VENUE_INFO"].some((key) => keys.has(key))) {
+      "VIEW_PROPOSAL_DATES", "VIEW_VENUE_EVENTS", "VIEW_VENUE_EXPENSES", "EDIT_VENUE_INFO", "MANAGE_VENUE_DOCUMENTATION"].some((key) => keys.has(key))) {
       keys.delete("VIEW_VENUE_LOGS");
     }
     return keys;
-  }, [raw]);
+  }, [raw, documentation.capabilities, documentation.loading]);
   const base = `/venue/${venue.id}`;
   const shareHost = useVenueShareHost(venue.name);
 

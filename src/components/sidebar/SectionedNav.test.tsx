@@ -19,6 +19,8 @@ function markup(pathname: string, collapsed = false) {
             items: [
               { title: "Logs", href: "/venue/1/logs", icon, pinToEnd: true },
               { title: "Visão Geral", href: "/venue/1", icon },
+              { title: "Eventos", href: "/venue/1/events", icon },
+              { title: "Documentação", href: "/venue/1/documentation", icon, afterTitle: "Eventos" },
               { title: "Notificações", href: "/venue/1/notifications", icon: Bell },
             ],
           },
@@ -63,6 +65,12 @@ describe("SectionedNav", () => {
     expect(headingClass).toContain("text-gray-900");
     expect(headingClass).toContain("normal-case");
     expect(headingClass).not.toContain("uppercase");
+  });
+
+  it("mantém Documentação imediatamente abaixo de Eventos no menu", () => {
+    const html = markup("/venue/1/documentation");
+    const links = [...html.matchAll(/href="([^"]+)"/g)].map((entry) => entry[1]);
+    expect(links[links.indexOf("/venue/1/events") + 1]).toBe("/venue/1/documentation");
   });
 
   it("abre um item externo em outra aba, fora da rota interna", () => {

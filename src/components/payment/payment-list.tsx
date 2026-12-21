@@ -33,6 +33,7 @@ interface PaymentListProps {
   isDeleting?: boolean
   onCreateClick: () => void
   onEditClick: (payment: Payment) => void
+  onArchive?: (payment: Payment) => void
 }
 
 export function PaymentList({
@@ -44,7 +45,8 @@ export function PaymentList({
   isLoading = false,
   isDeleting = false,
   onCreateClick,
-  onEditClick
+  onEditClick,
+  onArchive
 }: PaymentListProps) {
   const [paymentToDelete, setPaymentToDelete] = React.useState<Payment | null>(null);
   const { deletePayment } = usePaymentStore();
@@ -88,7 +90,7 @@ export function PaymentList({
           <TableRow>
             <TableHead>Valor</TableHead>
             <TableHead className="">Data</TableHead>
-            {hasEditPermission() && (
+            {(hasEditPermission() || onArchive) && (
               <TableHead className="w-[100px] text-center">Ações</TableHead>
             )}
           </TableRow>
@@ -108,9 +110,13 @@ export function PaymentList({
               <TableCell>
                 {wallClockDateBr(payment.paymentDate)}
               </TableCell>
-              {hasEditPermission() && (
+              {(hasEditPermission() || onArchive) && (
               <TableCell className="text-center">
                 <div className="flex items-center justify-center gap-2">
+                  {onArchive && payment.imageUrl && <button type="button" className="text-sm text-primary hover:underline" onClick={() => onArchive(payment)}>
+                    Adicionar à Documentação
+                  </button>}
+                  {hasEditPermission() && <>
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -129,6 +135,7 @@ export function PaymentList({
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
+                  </>}
                   </div>
                 </TableCell>
               )}
@@ -151,4 +158,4 @@ export function PaymentList({
       />
     </div>
   )
-} 
+}

@@ -39,7 +39,8 @@ export function generateContractPdf({
   selectedVenue,
   paymentInfo,
   formValues,
-  toast
+  toast,
+  onGenerated
 }: {
   contract: Contract,
   owner: Owner,
@@ -55,7 +56,8 @@ export function generateContractPdf({
     perPersonPrice: string,
   },
   formValues: Record<string, unknown>,
-  toast: (args: { title: string; description: string; variant?: string }) => void
+  toast: (args: { title: string; description: string; variant?: string }) => void,
+  onGenerated?: (file: { blob: Blob; filename: string }) => void
 }) {
   // Função para converter para número romano
   const toRoman = (num: number) => {
@@ -257,9 +259,10 @@ export function generateContractPdf({
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    URL.revokeObjectURL(pdfUrl);
+    window.setTimeout(() => URL.revokeObjectURL(pdfUrl), 30_000);
     
     notifySuccess({ title: "Sucesso!", description: "Contrato gerado para download." });
+    onGenerated?.({ blob: pdfBlob, filename: fileName });
   } catch (error) {
     notifyError(error, { title: "Erro", fallback: "Erro ao gerar contrato. Verifique se todos os valores monetários estão corretos." });
   }

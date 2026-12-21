@@ -59,6 +59,8 @@ import { DateEventListPage } from "./pages/DateEventList";
 import { ScheduleListPage } from "./pages/ScheduleList";
 import ProposalDocuments from "./pages/ProposalDocuments";
 import VenueTasks from "./pages/VenueTasks";
+import VenueDocumentation from "./pages/VenueDocumentation";
+import { documentationPermissions } from "./components/documentation/api";
 import VenueExpenses from "./pages/VenueExpenses";
 import VenueWebsiteFaq from "./pages/website/VenueWebsiteFaq";
 import VenueWebsiteImages from "./pages/website/VenueWebsiteImages";
@@ -148,6 +150,7 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/venue/:id/website" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SITES"><VenueWebsite /></ProtectedRoute>} />
                 <Route path="/venue/:id/link-tree" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SITES"><VenueLinkTree /></ProtectedRoute>} />
                 <Route path="/venue/:id/tasks" element={<ProtectedRoute requiredPermission={["VIEW_VENUE_TASKS","EDIT_VENUE_TASKS"]}><VenueTasks /></ProtectedRoute>} />
+                <Route path="/venue/:id/documentation/:folderId?" element={<ProtectedRoute requiredPermission={documentationPermissions}><VenueDocumentation /></ProtectedRoute>} />
                 <Route path="/venue/:id/expenses" element={<ProtectedRoute requiredPermission={["VIEW_VENUE_EXPENSES","EDIT_VENUE_EXPENSES"]}><VenueExpenses /></ProtectedRoute>} />
                 <Route path="/venue/:id/new-budget" element={<ProtectedRoute requiredPermission="VIEW_VENUE_NEW_BUDGET"><NewBudget /></ProtectedRoute>} />
                 <Route path="/venue/:id/services" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SERVICES"><VenueServices /></ProtectedRoute>} />
@@ -194,7 +197,7 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/proposal/:id/dates" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_DATES"><DateEventListPage /></ProtectedRoute>} />
                 <Route path="/proposal/:id/history" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_HISTORY"><ProposalHistory /></ProtectedRoute>} />
                 <Route path="/proposal/:id/contact" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_CONTACT"><ProposalContact /></ProtectedRoute>} />
-                <Route path="/proposal/:id/payment" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_PAYMENT"><ProposalPayment /></ProtectedRoute>} />
+                <Route path="/proposal/:id/payment" element={<ProtectedRoute requiredPermission={["VIEW_PROPOSAL_PAYMENTS", "EDIT_PROPOSAL_PAYMENTS"]}><ProposalPayment /></ProtectedRoute>} />
                 <Route path="/proposal/:id/contract" element={<ProtectedRoute requiredPermission="SEND_PROPOSAL_DOCUMENTS"><ProposalContract /></ProtectedRoute>} />
                 <Route path="/proposal/:id/documents" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_DOCUMENTS"><ProposalDocuments /></ProtectedRoute>} />
                 <Route path="/proposal/:id/schedule" element={<ProtectedRoute requiredPermission="VIEW_PROPOSAL_SCHEDULE"><ProposalSchedulePage /></ProtectedRoute>} />

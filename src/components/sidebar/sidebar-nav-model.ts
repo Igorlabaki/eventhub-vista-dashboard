@@ -13,6 +13,7 @@ export interface SidebarNavItemModel {
   opensDialog?: SidebarDialog;
   matchesDescendants?: boolean;
   pinToEnd?: boolean;
+  afterTitle?: string;
 }
 
 export interface SidebarNavSectionModel {
@@ -47,6 +48,7 @@ export const venueSections: SidebarNavSectionModel[] = [
       { title: "Agenda", path: "/schedule", permission: Permissions.VIEW_VENUE_CALENDAR },
       { title: "Tarefas", path: "/tasks", permission: Permissions.VIEW_VENUE_TASKS },
       { title: "Eventos", path: "/events", permission: Permissions.VIEW_VENUE_EVENTS },
+      { title: "Documentação", path: "/documentation", permission: Permissions.VIEW_VENUE_DOCUMENTATION, matchesDescendants: true, afterTitle: "Eventos" },
       { title: "Notificações", path: "/notifications", permission: Permissions.VIEW_VENUE_NOTIFICATIONS },
       { title: "Logs", path: "/logs", permission: Permissions.VIEW_VENUE_LOGS, pinToEnd: true },
     ],
@@ -112,7 +114,7 @@ export const proposalSections: SidebarNavSectionModel[] = [
     title: "Fechar",
     alwaysOpen: false,
     items: [
-      { title: "Gerar Contrato", path: "/contract", permission: Permissions.SEND_PROPOSAL_INFO },
+      { title: "Gerar Contrato", path: "/contract", permission: Permissions.SEND_PROPOSAL_DOCUMENTS },
       { title: "Agendar Data", path: "/dates", permission: Permissions.VIEW_PROPOSAL_DATES },
       { title: "Efetuar Pagamento", path: "/payment", permission: Permissions.VIEW_PROPOSAL_PAYMENTS },
     ],
@@ -191,6 +193,7 @@ export interface PresentedNavItem {
   pending?: boolean;
   disabled?: boolean;
   pinToEnd?: boolean;
+  afterTitle?: string;
 }
 
 export function presentNavItems(
@@ -199,7 +202,7 @@ export function presentNavItems(
   icons: Record<string, ElementType>,
   externalHref?: (item: SidebarNavItemModel) => string | null,
 ): PresentedNavItem[] {
-  return items.flatMap((item) => {
+  return items.flatMap<PresentedNavItem>((item) => {
     const icon = icons[item.title];
     if (!icon) {
       throw new Error(`Icone ausente para o item ${item.title}`);
@@ -212,7 +215,7 @@ export function presentNavItems(
       if (!href) return [];
       return [{ title: item.title, href, icon, external: true }];
     }
-    return [{ title: item.title, href: itemHref(base, item.path), icon, ...(item.pinToEnd && { pinToEnd: true }) }];
+    return [{ title: item.title, href: itemHref(base, item.path), icon, ...(item.pinToEnd && { pinToEnd: true }), ...(item.afterTitle && { afterTitle: item.afterTitle }) }];
   });
 }
 

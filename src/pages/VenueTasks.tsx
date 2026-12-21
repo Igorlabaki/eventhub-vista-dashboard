@@ -1,4 +1,5 @@
 import { notifySuccess } from "@/lib/user-feedback";
+import { useArchiveOffer } from "@/components/documentation/useArchiveOffer";
 import { useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -165,6 +166,13 @@ function Workspace({ b }: { b: Board }) {
     }
     set(next, { replace: true });
   }
+  const archive = useArchiveOffer(id);
+  function offerTaskFile(fileId: string, restricted: boolean) {
+    archive.show({
+      origin: "Anexo salvo na tarefa.",
+      sources: [{ id: fileId, kind: restricted ? "TASK_EXPENSE_RECEIPT" : "TASK_FILE", restricted }],
+    });
+  }
   const save: Save = async (body, file) => {
     if (sending.current) return;
     sending.current = true;
@@ -191,7 +199,7 @@ function Workspace({ b }: { b: Board }) {
         form.append("command", JSON.stringify(command));
         form.append("file", file);
       }
-      const result = await api.post<{ id: string }>(
+      const result = await api.post<{ id: string; fileId?: string }>(
         path,
         file ? form : command,
         file
@@ -199,6 +207,8 @@ function Workspace({ b }: { b: Board }) {
           : undefined,
       );
       retry.current.signature = "";
+      if (file && result.data.fileId) offerTaskFile(result.data.fileId, Boolean(body.expenseId));
+      else if (file) setError("O anexo foi salvo. Abra Anexos privados para adicioná-lo à Documentação.");
       await client.invalidateQueries({ queryKey: ["tasks", id] });
       if (
         a.money &&
@@ -210,7 +220,7 @@ function Workspace({ b }: { b: Board }) {
         void useExpenseStore.getState().fetchExpenses(id);
       }
       const completed = body.action === "complete";
-      notifySuccess({ title: creating, description: completed });
+      notifySuccess({ title: file ? "Anexo salvo." : completed ? "Tarefa concluída." : creating ? "Tarefa criada." : "Tarefa atualizada." });
       if (creating || completed || body.action === "archive") show();
       else show("detail", result.data.id);
     } catch (e) {
@@ -567,6 +577,7 @@ function Workspace({ b }: { b: Board }) {
                 save={save}
                 busy={busy}
                 show={show}
+                onArchive={archive.canArchive ? offerTaskFile : undefined}
               />
             ) : (
               t && (
@@ -587,6 +598,7 @@ function Workspace({ b }: { b: Board }) {
           )}
         </DialogContent>
       </Dialog>
+      {archive.dialog}
     </div>
   );
 }

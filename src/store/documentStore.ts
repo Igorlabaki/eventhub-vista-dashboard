@@ -51,7 +51,6 @@ export const useDocumentStore = create<DocumentStore>((set, get) => ({
       const error = err as ApiError;
       set({ 
         error: error?.response?.data?.message || "Não foi possível carregar os documentos.",
-        documents: [] 
       });
     } finally {
       set({ isLoading: false });

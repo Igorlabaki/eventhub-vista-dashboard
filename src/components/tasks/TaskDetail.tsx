@@ -34,12 +34,14 @@ export function TaskDetail({
   save,
   busy,
   show,
+  onArchive,
 }: {
   b: Board;
   t: Task;
   save: Save;
   busy: boolean;
   show: (m: Mode) => void;
+  onArchive?: (id: string, restricted: boolean) => void;
 }) {
   const a = b.access,
     scope = useScope(a.venueId),
@@ -215,6 +217,9 @@ export function TaskDetail({
                     "vínculo removido")
                 : ""}
             </button>
+            {onArchive && <button type="button" className={link} onClick={() => onArchive(f.id, !!f.receiptExpenseId)}>
+              Adicionar à Documentação
+            </button>}
             {edit && (!f.receiptExpenseId || a.spend) && (
               <button
                 disabled={busy}

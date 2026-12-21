@@ -20,6 +20,7 @@ import InputMask from "react-input-mask";
 import { AddressFields } from "@/components/address/AddressFields";
 import { cepDigits, normalizeUf } from "@/lib/cep-lookup";
 import { generateContractPdf } from "./ContractPdfGenerator";
+import { useContractArchive } from "@/components/documentation/useContractArchive";
 import { requiredProposalEmail } from "./required-proposal-email";
 import { ownerDisplayName } from "@/lib/owner-document";
 
@@ -30,10 +31,11 @@ export default function PJContractForm() {
   const { toast } = useToast();
   const { currentProposal, updateProposalPersonalInfo } = useProposalStore();
   const { selectedVenue } = useVenueStore();
+  const archive = useContractArchive(selectedVenue?.id, currentProposal?.id, "PJ");
 
   const onSubmit = async (values) => {
     const emailResult = requiredProposalEmail(values.email);
-    if (!emailResult.ok) {
+    if (emailResult.ok === false) {
       form.setError("email", { type: "manual", message: emailResult.message });
       return;
     }
@@ -172,6 +174,7 @@ export default function PJContractForm() {
                 ),
                 currentProposal,
                 selectedVenue,
+                onGenerated: archive.onGenerated,
                 formValues: form.getValues(),
                 toast: (args) => {
                   const description = typeof args.description === "string" ? args.description : undefined;
@@ -440,6 +443,13 @@ export default function PJContractForm() {
           </FormItem>
         )}
       />
+      {archive.canReopen && <div className="space-y-1">
+        <button type="button" className="text-sm text-primary hover:underline" onClick={archive.reopen}>
+          Adicionar à Documentação
+        </button>
+        <p className="text-xs text-muted-foreground">{archive.leaveHint}</p>
+      </div>}
+      {archive.dialog}
     </FormLayout>
   );
 }

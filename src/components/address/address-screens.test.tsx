@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { CreateVenueForm } from "@/components/venue/CreateVenueForm";
 import { EditVenueForm } from "@/components/organization/venue-web/EditVenueForm";
@@ -46,8 +47,9 @@ describe("endereco nas telas do espaco", () => {
     useProposalStore.setState({
       currentProposal: { city: "São Paulo", state: "SP", cep: "", totalAmount: 1000 } as never,
     });
-    const pf = renderToStaticMarkup(<PFContractForm />);
-    const pj = renderToStaticMarkup(<PJContractForm />);
+    const client = new QueryClient();
+    const pf = renderToStaticMarkup(<QueryClientProvider client={client}><PFContractForm /></QueryClientProvider>);
+    const pj = renderToStaticMarkup(<QueryClientProvider client={client}><PJContractForm /></QueryClientProvider>);
     expect(pf).toContain('data-address-fields="panel"');
     expect(pj).toContain('data-address-fields="panel"');
     expect(pf.indexOf(">CEP<")).toBeLessThan(pf.indexOf(">Logradouro<"));

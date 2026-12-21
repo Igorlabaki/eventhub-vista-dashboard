@@ -9,6 +9,7 @@ export enum DocumentType {
 export interface Document {
   id: string;
   imageUrl: string;
+  documentationVersion?: string;
   title: string;
   createdAt: Date;
   updatedAt: Date;
@@ -83,4 +84,4 @@ export interface DocumentUpdateResponse {
   data: Document;
   count: number;
   type: string;
-} 
+}

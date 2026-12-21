@@ -51,7 +51,6 @@ export const usePaymentStore = create<PaymentStore>((set, get) => ({
       const error = err as ApiError;
       set({ 
         error: error?.response?.data?.message || "Não foi possível carregar os pagamentos.",
-        payments: [] 
       });
     } finally {
       set({ isLoading: false });

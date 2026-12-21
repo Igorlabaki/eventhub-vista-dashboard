@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { serviceService } from "@/services/service.service";
 import type { ServiceArtwork } from "@/types/service";
+import { useArchiveOffer } from "@/components/documentation/useArchiveOffer";
 
 export function ServiceArtworkEditor({ venueId, proposalId, value, onChange, onBusy }: {
   venueId: string;
@@ -15,6 +16,16 @@ export function ServiceArtworkEditor({ venueId, proposalId, value, onChange, onB
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{ url: string; item: ServiceArtwork }>();
   const [previewError, setPreviewError] = useState(false);
+  const archive = useArchiveOffer(venueId);
+  function offerArtworks(items: ServiceArtwork[]) {
+    archive.show({
+      origin: items.length > 1 ? "Artes enviadas." : "Arte enviada.",
+      sources: items.map((item) => ({
+        kind: "SERVICE_ARTWORK", id: item.id, context: proposalId,
+        label: item.caption?.replace(/[\p{Cc}/\\]/gu, " ").trim() || undefined,
+      })),
+    });
+  }
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview.url); }, [preview]);
 
   async function openPreview(item: ServiceArtwork) {
@@ -32,17 +43,21 @@ export function ServiceArtworkEditor({ venueId, proposalId, value, onChange, onB
     onBusy?.(true);
     try {
       const uploaded = [...value];
+      const successful: ServiceArtwork[] = [];
       const failed: File[] = [];
       for (const file of files) {
         try {
           const artwork = await serviceService.uploadArtwork(venueId, file, proposalId);
-          uploaded.push({ ...artwork, caption: file.name.slice(0, 160) });
+          const item = { ...artwork, caption: file.name.slice(0, 160) };
+          uploaded.push(item);
+          successful.push(item);
         } catch {
           failed.push(file);
         }
       }
       setPending(failed);
       onChange(uploaded);
+      if (successful.length) offerArtworks(successful);
     } finally {
       setBusy(false);
       onBusy?.(false);
@@ -77,6 +92,9 @@ export function ServiceArtworkEditor({ venueId, proposalId, value, onChange, onB
         <label className="block text-sm"><input type="checkbox" checked={item.isPublic} disabled={busy}
           onChange={(event) => update({ isPublic: event.target.checked })} /> Mostrar na apresentação</label>
         <Button type="button" variant="ghost" disabled={busy} onClick={() => void openPreview(item)}>Prévia</Button>
+        {archive.canArchive && <Button type="button" variant="ghost" disabled={busy} onClick={() => offerArtworks([item])}>
+          Adicionar à Documentação
+        </Button>}
         {index > 0 && <Button type="button" variant="ghost" disabled={busy} onClick={() => {
           const next = [...value];
           [next[index - 1], next[index]] = [next[index], next[index - 1]];
@@ -86,5 +104,6 @@ export function ServiceArtworkEditor({ venueId, proposalId, value, onChange, onB
           onClick={() => onChange(value.filter((entry) => entry.id !== item.id))}>Remover</Button>
       </div>;
     })}
+    {archive.dialog}
   </fieldset>;
 }

@@ -62,8 +62,15 @@ const actions: Record<string, string> = {
   EXPENSE_DELETED: "Excluiu uma despesa",
   DOMAIN_CONFIGURED: "Configurou o domínio",
   DOMAIN_REMOVED: "Removeu o domínio",
+  DOCUMENTATION_FOLDER_CREATED: "Criou uma pasta",
+  DOCUMENTATION_FILE_ADDED: "Adicionou um arquivo à Documentação",
+  DOCUMENTATION_FOLDER_UPDATED: "Atualizou uma pasta",
+  DOCUMENTATION_FILE_UPDATED: "Atualizou um arquivo da Documentação",
+  DOCUMENTATION_FOLDER_TRASHED: "Moveu uma pasta para a lixeira",
+  DOCUMENTATION_FILE_TRASHED: "Moveu um arquivo para a lixeira",
+  DOCUMENTATION_RESTORED: "Restaurou um item da Documentação",
 };
-const categories = { COMMERCIAL: "Ajustes comerciais", PROPOSALS: "Orçamentos", ACCESS: "Acessos", TASKS: "Tarefas", AGENDA: "Agenda", EXPENSES: "Despesas", CHANNELS: "Canais públicos" };
+const categories = { COMMERCIAL: "Ajustes comerciais", PROPOSALS: "Orçamentos", ACCESS: "Acessos", TASKS: "Tarefas", AGENDA: "Agenda", EXPENSES: "Despesas", CHANNELS: "Canais públicos", DOCUMENTATION: "Documentação" };
 const origins = { PANEL: "Painel", PUBLIC_LINK: "Link público", ORGANIZATION: "Organização" };
 const results = { APPLIED: "Efetivado", DENIED: "Negado" };
 const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
@@ -95,7 +102,7 @@ const summaryCards = [
 ] as const;
 const resourceTypes: Record<string, string> = {
   PROPOSAL: "Orçamento", MEMBER: "Usuário", TASK: "Tarefa", DATE_EVENT: "Data da agenda",
-  EXPENSE: "Despesa", DOMAIN: "Domínio", VENUE: "Espaço",
+  EXPENSE: "Despesa", DOMAIN: "Domínio", VENUE: "Espaço", DOCUMENTATION: "Documentação",
 };
 
 function valueText(field: string, value: Exclude<AuditValue, unknown[]>) {
@@ -150,6 +157,9 @@ function Outcome({ result }: Pick<AuditEntry, "result">) {
 const columns = ["Data e hora", "Quem", "Ação", "Área", "Item", "Canal", "Resultado", "Detalhes"];
 
 function ItemReference({ item }: { item: AuditEntry }) {
+  if (item.category === "DOCUMENTATION") {
+    return <span className="block min-w-0">{resourceTypes[item.resourceType] ?? item.resourceType}</span>;
+  }
   return <span className="block min-w-0">
     {resourceTypes[item.resourceType] ?? item.resourceType}
     <span title={item.resourceId} className="block max-w-32 truncate text-xs text-muted-foreground">{item.resourceId}</span>
@@ -302,8 +312,8 @@ function AuditLogView({ venueId, scopeKey, filters, onFilters }: {
             <div className="min-w-0 space-y-1 text-sm">
               <p className="font-medium">{actions[detail.data.action] ?? detail.data.action} · {detail.data.actorLabel}</p>
               <p className="text-muted-foreground">{dateTime.format(new Date(detail.data.occurredAt))} · {origins[detail.data.origin] ?? detail.data.origin} · <Outcome result={detail.data.result} /></p>
-              <p className="break-all">{resourceTypes[detail.data.resourceType] ?? detail.data.resourceType} · {detail.data.resourceHref
-                ? <Link className="underline" to={detail.data.resourceHref}>{detail.data.resourceId}</Link> : detail.data.resourceId}</p>
+              {detail.data.category !== "DOCUMENTATION" && <p className="break-all">{resourceTypes[detail.data.resourceType] ?? detail.data.resourceType} · {detail.data.resourceHref
+                ? <Link className="underline" to={detail.data.resourceHref}>{detail.data.resourceId}</Link> : detail.data.resourceId}</p>}
             </div>
             <dl className="divide-y rounded-xl border px-3">
               {detail.data.changes.map(({ field, before, after }) => <div key={field} className="grid min-w-0 grid-cols-2 gap-2 py-3 text-sm">
