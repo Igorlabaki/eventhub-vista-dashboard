@@ -108,12 +108,14 @@ export function documentationError(error: unknown, fallback: string) {
   return { code, message: messages[code] ?? error.response.data?.message ?? fallback, uncertain: error.response.status >= 500 };
 }
 
+export type UploadCommand = { destination: Destination; name?: string; keepBoth?: boolean; contract?: Contract };
+
 export async function uploadDocumentation(
-  venueId: string, key: string, file: File, command: { destination: Destination; keepBoth?: boolean; contract?: Contract },
+  venueId: string, key: string, file: File, command: UploadCommand,
   onProgress: (percentage: number) => void,
 ) {
   const form = new FormData();
-  form.append("command", JSON.stringify({ ...command, name: file.name }));
+  form.append("command", JSON.stringify({ ...command, name: command.name ?? file.name }));
   form.append("file", file, file.name);
   return (await api.post<SaveResult>(`${documentationApi(venueId)}/uploads`, form, {
     headers: { "Idempotency-Key": key },

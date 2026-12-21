@@ -1,6 +1,7 @@
 import { AxiosError } from "axios";
-import { describe, expect, it } from "vitest";
-import { documentationError, documentationKindLabel } from "./api";
+import { describe, expect, it, vi } from "vitest";
+import { api } from "@/lib/axios";
+import { documentationError, documentationKindLabel, uploadDocumentation } from "./api";
 
 function httpError(status: number, code: string) {
   return new AxiosError("fail", String(status), undefined, undefined, {
@@ -24,5 +25,26 @@ describe("mensagens da Documentação", () => {
     });
     expect(documentationKindLabel("PAYMENT_RECEIPT")).toBe("Comprovante de pagamento");
     expect(documentationKindLabel("DIRECT_UPLOAD", "application/xml")).toBe("XML");
+  });
+});
+
+describe("envio de arquivos da Documentação", () => {
+  it.each([undefined, "Certidão municipal.pdf"])("envia o nome de exibição %s sem trocar o arquivo original", async (name) => {
+    const post = vi.spyOn(api, "post").mockResolvedValue({ data: { folderId: "pasta", items: [] } });
+    try {
+      const file = new File(["conteúdo"], "original.pdf", { type: "application/pdf" });
+      await uploadDocumentation("espaço", "chave", file, { destination: { folderId: "pasta" }, name }, vi.fn());
+
+      const [url, form, config] = post.mock.calls[0];
+      expect(url).toBe("/venues/espa%C3%A7o/documentation/uploads");
+      expect(config?.headers).toMatchObject({ "Idempotency-Key": "chave" });
+      expect(JSON.parse(form.get("command"))).toEqual({ destination: { folderId: "pasta" }, name: name ?? file.name });
+      const uploaded = form.get("file") as File;
+      expect(uploaded.name).toBe(file.name);
+      expect(uploaded.type).toBe(file.type);
+      expect(await uploaded.text()).toBe("conteúdo");
+    } finally {
+      post.mockRestore();
+    }
   });
 });

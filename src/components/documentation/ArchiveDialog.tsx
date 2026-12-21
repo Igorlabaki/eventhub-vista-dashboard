@@ -1,13 +1,14 @@
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { api } from "@/lib/axios";
 import {
   documentationApi, documentationError, documentationPage, uploadDocumentation, useDocumentation, useDocumentationFolders,
-  type Contract, type Destination, type Members, type NewFolder, type SaveResult, type Source,
+  type Contract, type Destination, type Members, type NewFolder, type SaveResult, type Source, type UploadCommand,
 } from "./api";
 
 export type ArchiveOffer = {
@@ -74,8 +75,44 @@ export function MemberPicker({ venueId, folderId, value, onChange }: {
   </fieldset>;
 }
 
-type Job = { file: File; key: string; signature?: string; progress: number; status: "waiting" | "uploading" | "saved" | "failed" | "skipped"; message?: string };
+type Job = {
+  file: File;
+  key: string;
+  name: string;
+  extension: string;
+  signature?: string;
+  progress: number;
+  status: "waiting" | "uploading" | "saved" | "failed" | "skipped";
+  message?: string;
+  nameTaken?: boolean;
+  unconfirmed?: UploadCommand;
+};
 type Step = "offer" | "choose" | "new" | "done";
+
+function createJob(file: File): Job {
+  const dot = file.name.lastIndexOf(".");
+  const hasExtension = dot > 0 && dot < file.name.length - 1;
+  return {
+    file, key: crypto.randomUUID(), progress: 0, status: "waiting",
+    name: hasExtension ? file.name.slice(0, dot) : file.name,
+    extension: hasExtension ? file.name.slice(dot) : "",
+  };
+}
+
+function uploadName(job: Job) {
+  const name = job.name + job.extension;
+  return name === job.file.name ? name : job.name.trim() + job.extension;
+}
+
+function nameError(job: Job) {
+  if (!job.name.trim()) return "Informe o nome do arquivo.";
+  const name = uploadName(job).normalize("NFC").trim();
+  // Match the upload API's filename validation.
+  // eslint-disable-next-line no-control-regex
+  if (name.length > 180 || /[\u0000-\u001f\u007f/\\]/u.test(name) || name === "." || name === "..") {
+    return "Use um nome de arquivo com até 180 caracteres e sem barras ou caracteres de controle.";
+  }
+}
 
 export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; offer: ArchiveOffer; onClose: () => void }) {
   const isSource = "sources" in offer;
@@ -87,9 +124,7 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
   const [restricted, setRestricted] = useState(isContract || (isSource && offer.sources.some((source) =>
     source.restricted || source.kind === "PAYMENT_RECEIPT" || source.kind === "TASK_EXPENSE_RECEIPT")));
   const [members, setMembers] = useState<string[]>([]);
-  const [jobs, setJobs] = useState<Job[]>(() => !isSource ? offer.files.map((file) => ({
-    file, key: crypto.randomUUID(), progress: 0, status: "waiting",
-  })) : []);
+  const [jobs, setJobs] = useState<Job[]>(() => !isSource ? offer.files.map(createJob) : []);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [collision, setCollision] = useState(false);
@@ -112,6 +147,9 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
   });
   const selectedSources = sources.data?.sources.filter((source) => !excludedSources.includes(source.id)) ?? [];
   const readyFiles = jobs.filter((job) => job.status !== "skipped");
+  const pendingFiles = readyFiles.filter((job) => job.status !== "saved");
+  const hasUnconfirmed = directUpload && pendingFiles.some((job) => job.unconfirmed);
+  const hasCollision = directUpload ? pendingFiles.some((job) => job.nameTaken) : collision;
   const checkDestination = useQuery({
     queryKey: [...access.scope, "destination", folderId, selectedSources, isContract], retry: false,
     enabled: step === "choose" && (isContract || (isSource && selectedSources.length > 0)),
@@ -126,6 +164,11 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
 
   function updateJob(index: number, change: Partial<Job>) {
     setJobs((current) => current.map((job, position) => position === index ? { ...job, ...change } : job));
+  }
+
+  function clearFileCollisions() {
+    if (directUpload) setJobs((current) => current.map((job) => job.nameTaken
+      ? { ...job, nameTaken: false, message: undefined } : job));
   }
 
   async function recover<T>(key: string, action: () => Promise<T>): Promise<T | SaveResult> {
@@ -143,7 +186,7 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
   }
 
   async function save(keepBoth = false) {
-    if (saveLock.current) return;
+    if (saveLock.current || confirmDisabled) return;
     saveLock.current = true;
     setBusy(true);
     setCollision(false);
@@ -171,10 +214,15 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
       } else {
         for (const [index, job] of jobs.entries()) {
           if (job.status === "saved" || job.status === "skipped") continue;
-          const command = { destination, keepBoth, contract: offer.contract };
+          const command: UploadCommand = job.unconfirmed ?? {
+            destination,
+            keepBoth: directUpload ? keepBoth && !!job.nameTaken : keepBoth,
+            contract: offer.contract,
+            name: directUpload ? uploadName(job) : undefined,
+          };
           const signature = JSON.stringify(command);
           const key = job.signature && job.signature !== signature ? crypto.randomUUID() : job.key;
-          updateJob(index, { status: "uploading", key, signature, message: undefined });
+          updateJob(index, { status: "uploading", key, signature, message: undefined, nameTaken: false });
           try {
             const result = await recover(key, () => uploadDocumentation(venueId, key, job.file, command,
               (progress) => updateJob(index, { progress })));
@@ -182,7 +230,7 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
             setMessage("");
             setSucceeded(count);
             setSavedFolder(result.folderId);
-            updateJob(index, { status: "saved", progress: 100 });
+            updateJob(index, { status: "saved", progress: 100, unconfirmed: undefined });
             if ("newFolder" in destination) {
               destination = { folderId: result.folderId };
               setFolderId(result.folderId);
@@ -192,9 +240,12 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
             const issue = documentationError(error, isContract
               ? "O PDF foi gerado para download. Não conseguimos adicioná-lo à pasta. Tente novamente."
               : "Não foi possível guardar o arquivo. Tente novamente.");
-            updateJob(index, { status: "failed", message: issue.message });
+            updateJob(index, {
+              status: "failed", message: issue.message, nameTaken: issue.code === "FILE_NAME_TAKEN",
+              unconfirmed: directUpload && issue.uncertain ? command : undefined,
+            });
             if (issue.code === "OPERATION_CONFLICT") updateJob(index, { key: crypto.randomUUID(), signature: undefined });
-            if (issue.code === "FILE_NAME_TAKEN") setCollision(true);
+            if (!directUpload && issue.code === "FILE_NAME_TAKEN") setCollision(true);
             if ("newFolder" in destination) break;
           }
         }
@@ -217,10 +268,11 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
   }
 
   const confirmDisabled = busy || (isSource ? !selectedSources.length : !readyFiles.length) ||
+    (directUpload && pendingFiles.some((job) => nameError(job))) ||
     (step === "new" && !name.trim()) ||
     (step === "choose" && (isSource || isContract) && !checkDestination.isSuccess);
   return <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-    <DialogContent className="max-h-[90dvh] overflow-y-auto">
+    <DialogContent className={directUpload ? "max-h-[90dvh] overflow-y-auto sm:max-w-xl" : "max-h-[90dvh] overflow-y-auto"}>
       <DialogTitle>{step === "offer"
         ? (sourceCount > 1 ? "Quer adicionar estes arquivos a uma pasta da Documentação?" : "Quer adicionar este arquivo a uma pasta da Documentação?")
         : step === "done" ? "Documentação" : step === "new" ? "Criar nova pasta" : "Escolher pasta"}</DialogTitle>
@@ -232,8 +284,12 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
         <Button variant="ghost" onClick={onClose}>Agora não</Button>
       </div>}
       {(step === "choose" || step === "new") && <>
-        <fieldset disabled={busy} className="space-y-3">
-          <FolderBrowser venueId={venueId} folderId={folderId} onChange={(id) => { setFolderId(id); setMessage(""); }} />
+        <fieldset disabled={busy || hasUnconfirmed} className="space-y-3">
+          <FolderBrowser venueId={venueId} folderId={folderId} onChange={(id) => {
+            if (id !== folderId) clearFileCollisions();
+            setFolderId(id);
+            setMessage("");
+          }} />
           {step === "new" && <>
             <label className="block space-y-1 text-sm">Nome da pasta
               <Input value={name} onChange={(event) => setName(event.target.value)} maxLength={120} />
@@ -263,23 +319,50 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
           </fieldset>}
         {step === "choose" && checkDestination.isError &&
           <p role="alert" className="text-sm">{documentationError(checkDestination.error, "Não foi possível verificar a pasta.").message}</p>}
-        {!isSource && <ul className="space-y-2 text-sm" aria-label="Progresso dos arquivos">
-          {jobs.map((job, index) => <li key={index} className="break-all">
-            <div>{job.file.name} {job.status === "saved" ? "· Adicionado" : job.status === "skipped" ? "· Ignorado" : ""}</div>
-            {job.status === "uploading" && <progress className="w-full" value={job.progress} max={100} aria-label={`Enviando ${job.file.name}`} />}
-            {job.message && <span className="text-destructive">{job.message}</span>}
-            {job.status === "failed" && <Button type="button" variant="ghost" size="sm" disabled={busy}
-              onClick={() => updateJob(index, { status: "skipped", message: undefined })}>Pular</Button>}
-          </li>)}
-        </ul>}
+        {!isSource && <div className="space-y-2">
+          {directUpload && <h3 className="text-sm font-medium">Nome dos documentos</h3>}
+          <ul className="space-y-2 text-sm" aria-label={directUpload ? "Documentos selecionados" : "Progresso dos arquivos"}>
+            {jobs.map((job, index) => {
+              const canEdit = directUpload && job.status !== "saved" && job.status !== "skipped";
+              const error = canEdit ? nameError(job) : undefined;
+              const filename = directUpload ? uploadName(job) : job.file.name;
+              const messageId = `document-name-message-${index}`;
+              return <li key={index} className="space-y-1">
+                {canEdit ? <div className="flex items-center rounded-md border border-input bg-background focus-within:ring-2 focus-within:ring-ring">
+                  <FileText aria-hidden="true" className="ml-3 h-4 w-4 shrink-0 text-muted-foreground" />
+                  <Input
+                    aria-label={`Nome do documento ${index + 1}, ${job.file.name}`}
+                    aria-invalid={Boolean(error || job.nameTaken)}
+                    aria-describedby={error || job.message || job.extension ? messageId : undefined}
+                    className="min-w-0 border-0 bg-transparent shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                    value={job.name}
+                    disabled={busy || !!job.unconfirmed}
+                    onChange={(event) => updateJob(index, { name: event.target.value, nameTaken: false, message: undefined })}
+                  />
+                  {job.extension && <span className="mr-3 max-w-[30%] truncate border-l pl-2 text-muted-foreground" title={job.extension}>{job.extension}</span>}
+                </div> : <div className="break-words">{filename} {job.status === "saved" ? "· Adicionado" : job.status === "skipped" ? "· Ignorado" : ""}</div>}
+                {job.status === "uploading" && <progress className="w-full" value={job.progress} max={100} aria-label={`Enviando ${filename}`} />}
+                <div id={messageId}>
+                  {canEdit && job.extension && <span className="sr-only">Extensão fixa {job.extension}.</span>}
+                  {(error || job.message) && <p className="text-destructive">{error || job.message}</p>}
+                </div>
+                {job.status === "failed" && !job.unconfirmed && <Button type="button" variant="ghost" size="sm" disabled={busy}
+                  onClick={() => updateJob(index, { status: "skipped", message: undefined })}>Pular</Button>}
+              </li>;
+            })}
+          </ul>
+        </div>}
         {message && <p role="status" className="text-sm">{message}</p>}
         <div className="flex flex-wrap gap-2">
           <Button disabled={confirmDisabled} onClick={() => void save()}>{busy ? "Guardando…" : step === "new" ? "Criar e adicionar" : succeeded ? "Tentar novamente" : "Adicionar aqui"}</Button>
-          {collision && <Button variant="outline" disabled={busy} onClick={() => void save(true)}>Manter ambos</Button>}
+          {hasCollision && <Button variant="outline" disabled={confirmDisabled} onClick={() => void save(true)}>Manter ambos</Button>}
           {succeeded > 0 && savedFolder !== undefined && <Button variant="outline" asChild>
             <Link onClick={onClose} to={documentationPage(venueId, savedFolder)}>Abrir pasta</Link>
           </Button>}
-          <Button variant="outline" disabled={busy} onClick={() => setStep(step === "new" ? "choose" : "new")}>
+          <Button variant="outline" disabled={busy || hasUnconfirmed} onClick={() => {
+            clearFileCollisions();
+            setStep(step === "new" ? "choose" : "new");
+          }}>
             {step === "new" ? "Escolher pasta existente" : "Criar nova pasta"}
           </Button>
           <Button variant="ghost" disabled={busy} onClick={onClose}>Agora não</Button>
