@@ -1,5 +1,5 @@
 import { readFileSync } from "fs";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   PROPOSAL_CLIENT_PUBLIC_ROUTES,
   proposalClientPath,
@@ -7,6 +7,9 @@ import {
   proposalPublicLabel,
   publicContractKind,
 } from "./proposal-public-url";
+import { api } from "./axios";
+import { matchesPublicRoute } from "./public-routes";
+import { proposalService } from "@/services/proposal.service";
 
 const link = {
   venueName: "AR756",
@@ -16,6 +19,11 @@ const link = {
 };
 
 describe("proposal client url", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
   it("builds Maria Silva at AR756 with an 8 character code", () => {
     expect(proposalClientPath(link)).toBe("/espaco/AR756/orcamento/maria-silva-k7m2abcd");
     expect(proposalClientUrl(link)).toBe(
@@ -61,16 +69,32 @@ describe("proposal client url", () => {
 
   it("registers the new paths and keeps the old proposal routes", () => {
     const app = readFileSync("src/App.tsx", "utf8");
-    const axios = readFileSync("src/lib/axios.ts", "utf8");
-    const bootstrap = readFileSync("src/hooks/useBootstrapUser.ts", "utf8");
     for (const route of PROPOSAL_CLIENT_PUBLIC_ROUTES) {
-      expect(axios).toContain(route);
-      expect(bootstrap).toContain(route);
+      expect(app).toContain(`path="${route}"`);
     }
-    expect(app).toContain('path="/espaco/:venueName/orcamento/:ref"');
-    expect(app).toContain('path="/espaco/:venueName/orcamento/:ref/contrato"');
+    expect(app).toContain('path="/proposal/:id/links"');
     expect(app).toContain('path="/proposal/:id/view"');
     expect(app).toContain('path="/proposal/:id/person-contract"');
     expect(app).toContain('path="/proposal/:id"');
+  });
+
+  it.each([
+    [proposalClientPath(link, "evento"), "maria-silva-k7m2abcd"],
+    [proposalClientPath({ ...link, publicCode: null }, "evento"), link.proposalId],
+    [`/proposal/${link.proposalId}/links/`, link.proposalId],
+  ])("loads %s from the public proposal endpoint", async (pathname, key) => {
+    vi.stubGlobal("window", { location: { pathname } });
+    const get = vi.spyOn(api, "get").mockResolvedValue({ data: { success: true } });
+
+    await proposalService.getProposalById(key);
+
+    expect(get).toHaveBeenCalledWith(`/proposal/byId/${key}`);
+  });
+
+  it("recognizes public event links and keeps the panel routes private", () => {
+    expect(matchesPublicRoute(`/proposal/${link.proposalId}/staff-list`)).toBe(true);
+    expect(matchesPublicRoute(`/proposal/${link.proposalId}/indications`)).toBe(true);
+    expect(matchesPublicRoute(`/proposal/${link.proposalId}`)).toBe(false);
+    expect(matchesPublicRoute(`/proposal/${link.proposalId}/event-link`)).toBe(false);
   });
 });

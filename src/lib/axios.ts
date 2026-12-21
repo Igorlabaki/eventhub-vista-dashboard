@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { matchesPublicRoute } from '@/lib/public-routes';
 import { invalidateEventPendencies, invalidateScheduleOpportunities } from '@/lib/query-client';
 
 const baseURL = import.meta.env.VITE_API_URL;
@@ -19,62 +20,10 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Rotas públicas que não precisam de autenticação
-export const PUBLIC_ROUTES = [
-  '/enquete/:id',
-  '/venue/:id/form',
-  '/venue/:id/rules/view',
-  '/venue/:id/apresentacao',
-  '/espaco/:id/apresentacao',
-  '/espaco/:id/links',
-  '/venue/:id/links',
-  '/links',
-  '/espaco/:id/formulario',
-  '/formulario',
-  '/espacos/cadastrar',
-  '/espaco/:id/regras',
-  '/espaco/:id/parceiro',
-  '/espaco/:id/vendedor',
-  '/espaco/:id/painel-parceiro',
-  '/espaco/:id/painel-vendedor',
-  '/vendedor',
-  '/vendedor/entrar',
-  '/vendedor/:venueId',
-  '/vendedor/:venueId/relatorios',
-  '/vendedor/:venueId/notificacoes',
-  '/vendedor/:venueId/link',
-  '/vendedor/:venueId/comissoes',
-  '/vendedor/procurar-espacos',
-  '/vendedor/procurar-espacos/:profileId',
-  '/vendedor/solicitacoes',
-  '/vendedor/notificacoes',
-  '/vendedor/solicitacoes/:applicationId',
-  '/vendedor/perfil',
-  '/espaco/:id/colaborador',
-  '/proposal/:id/guest-list',
-  '/proposal/:id/worker-list', 
-  '/proposal/:id/schedule-list',
-  '/proposal/:id/view',
-  '/proposal/:id/person-contract',
-  '/proposal/:id/b2b-contract',
-  '/espaco/:venueName/orcamento/:ref',
-  '/espaco/:venueName/orcamento/:ref/evento',
-  '/espaco/:venueName/orcamento/:ref/convidados',
-  '/espaco/:venueName/orcamento/:ref/colaboradores',
-  '/espaco/:venueName/orcamento/:ref/programacao',
-  '/espaco/:venueName/orcamento/:ref/indicacoes',
-  '/espaco/:venueName/orcamento/:ref/contrato',
-];
+export { PUBLIC_ROUTES } from '@/lib/public-routes';
 
-// Verifica se a rota atual é pública
 export function isPublicRoute() {
-  if (typeof window === "undefined") return false;
-  const currentPath = window.location.pathname;
-  return PUBLIC_ROUTES.some(route => {
-    const routePattern = route.replace(/:[^/]+/g, '[^/]+');
-    const regex = new RegExp(`^${routePattern}$`);
-    return regex.test(currentPath);
-  });
+  return typeof window !== 'undefined' && matchesPublicRoute(window.location.pathname);
 }
 
 // Interceptor para tratamento de erros e refresh token
