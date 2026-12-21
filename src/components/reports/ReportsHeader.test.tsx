@@ -3,10 +3,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ReportsHeader } from "./ReportsHeader";
 
-function header(month: number | null) {
+function header(month: number | null, showTeam = false) {
   return renderToStaticMarkup(
     <ReportsHeader
-      activeTab="orcamentos"
+      activeTab={showTeam ? "equipe" : "orcamentos"}
+      showTeam={showTeam}
       onTabChange={() => undefined}
       selectedYear="2026"
       selectedMonth={month}
@@ -35,6 +36,11 @@ describe("cabecalho dos relatorios", () => {
     const html = header(3);
     expect(html).toContain('aria-pressed="false"');
     expect(html).toContain(">Mar<");
+  });
+
+  it("mostra a aba Equipe apenas quando habilitada", () => {
+    expect(header(null)).not.toContain(">EQUIPE<");
+    expect(header(null, true)).toMatch(/aria-selected="true"[^>]*>EQUIPE</);
   });
 
   it("a ocupacao usa o mes da pagina e nao tem select proprio", () => {

@@ -11,6 +11,7 @@ interface ReportsHeaderProps<T extends string> {
   onMonthChange: (month: number) => void;
   onSelectAnnual: () => void;
   options?: readonly { value: T; label: string }[];
+  showTeam?: boolean;
   minimumYear?: number;
   maximumYear?: number;
   minimumMonth?: number;
@@ -39,6 +40,7 @@ export function ReportsHeader<T extends string = string>({
   onMonthChange,
   onSelectAnnual,
   options,
+  showTeam,
   minimumYear,
   maximumYear,
   minimumMonth,
@@ -46,20 +48,20 @@ export function ReportsHeader<T extends string = string>({
   panelId,
   tabId,
 }: ReportsHeaderProps<T>) {
-  const tabs = options ?? spaceTabs as { value: T; label: string }[];
+  const tabs = options ?? (showTeam ? [...spaceTabs, { value: "equipe", label: "EQUIPE" }] : spaceTabs) as { value: T; label: string }[];
   return (
     <div className="mb-6 space-y-4">
       <Tabs value={activeTab} onValueChange={(value) => {
         const next = tabs.find((tab) => tab.value === value);
         if (next) onTabChange(next.value);
       }}>
-        <TabsList className="bg-white/80 shadow-sm rounded-lg flex gap-1 w-fit">
+        <TabsList className={`bg-white/80 shadow-sm rounded-lg flex gap-1 w-fit ${showTeam ? "max-w-full" : ""}`}>
           {tabs.map((tab) => (
             <TabsTrigger
               key={tab.value}
               value={tab.value}
               {...(tabId ? { id: tabId(tab.value), "aria-controls": panelId } : {})}
-              className={`${options ? "px-2 text-xs sm:px-4 sm:text-sm" : "px-4 text-sm"} py-2 w-full font-semibold transition-all duration-200 ${
+              className={`${options ? "px-2 text-xs sm:px-4 sm:text-sm" : showTeam ? "px-1.5 text-[10px] sm:px-4 sm:text-sm" : "px-4 text-sm"} py-2 w-full font-semibold transition-all duration-200 ${
                 activeTab === tab.value
                   ? "scale-105 bg-violet-100 text-violet-700 shadow border-b-4 border-violet-500"
                   : "border-b-4 border-transparent"
