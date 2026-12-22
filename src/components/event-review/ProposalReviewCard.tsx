@@ -1,9 +1,11 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
+import { ErrorFeedback } from "@/components/ui/error-feedback";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { useState } from "react";
 import { isAxiosError } from "axios";
 import { parsePhoneNumberFromString } from "libphonenumber-js";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useSearchParams } from "react-router-dom";
-import { ClipboardCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -34,6 +36,8 @@ function SendForm({ id, summary }: { id: string; summary: Summary }) {
       if (!recipient?.revision || !summary.periodRevision) throw new Error("Missing review context");
       return reviews.prepare(id, { recipientRevision: recipient.revision, periodRevision: summary.periodRevision, confirmedOccurrence: confirmed });
     },
+    onSuccess: () => notifySuccess({ description: "Link da avaliação preparado." }),
+    onError: (error) => notifyError(undefined, { fallback: reviewError(error, "Não foi possível preparar o link. Tente novamente.") }),
     onSettled: () => { void queryClient.invalidateQueries({ queryKey: ["event-review"] }); },
   });
   async function openWhatsApp() {
@@ -56,8 +60,7 @@ function SendForm({ id, summary }: { id: string; summary: Summary }) {
     {requiresConfirmation && <label className="flex min-h-10 items-center gap-2 text-sm font-medium"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />Confirmo que este evento aconteceu.</label>}
     <label className="grid gap-2 text-sm font-medium">Mensagem para o cliente<Textarea rows={4} maxLength={500} value={message} onChange={(event) => setMessage(event.target.value)} /></label>
     <p className="text-sm text-muted-foreground">O link será incluído no fim da mensagem e vale por 30 dias após ser preparado.</p>
-    {prepare.isError && <p role="alert" className="text-sm text-destructive">{reviewError(prepare.error, "Não foi possível preparar o link. Tente novamente.")}</p>}
-    {preparedUrl && <p role="status" className="text-sm">{popupBlocked ? "Link preparado. Use o botão para abrir o WhatsApp ou copie o link." : "Link preparado. Conclua o envio no WhatsApp."}</p>}
+    {preparedUrl && <p className="text-sm">{popupBlocked ? "Use o botão para abrir o WhatsApp ou copie o link." : "Conclua o envio no WhatsApp."}</p>}
     <div className="flex flex-wrap justify-end gap-2">
       {preparedUrl && <Button variant="outline" onClick={async () => { try { await navigator.clipboard.writeText(preparedUrl); setCopied(true); } catch { setCopied(false); setPopupBlocked(true); } }}>{copied ? "Link copiado" : "Copiar link"}</Button>}
       {preparedUrl && popupBlocked && <input className="w-full rounded border bg-background p-2 text-sm" aria-label="Link da avaliação" value={preparedUrl} readOnly onFocus={(event) => event.target.select()} />}
@@ -74,10 +77,12 @@ function ResponseDetails({ id, venueId, submissionId, canInvalidate }: { id: str
   const [confirm, setConfirm] = useState(false);
   const detail = useQuery({ queryKey: ["event-review", "detail", ...scope, id, submissionId], queryFn: ({ signal }) => reviews.detail(id, submissionId, signal), retry: false });
   const invalidate = useMutation({ mutationFn: () => reviews.invalidate(id, submissionId, reason.trim()), onSuccess: async () => {
-    setConfirm(false); await queryClient.invalidateQueries({ queryKey: ["event-review"] });
-  } });
-  if (detail.isPending) return <p role="status">Carregando respostas…</p>;
-  if (!detail.data) return <p role="alert">{reviewError(detail.error, "Não foi possível carregar a resposta.")}</p>;
+    setConfirm(false);
+    notifySuccess({ description: "Resposta invalidada." });
+    await queryClient.invalidateQueries({ queryKey: ["event-review"] });
+  }, onError: (error) => notifyError(undefined, { fallback: reviewError(error, "Não foi possível invalidar a resposta.") }) });
+  if (detail.isPending) return <ContentSkeleton label="Carregando respostas…" blocks={["h-5 w-3/4","h-12","h-16"]} />;
+  if (!detail.data) return <ErrorFeedback error={detail.error} fallback="Não foi possível carregar a resposta." onRetry={() => void detail.refetch()} />;
   const { event, answers, invalidatedAt, invalidationReason } = detail.data;
   return <div className="space-y-3 break-words">
     <p className="text-sm text-muted-foreground">{event.clientName} · {event.label} · {formatPeriod(event.startDay, event.endDay)}</p>
@@ -89,7 +94,6 @@ function ResponseDetails({ id, venueId, submissionId, canInvalidate }: { id: str
     </div>)}</dl>
     {canInvalidate && !invalidatedAt && (confirm ? <form className="space-y-2 rounded border p-3" onSubmit={(event) => { event.preventDefault(); invalidate.mutate(); }}>
       <p className="text-sm">A resposta sairá dos resultados e ficará no histórico.</p><label className="grid gap-2 text-sm">Motivo da invalidação<Textarea required maxLength={300} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
-      {invalidate.isError && <p role="alert">{reviewError(invalidate.error, "Não foi possível invalidar a resposta.")}</p>}
       <div className="flex flex-wrap gap-2"><Button type="button" variant="outline" onClick={() => setConfirm(false)}>Cancelar</Button><Button type="submit" variant="destructive" disabled={!reason.trim() || invalidate.isPending}>Confirmar invalidação</Button></div>
     </form> : <Button variant="outline" onClick={() => setConfirm(true)}>Invalidar resposta</Button>)}
   </div>;
@@ -104,30 +108,38 @@ export function ProposalReviewCard({ id, venueId }: { id: string; venueId: strin
   const summary = query.data?.visible ? query.data : undefined;
   const sendOpen = Boolean(summary?.canSend && params.get("avaliacao") === "enviar");
   const revoke = useMutation({ mutationFn: () => reviews.revoke(id, summary!.invite!.id), onSuccess: () => {
-    setConfirmRevoke(false); void queryClient.invalidateQueries({ queryKey: ["event-review"] });
-  } });
+    setConfirmRevoke(false);
+    notifySuccess({ description: "Link da avaliação revogado." });
+    void queryClient.invalidateQueries({ queryKey: ["event-review"] });
+  }, onError: (error) => notifyError(undefined, { fallback: reviewError(error, "Não foi possível revogar o link.") }) });
   function setSendOpen(open: boolean) {
     setParams((old) => { const next = new URLSearchParams(old); if (open) next.set("avaliacao", "enviar"); else next.delete("avaliacao"); return next; }, { replace: true });
   }
   if (!summary) {
     const unavailable = isAxiosError(query.error) && [401, 403, 404].includes(query.error.response?.status ?? 0);
-    return query.isError && !unavailable ? <p className="mb-3 text-sm text-muted-foreground" role="status">Não foi possível consultar a avaliação. <Button variant="link" onClick={() => void query.refetch()}>Tentar novamente</Button></p> : null;
+    return query.isError && !unavailable ? <ErrorFeedback error={query.error} fallback="Não foi possível consultar a avaliação." onRetry={() => void query.refetch()} /> : null;
   }
   const latest = summary.history?.[0];
   const sendLabel = summary.status === "PREPARED" ? "Reabrir no WhatsApp" : summary.status === "EXPIRED" ? "Gerar novo link" : summary.status === "INVALID_RESPONSE" ? "Enviar nova avaliação" : "Enviar avaliação";
-  return <section className="mb-4 space-y-3 rounded-xl border bg-card p-4 sm:p-5" aria-labelledby="proposal-review-heading">
-    <div className="flex flex-wrap items-center justify-between gap-2"><h2 id="proposal-review-heading" className="flex items-center gap-2 font-semibold"><ClipboardCheck className="size-4" />Avaliação do cliente</h2><span className="rounded-full bg-secondary px-2 py-1 text-xs font-medium">{labels[summary.status]}</span></div>
-    {summary.status === "UNAVAILABLE" && <p className="text-sm text-muted-foreground">
-      {summary.eligibilityReason === "FUTURE" && summary.availableOn ? `Disponível a partir de ${formatDay(summary.availableOn)}.` : summary.eligibilityReason === "NO_DATES" ? "Cadastre uma data de fechamento em Agendar Data." : "A avaliação fica disponível após a aprovação e a realização do evento."}
+  const availableOn = summary.status === "UNAVAILABLE" && summary.eligibilityReason === "FUTURE" && summary.availableOn;
+  return <section className="min-w-0 flex-[1_1_20rem] space-y-2 rounded-xl border bg-card px-3 py-2" aria-labelledby="proposal-review-heading">
+    <div className="flex min-h-[26px] flex-wrap items-center gap-x-2 gap-y-1">
+      <h2 id="proposal-review-heading" className="text-sm font-semibold">Avaliação do cliente</h2>
+      {availableOn
+        ? <p className="text-sm text-muted-foreground">Disponível em {formatDay(availableOn)}</p>
+        : <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-medium">{labels[summary.status]}</span>}
+    </div>
+    {summary.status === "UNAVAILABLE" && !availableOn && <p className="text-sm text-muted-foreground">
+      {summary.eligibilityReason === "NO_DATES" ? "Cadastre uma data de fechamento em Agendar Data." : "A avaliação fica disponível após a aprovação e a realização do evento."}
       {summary.eligibilityReason === "NO_DATES" && summary.canEditDates && <> <Link className="text-primary underline" to={`/proposal/${id}/dates`}>Agendar Data</Link></>}
     </p>}
     {summary.status === "PREPARED" && summary.invite && <p className="text-sm text-muted-foreground">Preparado em {formatReviewInstant(summary.invite.preparedAt)}{summary.invite.preparedBy && ` por ${summary.invite.preparedBy}`} · Válido até {formatReviewInstant(summary.invite.expiresAt)}.</p>}
     {summary.submission && <p className="text-sm text-muted-foreground">{summary.submission.rating !== null && `${summary.submission.rating}/5 na experiência geral · `}Respondida em {formatReviewInstant(summary.submission.receivedAt)}.</p>}
-    <div className="flex flex-wrap gap-2">
+    {(summary.canSend || latest || summary.canRevoke) && <div className="flex flex-wrap gap-2">
       {summary.canSend && <Button variant="outline" onClick={() => setSendOpen(true)}>{sendLabel}</Button>}
       {latest && <Button variant="outline" onClick={() => setDetail(latest.id)}>{latest.invalidatedAt ? "Ver resposta invalidada" : "Ver respostas"}</Button>}
       {summary.canRevoke && <Button variant="outline" onClick={() => setConfirmRevoke(true)}>Revogar link</Button>}
-    </div>
+    </div>}
     {(summary.history?.length ?? 0) > 1 && <details><summary className="text-sm">Histórico de avaliações</summary><ul className="mt-2 space-y-1">{summary.history?.map((item) => <li key={item.id}><Button size="sm" variant="link" onClick={() => setDetail(item.id)}>{formatReviewInstant(item.submittedAt)}{item.invalidatedAt ? " · Invalidada" : " · Respondida"}</Button></li>)}</ul></details>}
     <Dialog open={sendOpen} onOpenChange={setSendOpen}><DialogContent className="max-h-[85vh] overflow-y-auto"><DialogHeader>
       <DialogTitle>{sendLabel}</DialogTitle><DialogDescription>{summary.event.label} · {formatPeriod(summary.event.startDay, summary.event.endDay)}</DialogDescription>
@@ -136,7 +148,6 @@ export function ProposalReviewCard({ id, venueId }: { id: string; venueId: strin
       {detail && <ResponseDetails key={detail} id={id} venueId={venueId} submissionId={detail} canInvalidate={summary.canInvalidate} />}
     </DialogContent></Dialog>
     <Dialog open={confirmRevoke} onOpenChange={setConfirmRevoke}><DialogContent><DialogHeader><DialogTitle>Revogar link</DialogTitle><DialogDescription>O cliente precisará receber um novo link para responder.</DialogDescription></DialogHeader>
-      {revoke.isError && <p role="alert">{reviewError(revoke.error, "Não foi possível revogar o link.")}</p>}
       <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setConfirmRevoke(false)}>Cancelar</Button><Button variant="destructive" disabled={revoke.isPending} onClick={() => revoke.mutate()}>Revogar link</Button></div>
     </DialogContent></Dialog>
   </section>;

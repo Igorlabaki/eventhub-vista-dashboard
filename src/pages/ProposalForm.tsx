@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { EventHubMark } from "@/components/EventHubMark";
@@ -247,7 +248,7 @@ export function ProposalForm() {
         className={`flex min-h-screen flex-col items-center justify-center px-6 text-center ${PUBLIC_PAGE_FONT}`}
         style={{ backgroundColor: PUBLIC_LOADING_BACKGROUND, color: PUBLIC_LOADING_TEXT }}
       >
-        <p>Não foi possível carregar o espaço.</p>
+        <ErrorFeedback fallback="Não foi possível carregar o espaço." />
         <button
           type="button"
           className="mt-4 rounded-md border border-current px-4 py-2"

@@ -1,7 +1,7 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useState } from "react";
 import { proposalKeyMatches, usePublicProposalKey } from "@/lib/proposal-public-url";
 import { PublicVenueListShell } from "@/components/proposal/PublicVenueListShell";
-import { publicColumnClass, publicLeadClass } from "@/components/proposal/public-list-pattern";
 import { usePublicListVenue } from "@/components/proposal/usePublicListVenue";
 import PFContractPersonalInfoForm from "@/components/proposal/forms/PFContractPersonalInfoForm";
 import { useProposalStore } from "@/store/proposalStore";
@@ -37,7 +37,7 @@ export function ContarctPFFormPage() {
         proposal ? (
           <PFContractPersonalInfoForm surface={surface} />
         ) : (
-          <p className={`${publicColumnClass} ${publicLeadClass}`}>Não foi possível carregar o contrato.</p>
+          <ErrorFeedback fallback="Não foi possível carregar o contrato." onRetry={() => window.location.reload()} />
         )
       }
     </PublicVenueListShell>

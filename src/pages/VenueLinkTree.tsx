@@ -520,7 +520,7 @@ export default function VenueLinkTree() {
         );
     };
 
-    if (failed) return <ErrorPage />;
+    if (failed) return <ErrorPage announce actionLabel="Tentar novamente" onAction={() => window.location.reload()} />;
 
     return (
         <DashboardLayout title="Link tree" subtitle="Escolha o que aparece na página pública">

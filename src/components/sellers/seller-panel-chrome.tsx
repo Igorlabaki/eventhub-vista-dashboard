@@ -1,7 +1,7 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import type { ReactNode } from "react";
 import { AlertCircle, ArrowLeftRight, BadgeCheck, CheckCircle2, ClipboardList, Clock, Percent, Wallet, type LucideIcon } from "lucide-react";
 import { MonthYearNavigator } from "@/components/proposal/MonthYearNavigator";
-import { Button } from "@/components/ui/button";
 import { SellerLoading, SellerLoadingBar, SellerNoticeRowsSkeleton } from "./seller-loading";
 
 export const SELLER_MONTHS = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
@@ -106,12 +106,7 @@ export const SELLER_CONVERSION_ICON = { icon: ArrowLeftRight, iconClass: "bg-vio
 export const SELLER_REVIEW_ICON = { icon: AlertCircle, iconClass: "bg-violet-100 text-violet-600" };
 
 export function SellerLoadError({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div role="alert" className="flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-      <span>{message}</span>
-      <Button type="button" variant="outline" size="sm" onClick={onRetry}>Tentar de novo</Button>
-    </div>
-  );
+  return <ErrorFeedback fallback={message} onRetry={onRetry} retryLabel="Tentar de novo" />;
 }
 
 export function SellerKpiSkeletonGrid({ count, columns = "xl:grid-cols-4" }: { count: number; columns?: string }) {

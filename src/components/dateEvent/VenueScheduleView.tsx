@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { addMonths, format, isSameMonth, isToday, parseISO, startOfDay, startOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
@@ -366,17 +367,11 @@ export function VenueScheduleView({
           </div>
         </div>
       </Card>
-      {pendingQuery.isError && !isPendencyAccessError(pendingQuery.error) && <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3 text-sm">
-        <p role="status">Não foi possível carregar as pendências da Agenda.</p>
-        <Button size="sm" variant="outline" onClick={() => void pendingQuery.refetch()}>Tentar novamente</Button>
-      </div>}
+      {pendingQuery.isError && !isPendencyAccessError(pendingQuery.error) && <ErrorFeedback error={pendingQuery.error} fallback="Não foi possível carregar as pendências da Agenda." onRetry={() => void pendingQuery.refetch()} />}
       {loading ? (
         <ScheduleSkeleton mode={mode} />
       ) : error ? (
-        <Card className="space-y-3 p-4" role="alert">
-          <p>Não foi possível carregar os eventos da agenda.</p>
-          <Button variant="outline" onClick={onRetry}>Tentar novamente</Button>
-        </Card>
+        <Card className="p-4"><ErrorFeedback fallback="Não foi possível carregar os eventos da agenda." onRetry={onRetry} /></Card>
       ) : (
         <>
           {hasInvalidEvents && <p role="alert" className="text-sm text-destructive">Alguns eventos com datas inválidas não puderam ser exibidos.</p>}

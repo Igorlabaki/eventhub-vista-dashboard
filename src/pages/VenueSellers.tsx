@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { FormEvent, useEffect, useId, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Search, UserCheck, UserX, Users } from "lucide-react";
@@ -231,7 +232,7 @@ export default function VenueSellers() {
       <VenueSellerMarketTabs />
       <div className="grid gap-4">
         {sellerId && !current ? <Button asChild variant="ghost" className="w-fit"><Link to={base}>Voltar para Vendedores</Link></Button> : null}
-        {error ? <div role="alert" className="rounded-lg border p-4"><p>{error}</p><Button variant="outline" className="mt-2" onClick={() => setReload((value) => value + 1)}>Tentar novamente</Button></div> : null}
+        {error ? <ErrorFeedback fallback={error} onRetry={() => setReload((value) => value + 1)} /> : null}
         {sellerId && !current && !error && (
           <div role="status" aria-busy="true" className="rounded-xl border bg-card p-5">
             <span className="sr-only">Carregando vendedor…</span>

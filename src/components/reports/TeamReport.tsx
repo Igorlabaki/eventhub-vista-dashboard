@@ -1,3 +1,5 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { useEffect, useState, type ReactNode } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { CalendarDays, ChevronLeft, ChevronRight, Layers, ListChecks, Users } from "lucide-react";
@@ -14,10 +16,7 @@ const emptyMessage = "Nenhuma escala confirmada para os filtros selecionados.";
 
 function ReportError({ error, retry }: { error: unknown; retry: () => void }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center gap-3 py-4 text-sm text-slate-600">
-      <p>{blockErrorMessage(error)}</p>
-      <Button type="button" size="sm" variant="outline" onClick={retry}>Tentar novamente</Button>
-    </div>
+    <ErrorFeedback fallback={blockErrorMessage(error)} onRetry={retry} />
   );
 }
 
@@ -54,7 +53,7 @@ function UserHistory({ filters, viewerId, user }: { filters: TeamReportFilters; 
 
   let content: ReactNode;
   if (history.isPending) {
-    content = <p role="status" className="py-4 text-sm text-slate-500">Carregando escalas…</p>;
+    content = <ContentSkeleton label="Carregando escalas…" blocks={["h-10","h-10","h-10"]} />;
   } else if (history.isError && !history.isFetchNextPageError) {
     content = <ReportError error={history.error} retry={() => void history.refetch()} />;
   } else {

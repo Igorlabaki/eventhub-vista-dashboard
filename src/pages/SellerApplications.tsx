@@ -1,3 +1,5 @@
+import { notifySuccess } from "@/lib/user-feedback";
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useRef, useState, type FormEvent } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
@@ -166,6 +168,7 @@ function ApplicationReply({ scope, application }: { scope: MarketplaceScope; app
       return scope.api(`${scope.applicationsPath}/${encodeURIComponent(application.applicationId)}/${input.action}`, { method: "POST", body: input.body, key: command.current.key });
     },
     onSuccess: async () => {
+      notifySuccess({ description: "Solicitação atualizada." });
       setSelected(null);
       setInputError("");
       await Promise.all([
@@ -192,8 +195,8 @@ function ApplicationReply({ scope, application }: { scope: MarketplaceScope; app
   return (
     <section className="space-y-3 rounded-2xl border bg-white p-5">
       <h2 className="font-semibold">Responder à proposta</h2>
-      {send.error && <div role="alert" className="space-y-2 text-sm text-red-800">
-        <p>{send.error.message}</p>
+      {send.error && <div className="space-y-2">
+        <ErrorFeedback error={send.error} fallback="Não foi possível atualizar a solicitação." />
         {send.error instanceof SellerMarketRequestError && send.error.status === 409 && <Button type="button" variant="outline" size="sm"
           onClick={() => { send.reset(); setSelected(null); void client.invalidateQueries({ queryKey: [...scope.key, "application", application.applicationId] }); }}>Rever termos vigentes</Button>}
       </div>}

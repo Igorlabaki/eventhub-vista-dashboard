@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useState, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, Outlet, useLocation, useNavigate, useParams } from "react-router-dom";
@@ -175,7 +176,7 @@ export function SellerMarketplaceLayout({ children, title, subtitle, action }: {
             )}
             <Button variant="ghost" size="sm" type="button" disabled={signingOut} onClick={() => void logout()}><LogOut size={16} className="mr-2" /> Sair</Button>
           </div>
-          {logoutError && <p role="alert" className="w-full text-sm text-red-800">{logoutError}</p>}
+          {logoutError && <ErrorFeedback fallback={logoutError} />}
         </header>
         <main className="p-4 sm:p-6 lg:p-8">{children}</main>
       </div>

@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useEffect, useState } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -63,16 +64,7 @@ export default function VenueRules() {
                 />
             )}
             {error && !isLoading && (
-                <div className="mb-4 rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-                    <p>{error}</p>
-                    <button
-                        type="button"
-                        className="mt-2 underline"
-                        onClick={() => venue?.id && fetchRules(venue.id)}
-                    >
-                        Tentar de novo
-                    </button>
-                </div>
+                <ErrorFeedback fallback={error} onRetry={() => { if (venue?.id) void fetchRules(venue.id); }} />
             )}
             <VenueRuleSection
                 rules={rules}

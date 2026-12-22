@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { shouldResolvePublicLinksHost } from "@/lib/public-venue-links";
@@ -35,7 +36,7 @@ export function HostVenueLinks({ hostname, resolve = venueService.resolveVenueDo
     }, [canResolve, host, resolve]);
 
     if (!canResolve) return <p>Este endereço não abre um espaço.</p>;
-    if (missing) return <p>Espaço não encontrado.</p>;
+    if (missing) return <main className="p-8"><ErrorFeedback fallback="Não foi possível abrir os links deste espaço." onRetry={() => window.location.reload()} /></main>;
     if (!venueName) return (
         <main role="status" aria-busy="true" className="min-h-screen space-y-3 p-8">
             <span className="sr-only">Carregando o link tree.</span>

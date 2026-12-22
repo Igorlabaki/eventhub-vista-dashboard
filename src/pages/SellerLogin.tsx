@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { GoogleLogin, useGoogleOAuth, type CredentialResponse } from "@react-oauth/google";
@@ -133,11 +134,8 @@ function SellerGoogleAccess() {
       <p className="mt-2.5 text-sm leading-6 text-slate-700">
         Entre com sua conta Google. Se você já vende para um espaço, use o e-mail do seu cadastro.
       </p>
-      {(message || googleUnavailable) && (
-        <p role="alert" className="mt-2 text-sm font-medium text-red-800">
-          {message || "O login com Google está indisponível no momento. Tente novamente mais tarde."}
-        </p>
-      )}
+      {message && <ErrorFeedback fallback={message} />}
+      {googleUnavailable && <p role="alert" className="mt-2 text-sm text-muted-foreground">O login com Google está indisponível no momento.</p>}
     </section>
   );
 }

@@ -1,3 +1,5 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { notifySuccess } from "@/lib/user-feedback";
 import { useCallback, useId, useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -186,12 +188,12 @@ export function ProposalOptionPollManager({ reference, publication, venue }: {
               <Button type="submit" variant="ghost" className={actionClass} disabled={busy}>{poll ? "Criar nova enquete" : "Criar enquete"}</Button>
             </div>
           </form>}
-          {(busy || status.isFetching) && <p role="status">Atualizando enquete…</p>}
+          {!status.data && status.isFetching && <ContentSkeleton label="Consultando enquete…" blocks={["h-6 w-2/3","h-10","h-10"]} />}
           {status.isError && <div className="space-y-2">
-            <p role="alert" className="font-medium">{handleBackendError(status.error, "Não foi possível consultar a enquete.").message}</p>
+            <ErrorFeedback error={status.error} fallback="Não foi possível consultar a enquete." />
             <Button type="button" variant="ghost" className={actionClass} disabled={status.isFetching} onClick={() => void status.refetch()}>Tentar novamente</Button>
           </div>}
-          {error && <p role="alert" className="font-medium">{error}</p>}
+          {error && <ErrorFeedback fallback={error} />}
         </div>
       </DialogContent>
     </Dialog>

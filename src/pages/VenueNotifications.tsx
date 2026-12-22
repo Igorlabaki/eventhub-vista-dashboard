@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { NotificationDateTag } from "@/components/notification/notification-date-tag";
 import { PartnerOriginSeal } from "@/components/proposal/PartnerOriginSeal";
@@ -208,7 +209,7 @@ export default function VenueNotifications() {
 
         {(listQuery.isError || markError) && (
           <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            <span>{markError || listErrorMessage(listQuery.error)}</span>
+            <ErrorFeedback fallback={markError || listErrorMessage(listQuery.error)} />
             <Button type="button" variant="outline" size="sm" disabled={markAll.isPending}
               onClick={() => markError ? markAll.mutate() : void listQuery.refetch()}>
               Tentar de novo

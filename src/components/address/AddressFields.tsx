@@ -1,3 +1,4 @@
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { useRef, useState, type ReactNode } from "react";
 import { useFormContext, useWatch, type FieldPath, type FieldValues } from "react-hook-form";
 import { FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -185,7 +186,7 @@ export function AddressFields({
             void search(event.target.value);
           }}
         />
-        {shownLoading ? <p className="text-sm text-muted-foreground">Buscando CEP...</p> : null}
+        {shownLoading ? <ContentSkeleton label="Buscando CEP..." blocks={["h-4 w-20","h-9"]} /> : null}
         {shownError ? <p className="text-sm text-destructive">{shownError}</p> : null}
       </Field>
 

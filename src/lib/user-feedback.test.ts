@@ -67,8 +67,17 @@ describe("notifySuccess e notifyError", () => {
     vi.mocked(toast).mockClear();
   });
 
-  it("não abre sucesso sem description", () => {
+  it("abre o popup uma vez quando o único texto é o título", () => {
     notifySuccess({ title: "Salvo" });
+    expect(showSuccessToast).toHaveBeenCalledExactlyOnceWith({
+      title: undefined,
+      description: "Salvo",
+      duration: undefined,
+    });
+  });
+
+  it("omite o popup quando título e descrição estão vazios", () => {
+    notifySuccess({ title: " ", description: " " });
     expect(showSuccessToast).not.toHaveBeenCalled();
   });
 

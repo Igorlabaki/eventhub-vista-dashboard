@@ -1,7 +1,8 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
+import { notifySuccess } from "@/lib/user-feedback";
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ProposalOptionBallot } from "@/components/proposal/ProposalOptionBallot";
 import { handleBackendError } from "@/lib/error-handler";
@@ -30,6 +31,7 @@ function Poll({ id }: { id: string }) {
     mutationFn: (optionId: string) => optionPollService.vote(id, voter, optionId),
     onMutate: () => client.cancelQueries({ queryKey, exact: true }),
     onSuccess: ({ selectedOptionId }) => {
+      notifySuccess({ description: "Voto registrado." });
       client.setQueryData<GuestOptionPoll>(queryKey, (current) => current && { ...current, selectedOptionId });
     },
     onError: () => { void query.refetch(); },
@@ -41,9 +43,7 @@ function Poll({ id }: { id: string }) {
         <span className="sr-only">Carregando enquete…</span>
         {[0, 1, 2].map((item) => <Skeleton key={item} className="h-24 rounded-xl motion-reduce:animate-none" />)}
       </div>
-    ) : <div role="alert">
-      <p>Não foi possível abrir a enquete.</p><Button variant="outline" onClick={() => void query.refetch()}>Tentar novamente</Button>
-    </div>}
+    ) : <ErrorFeedback error={query.error} fallback="Não foi possível abrir a enquete." onRetry={() => void query.refetch()} />}
   </main>;
   return <main className="min-h-screen" style={{ backgroundColor: poll.venue.proposalPrimaryColor || "#111315" }}>
     <ProposalOptionBallot poll={poll} venue={poll.venue} confirmedOptionName={poll.confirmedOptionName} voting={{

@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useState } from "react";
 import { proposalKeyMatches, usePublicProposalKey } from "@/lib/proposal-public-url";
 import { PublicVenueListShell } from "@/components/proposal/PublicVenueListShell";
@@ -64,7 +65,7 @@ export default function ProposalIndicationsPage() {
             {failed ? (
               <>
                 <div className={publicDividerClass} />
-                <p className={publicLeadClass}>Não foi possível carregar as indicações.</p>
+                <ErrorFeedback fallback="Não foi possível carregar as indicações." onRetry={() => window.location.reload()} />
               </>
             ) : indications.length === 0 ? (
               <>

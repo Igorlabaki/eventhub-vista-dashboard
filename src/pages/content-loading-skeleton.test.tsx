@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { ServiceChoicesSkeleton } from "@/components/proposal/DashboardServiceChoices";
 import { RentalCategoryPicker } from "@/components/proposal/RentalCategoryPicker";
 import ProposalOptionPoll from "./ProposalOptionPoll";
+import PublicEventReview from "./PublicEventReview";
 import SellerPortal from "./SellerPortal";
 
 function page(node: ReactNode, path = "/") {
@@ -29,6 +30,21 @@ describe("skeleton no lugar do texto Carregando", () => {
     expect(html).toContain("animate-pulse");
     expect(html).toContain("sr-only");
     expect(html).not.toContain("<p role=\"status\">Carregando opções de locação…</p>");
+  });
+
+  it("representa o questionário público enquanto a avaliação abre", () => {
+    const html = renderToStaticMarkup(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MemoryRouter initialEntries={["/avaliacao/amostra"]}>
+          <Routes>
+            <Route path="/avaliacao/:token" element={<PublicEventReview />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    expect(html).toContain('role="status" aria-busy="true"');
+    expect(html).toContain('<span class="sr-only">Carregando avaliação…</span>');
+    expect(html.match(/animate-pulse/g)).toHaveLength(6);
   });
 
   it("mostra a enquete em skeleton neutro", () => {

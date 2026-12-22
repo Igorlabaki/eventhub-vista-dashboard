@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { CheckCircle2, LoaderCircle, Trophy } from "lucide-react";
 import { ProposalEventCard } from "@/components/proposal/ProposalEventCard";
 import { ProposalChoiceNotice } from "@/components/proposal/ProposalChoiceNotice";
@@ -55,7 +56,7 @@ export function ProposalOptionBallot({ poll, venue, voting, confirmedOptionName 
         {voting && <p role="status" className="sr-only">
           {voting.pendingOptionId ? "Registrando voto…" : voting.activeVote && `Seu voto: ${poll.options.find((option) => option.id === voting.activeVote)?.name}`}
         </p>}
-        {voting?.error && <p role="alert">{voting.error}</p>}
+        {voting?.error && <ErrorFeedback fallback={voting.error} />}
         <div className="space-y-4" role="group" aria-label="Alternativas da votação">
           {poll.options.map((option) => {
             const selected = voting?.activeVote === option.id;

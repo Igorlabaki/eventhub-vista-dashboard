@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { notifySuccess } from "@/lib/user-feedback";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -179,12 +180,7 @@ export default function VenueContacts() {
                   {total} contatos
                 </div>
                 {contactListError && (
-                  <div className="mb-3 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                    <span>{contactListError}</span>
-                    <Button type="button" variant="outline" size="sm" onClick={retry}>
-                      Tentar de novo
-                    </Button>
-                  </div>
+                  <ErrorFeedback fallback={contactListError} onRetry={retry} />
                 )}
               </>
             }

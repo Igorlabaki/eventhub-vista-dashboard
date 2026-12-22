@@ -1,7 +1,8 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
+import { QuoteSkeleton } from "@/components/ui/content-skeleton";
 import { useId, type ReactNode } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { handleBackendError } from "@/lib/error-handler";
 import { applyDiscount, discountLabel, parseDiscountInput } from "@/lib/proposal-discount";
 import { ProposalQuote } from "@/types/proposal";
 import { rentalPriceLabel } from "@/lib/rental-pricing";
@@ -60,14 +61,10 @@ export function ProposalQuoteSummary({
     }
 
     if (error) {
-      return (
-        <p className="text-sm text-red-600">
-          {handleBackendError(error, "Não foi possível calcular agora.").message}
-        </p>
-      );
+      return <ErrorFeedback error={error} fallback="Não foi possível calcular agora." />;
     }
 
-    if (!quote) return <p className="text-sm text-gray-500">Calculando...</p>;
+    if (!quote) return <QuoteSkeleton />;
 
     const discount = applyDiscount(quote.totalAmount, discountError ? 0 : percent);
     const hasDiscount = discount.discountAmount > 0;

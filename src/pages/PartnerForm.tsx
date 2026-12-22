@@ -43,7 +43,6 @@ export default function PartnerForm() {
   const { createContact } = useContactStore();
   const { toast } = useToast();
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
   const [logoFile, setLogoFile] = useState<File | null>(null);
   const [logoPreview, setLogoPreview] = useState<string | null>(null);
   const logoTask = React.useRef<Promise<{ ok: true; file: File } | { ok: false; message: string }> | null>(null);
@@ -100,7 +99,6 @@ export default function PartnerForm() {
 
   const onSubmit = async (data: PartnerFormValues) => {
     setIsSubmitting(true);
-    setSuccess(false);
     try {
       let file = logoFile ?? undefined;
       if (logoTask.current) {
@@ -117,7 +115,6 @@ export default function PartnerForm() {
         type: ContactType.SUPPLIER,
         venueId: id,
       }, file);
-      setSuccess(true);
       setLogoFile(null);
       logoTask.current = null;
       if (logoInput.current) logoInput.current.value = "";
@@ -359,11 +356,6 @@ export default function PartnerForm() {
               >
                 {isSubmitting ? "Cadastrando..." : "Cadastrar"}
               </button>
-              {success && (
-                <div className="text-green-600 text-center font-medium mt-2">
-                  Cadastro realizado com sucesso!
-                </div>
-              )}
             </form>
           </FormProvider>
         </div>

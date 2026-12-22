@@ -152,8 +152,8 @@ describe("secoes do painel de metas", () => {
       surcharges: [{ id: "s1", title: "Fim de ano", fee: 80 }],
       minimumPrice: 2500,
     });
-    expect(failed).toContain("Não foi possível carregar as metas.");
-    expect(failed).toContain("Não foi possível carregar os adicionais.");
+    expect(failed).not.toContain("Não foi possível carregar as metas.");
+    expect(failed).not.toContain("Não foi possível carregar os adicionais.");
     expect(failed).not.toContain("Fim de ano");
     expect(failed).not.toContain(EMPTY_PANEL_LABEL);
   });

@@ -45,7 +45,9 @@ describe("cadastro público do vendedor", () => {
     expect(page).toContain("sellerPublicDraft");
     expect(page).toContain("sellerPublicSignupPath");
     expect(page).toContain("Já existe um cadastro com estes dados.");
-    expect(page).toContain("Cadastro realizado com sucesso!");
+    expect(page).toContain('title: "Cadastro realizado!"');
+    expect(page).toContain("notifySuccess({");
+    expect(page).toContain("notifyError(response?.status");
     expect(page).not.toMatch(/rateBps|partnerContactId|Comissão|Aceitar novas indicações|Vincular parceiro/);
     const list = readFileSync("src/pages/VenueSellers.tsx", "utf8");
     expect(list).toContain('item.enabled ? "Ativo" : "Inativo"');

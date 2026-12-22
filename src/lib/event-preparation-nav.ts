@@ -46,11 +46,7 @@ export function datesWithSameTeam(dates: { dateEventId: string; label: string; c
     .map(([, group]) => group);
 }
 
-export function applyConflictToDrafts(
-  drafts: Record<string, string[]>,
-  current: { dateEventId: string; contactIds: string[] }[],
-) {
-  const next = { ...drafts };
-  for (const date of current) next[date.dateEventId] = date.contactIds;
-  return next;
+export function samePreparationTeam(left: string[], right: string[]) {
+  const saved = new Set(right);
+  return left.length === right.length && left.every((id) => saved.has(id));
 }

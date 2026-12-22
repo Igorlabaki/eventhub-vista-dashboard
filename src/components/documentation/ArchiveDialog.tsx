@@ -1,3 +1,6 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -24,11 +27,8 @@ export function FolderBrowser({ venueId, folderId, onChange }: {
   venueId: string; folderId: string | null; onChange: (id: string | null) => void;
 }) {
   const list = useDocumentationFolders(venueId, folderId);
-  if (list.isPending) return <p role="status">Carregando pastas…</p>;
-  if (list.isError) return <div role="alert" className="space-y-2">
-    <p>{documentationError(list.error, "Não foi possível carregar as pastas.").message}</p>
-    <Button variant="outline" onClick={() => void list.refetch()}>Atualizar pastas</Button>
-  </div>;
+  if (list.isPending) return <ContentSkeleton label="Carregando pastas…" blocks={["h-10","h-10","h-10"]} />;
+  if (list.isError) return <ErrorFeedback error={list.error} fallback="Não foi possível carregar as pastas." onRetry={() => void list.refetch()} />;
   const folders = list.data?.pages.flatMap((page) => page.folders) ?? [];
   return <div className="space-y-2">
     <nav aria-label="Caminho da pasta" className="flex flex-wrap items-center gap-1 text-sm">
@@ -62,8 +62,8 @@ export function MemberPicker({ venueId, folderId, value, onChange }: {
     })).data,
   });
   if (!access.capabilities?.manage) return <p className="text-sm text-muted-foreground">A pasta restrita começa com acesso apenas para você.</p>;
-  if (list.isPending) return <p role="status">Carregando equipe…</p>;
-  if (list.isError) return <p role="alert">{documentationError(list.error, "Não foi possível carregar a equipe.").message}</p>;
+  if (list.isPending) return <ContentSkeleton label="Carregando equipe…" blocks={["h-9","h-9","h-9"]} />;
+  if (list.isError) return <ErrorFeedback error={list.error} fallback="Não foi possível carregar a equipe." onRetry={() => void list.refetch()} />;
   return <fieldset className="max-h-32 space-y-1 overflow-auto rounded-md border p-2 text-sm">
     <legend className="px-1">Pessoas com acesso à pasta</legend>
     <p className="text-xs text-muted-foreground">Você mantém acesso à pasta. As permissões de cada arquivo continuam valendo.</p>
@@ -128,7 +128,6 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [collision, setCollision] = useState(false);
-  const [alreadyLinked, setAlreadyLinked] = useState(false);
   const [savedFolder, setSavedFolder] = useState<string | null>();
   const [succeeded, setSucceeded] = useState(0);
   const [excludedSources, setExcludedSources] = useState<string[]>([]);
@@ -157,10 +156,6 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
       folderId, sources: selectedSources.length ? selectedSources : undefined, contract: isContract,
     }, { signal }),
   });
-  const folderLabel = savedFolder === null ? "Documentação" : "a pasta escolhida";
-  const finalMessage = sources.data?.unavailable ? `${succeeded} arquivos adicionados. ${sources.data.unavailable} indisponíveis.`
-    : alreadyLinked ? "Este arquivo já está nesta pasta."
-    : sourceCount > 1 ? `${succeeded} arquivos adicionados à pasta.` : `Arquivo adicionado a ${folderLabel}.`;
 
   function updateJob(index: number, change: Partial<Job>) {
     setJobs((current) => current.map((job, position) => position === index ? { ...job, ...change } : job));
@@ -192,6 +187,7 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
     setCollision(false);
     setMessage("");
     let count = succeeded;
+    let alreadyLinked = false;
     let destination: Destination = { folderId };
     if (step === "new") {
       const newFolder: NewFolder = { parentId: folderId, name, scope: restricted ? "RESTRICTED" : "INHERIT", memberIds: members };
@@ -209,7 +205,7 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
         })).data);
         count = result.items.length;
         setSucceeded(count);
-        setAlreadyLinked(result.items.every((item) => item.alreadyLinked));
+        alreadyLinked = result.items.every((item) => item.alreadyLinked);
         setSavedFolder(result.folderId);
       } else {
         for (const [index, job] of jobs.entries()) {
@@ -250,8 +246,20 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
           }
         }
       }
-      if (count === (isSource ? selectedSources.length : readyFiles.length)) setStep("done");
-      else if (!isSource) setMessage(`${count} arquivo(s) adicionado(s). ${readyFiles.length - count} precisam de atenção.`);
+      setMessage("");
+      if (count === (isSource ? selectedSources.length : readyFiles.length)) {
+        setStep("done");
+        const unavailable = sources.data?.unavailable ?? 0;
+        if (unavailable) {
+          notifyError(undefined, { fallback: `${count} arquivo(s) adicionado(s). ${unavailable} indisponível(is).` });
+        } else {
+          const description = alreadyLinked ? "Os arquivos selecionados já estão na pasta."
+            : count === 1 ? "Arquivo adicionado à Documentação." : "Arquivos adicionados à Documentação.";
+          notifySuccess({ description });
+        }
+      } else if (!isSource) {
+        notifyError(undefined, { fallback: `${count} arquivo(s) adicionado(s). ${readyFiles.length - count} precisam de atenção.` });
+      }
       if (count) void queryClient.invalidateQueries({ queryKey: access.scope });
     } catch (error) {
       const issue = documentationError(error, isSource
@@ -260,7 +268,8 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
         : "Não foi possível adicionar o arquivo. Tente novamente.");
       if (issue.code === "OPERATION_CONFLICT") submission.current = undefined;
       if (issue.code === "FILE_NAME_TAKEN") setCollision(true);
-      setMessage(isSource ? `${offer.origin} ${issue.message}` : issue.message);
+      setMessage("");
+      notifyError(undefined, { fallback: isSource ? `${offer.origin} ${issue.message}` : issue.message });
     } finally {
       setBusy(false);
       saveLock.current = false;
@@ -276,7 +285,7 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
       <DialogTitle>{step === "offer"
         ? (sourceCount > 1 ? "Quer adicionar estes arquivos a uma pasta da Documentação?" : "Quer adicionar este arquivo a uma pasta da Documentação?")
         : step === "done" ? "Documentação" : step === "new" ? "Criar nova pasta" : "Escolher pasta"}</DialogTitle>
-      <DialogDescription>{step === "done" ? finalMessage : isSource ? offer.origin
+      <DialogDescription>{step === "done" ? "Abra a pasta para consultar os arquivos." : isSource ? offer.origin
         : isContract ? "PDF gerado para download." : "Escolha onde guardar os arquivos selecionados."}</DialogDescription>
       {step === "offer" && <div className="flex flex-wrap gap-2">
         <Button onClick={() => setStep("choose")}>Escolher pasta</Button>
@@ -300,10 +309,7 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
             {restricted && <MemberPicker venueId={venueId} value={members} onChange={setMembers} />}
           </>}
         </fieldset>
-        {isSource && sources.isError && <div role="alert" className="text-sm">
-          <p>{documentationError(sources.error, "Não foi possível localizar o arquivo salvo.").message}</p>
-          <Button type="button" variant="ghost" onClick={() => void sources.refetch()}>Confira o arquivo novamente</Button>
-        </div>}
+        {isSource && sources.isError && <ErrorFeedback error={sources.error} fallback="Não foi possível localizar o arquivo salvo." onRetry={() => void sources.refetch()} />}
         {!!sources.data?.unavailable && <p role="status" className="text-sm">
           {sources.data.unavailable} arquivo(s) indisponível(is). Você pode adicionar os arquivos que continuam disponíveis.
         </p>}
@@ -318,7 +324,7 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
             </label>)}
           </fieldset>}
         {step === "choose" && checkDestination.isError &&
-          <p role="alert" className="text-sm">{documentationError(checkDestination.error, "Não foi possível verificar a pasta.").message}</p>}
+          <ErrorFeedback error={checkDestination.error} fallback="Não foi possível verificar a pasta." onRetry={() => void checkDestination.refetch()} />}
         {!isSource && <div className="space-y-2">
           {directUpload && <h3 className="text-sm font-medium">Nome dos documentos</h3>}
           <ul className="space-y-2 text-sm" aria-label={directUpload ? "Documentos selecionados" : "Progresso dos arquivos"}>

@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -65,7 +66,7 @@ export function ProposalOptionConfirmation({ option, revision, selectedId, refer
               <p>{optionPeriod(option)}</p>
               <p>{optionMoney(option.totalAmount)}</p>
             </div>
-            {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+            {error && <ErrorFeedback fallback={error} />}
             <DialogFooter>
               {stale ? <Button type="button" disabled={pending} onClick={async () => {
                 setPending(true);

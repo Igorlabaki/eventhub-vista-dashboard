@@ -1,3 +1,5 @@
+import { notifySuccess } from "@/lib/user-feedback";
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -6,7 +8,6 @@ import { ServiceMenuEditor } from "@/components/service/ServiceMenuEditor";
 import { ServiceAddOnsEditor } from "@/components/service/ServiceAddOnsEditor";
 import { ServiceArtworkEditor } from "@/components/service/ServiceArtworkEditor";
 import { proposalServiceRevisionService, type ServiceRevisionInput } from "@/services/proposal-service-revision.service";
-import { handleBackendError } from "@/lib/error-handler";
 import type { Proposal } from "@/types/proposal";
 import { serviceCommercialBlocks } from "@/lib/service-commercial-blocks";
 
@@ -21,7 +22,10 @@ export function ServiceRevisionEditor({ proposal, publicPath, onlyServiceId, sho
   const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(() => new Date(proposal.updatedAt).toISOString());
   const publish = useMutation({
     mutationFn: () => proposalServiceRevisionService.publish(proposal.id, input, expectedUpdatedAt),
-    onSuccess: (revision) => setExpectedUpdatedAt(revision.updatedAt),
+    onSuccess: (revision) => {
+      setExpectedUpdatedAt(revision.updatedAt);
+      notifySuccess({ description: "Link da revisão gerado." });
+    },
   });
   const lines = (proposal.proposalServices ?? []).filter((line) => {
     if (onlyServiceId && line.serviceId !== onlyServiceId) return false;
@@ -73,7 +77,7 @@ export function ServiceRevisionEditor({ proposal, publicPath, onlyServiceId, sho
       })}
       {showPublish && <Button type="button" disabled={!hasChanges || publish.isPending || Object.values(uploads).some(Boolean)}
         onClick={() => publish.mutate()}>Gerar link da revisão</Button>}
-      {publish.isError && <p role="alert">{handleBackendError(publish.error, "Falha ao gerar revisão.").message}</p>}
+      {publish.isError && <ErrorFeedback error={publish.error} fallback="Não foi possível gerar a revisão." />}
       {link && <label className="block text-sm">Link para aprovação<Input readOnly value={link} onFocus={(e) => e.target.select()} /></label>}
     </div>
   </details>;

@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useState } from "react";
 import { useSearchParams, useNavigate, useParams } from "react-router-dom";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -371,12 +372,7 @@ export default function VenueBudgets() {
       </div>
 
       {proposalListError && (
-        <div className="mb-3 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-          <span>{proposalListError}</span>
-          <Button type="button" variant="outline" size="sm" onClick={retry}>
-            Tentar de novo
-          </Button>
-        </div>
+        <ErrorFeedback fallback={proposalListError} onRetry={retry} />
       )}
 
       <ProposalTable

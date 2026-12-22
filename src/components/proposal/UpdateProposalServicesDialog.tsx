@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useRef, useState } from "react";
 import axios from "axios";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -156,7 +157,7 @@ export function UpdateProposalServicesDialog({
         </DialogDescription>
         {discountNotice && !blocked && <p className="text-sm text-amber-700">{discountNotice}</p>}
         {blocked && <p role="alert" className="text-sm text-red-600">{blocked}</p>}
-        {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+        {error && <ErrorFeedback fallback={error} />}
         <div className="mt-2 flex max-h-80 flex-col gap-3 overflow-y-auto">
           {choices.length === 0 && !loadFailed && (
             <p className="text-sm opacity-70">Nenhum serviço disponível.</p>

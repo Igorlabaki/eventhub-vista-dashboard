@@ -33,6 +33,12 @@ export type PreparationConflictBody = {
   current?: { dateEventId: string; contactIds: string[]; version: number }[];
 };
 
+export type ConfirmPreparationInput = {
+  dateEventIds: string[];
+  contactIds: string[];
+  versions: Record<string, number>;
+};
+
 const path = (proposalId: string) => `/proposal/service-preparation/${encodeURIComponent(proposalId)}`;
 
 export const eventPreparationService = {
@@ -44,17 +50,17 @@ export const eventPreparationService = {
     const response = await api.get<{ data: PreparationView }>(path(proposalId));
     return response.data.data;
   },
-  save: async (proposalId: string, serviceId: string, dateEventId: string, contactIds: string[]) => {
+  save: async (proposalId: string, serviceId: string, dateEventId: string, contactIds: string[], version: number) => {
     const response = await api.put<{ data: PreparationView }>(
       `${path(proposalId)}/${encodeURIComponent(serviceId)}/dates/${encodeURIComponent(dateEventId)}`,
-      { contactIds },
+      { contactIds, version },
     );
     return response.data.data;
   },
-  confirm: async (proposalId: string, serviceId: string, body: { dateEventIds: string[]; contactIds: string[]; versions: Record<string, number> }) => {
+  confirm: async (proposalId: string, serviceId: string, body: ConfirmPreparationInput) => {
     const response = await api.post<{ data: PreparationView }>(
       `${path(proposalId)}/${encodeURIComponent(serviceId)}/confirm`,
-      body,
+      { ...body, saveSelection: true },
     );
     return response.data.data;
   },

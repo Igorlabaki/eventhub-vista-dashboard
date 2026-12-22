@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PartnerPortalView } from "@/pages/PartnerPortal";
@@ -39,7 +40,7 @@ export function SellerPortalAccess({ venueId, seller, canPreview }: Props) {
           {preview ? "Fechar prévia" : "Prévia do painel"}
         </Button>
       )}
-      {message && <p role="status" className="text-sm">{message}</p>}
+      {message && <ErrorFeedback fallback={message} />}
       {preview && <PartnerPortalView projection={preview} />}
     </section>
   );

@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useRef, useState } from "react";
 import { GripVertical } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -96,9 +97,7 @@ export function PhotoChoiceDialog({
         <DialogTitle>Escolher foto</DialogTitle>
         <DialogDescription>Escolha uma foto deste espaço para este lugar.</DialogDescription>
         {error && (
-          <p role="alert" className="text-sm text-red-600">
-            {error}
-          </p>
+          <ErrorFeedback fallback={error} />
         )}
         <div className="grid grid-cols-2 gap-2">
           {catalog.map((image) => {

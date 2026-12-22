@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useUserStore } from "@/store/userStore";
@@ -312,7 +313,7 @@ export function ProtectedRoute({ children, requiredPermission }: ProtectedRouteP
   if (gate === "error") {
     return (
       <DashboardLayout title="Erro">
-        <p className="text-center text-red-700">{error}</p>
+        <ErrorFeedback fallback={error || "Não foi possível abrir esta página."} />
       </DashboardLayout>
     );
   }

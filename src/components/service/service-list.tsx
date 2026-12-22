@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState } from "react";
 import { ClipboardList, Ellipsis, Plus, Search, TrendingDown, TrendingUp } from "lucide-react";
@@ -124,10 +125,7 @@ export function ServiceList({ services, status, error, canEdit, onRetry, onCreat
 
   if (status === "error") {
     return (
-      <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-        <p>{error || "Não foi possível carregar os serviços."}</p>
-        <Button type="button" variant="outline" size="sm" onClick={onRetry}>Tentar de novo</Button>
-      </div>
+      <ErrorFeedback fallback={error || "Não foi possível carregar os serviços."} onRetry={onRetry} />
     );
   }
 

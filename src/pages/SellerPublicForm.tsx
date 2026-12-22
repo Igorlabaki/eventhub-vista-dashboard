@@ -24,7 +24,6 @@ export default function SellerPublicForm() {
   const [otherHolder, setOtherHolder] = useState(false);
   const [holderName, setHolderName] = useState("");
   const [submitting, setSubmitting] = useState(false);
-  const [success, setSuccess] = useState(false);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -52,16 +51,14 @@ export default function SellerPublicForm() {
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     const draft = sellerPublicDraft({ legalName, name, whatsapp, email, pix, document, otherHolder, holderName });
-    if (!draft.ok) {
+    if (draft.ok === false) {
       setError(draft.message);
       return;
     }
     setSubmitting(true);
-    setSuccess(false);
     setError("");
     try {
       await api.post(sellerPublicSignupPath(id), draft.body);
-      setSuccess(true);
       setLegalName("");
       setName("");
       setWhatsapp("");
@@ -76,10 +73,9 @@ export default function SellerPublicForm() {
       });
     } catch (caught: unknown) {
       const response = (caught as { response?: { status?: number; data?: { message?: string } } }).response;
-      setError(response?.status === 409
-        ? "Já existe um cadastro com estes dados."
-        : response?.data?.message || "Não foi possível cadastrar. Tente novamente.");
-      notifyError(caught, { fallback: "Não foi possível cadastrar. Tente novamente." });
+      notifyError(response?.status === 409 ? undefined : caught, {
+        fallback: response?.status === 409 ? "Já existe um cadastro com estes dados." : "Não foi possível cadastrar. Tente novamente.",
+      });
     } finally {
       setSubmitting(false);
     }
@@ -126,7 +122,6 @@ export default function SellerPublicForm() {
               {submitting ? "Cadastrando..." : "Cadastrar"}
             </button>
             {error && <p role="alert" className="text-center text-sm text-red-600">{error}</p>}
-            {success && <div className="text-green-600 text-center font-medium mt-2">Cadastro realizado com sucesso!</div>}
           </form>
         </div>
       </main>

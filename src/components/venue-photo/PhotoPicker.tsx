@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 /**
  * Seletor da biblioteca do espaco.
  * Uso: <PhotoPicker venueId={id} mode="single" value={photos} onChange={setPhotos} canUpload={canEditPhotos} />
@@ -87,7 +88,7 @@ export function PhotoPicker({
                             <Button type="submit">Enviar nova</Button>
                         </form>
                     )}
-                    {error && <p className="text-sm text-red-600">{error}</p>}
+                    {error && <ErrorFeedback fallback={error} />}
                     <div className="grid max-h-80 grid-cols-3 gap-2 overflow-auto">
                         {photos.map((photo) => {
                             const selected = draft.some((item) => item.id === photo.id);

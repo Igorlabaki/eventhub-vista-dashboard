@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Navigate, useLocation } from "react-router-dom";
@@ -28,6 +29,6 @@ export function HostVenueBudget() {
       {[0, 1, 2, 3].map((item) => <Skeleton key={item} className="h-14 motion-reduce:animate-none" />)}
     </main>
   );
-  if (!("path" in result)) return <p>Espaço não encontrado.</p>;
+  if (!("path" in result)) return <main className="p-8"><ErrorFeedback fallback="Não foi possível abrir o formulário deste espaço." onRetry={() => window.location.reload()} /></main>;
   return <Navigate to={{ pathname: result.path, search }} replace />;
 }

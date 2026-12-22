@@ -1,4 +1,4 @@
-import { notifySuccess } from "@/lib/user-feedback";
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useArchiveOffer } from "@/components/documentation/useArchiveOffer";
 import { useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
@@ -128,8 +128,7 @@ function Workspace({ b }: { b: Board }) {
   const [p, set] = useSearchParams(),
     client = useQueryClient(),
     { toast } = useToast();
-  const [busy, setBusy] = useState(false),
-    [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const opener = useRef<HTMLElement | null>(null);
   const sending = useRef(false),
     retry = useRef({ signature: "", key: "" });
@@ -156,7 +155,6 @@ function Workspace({ b }: { b: Board }) {
   };
   function show(m?: Mode, task = t?.id) {
     if (m && !visible && document.activeElement instanceof HTMLElement) opener.current = document.activeElement;
-    setError("");
     const next = new URLSearchParams(p);
     next.delete("task");
     next.delete("mode");
@@ -177,7 +175,6 @@ function Workspace({ b }: { b: Board }) {
     if (sending.current) return;
     sending.current = true;
     setBusy(true);
-    setError("");
     const creating = mode === "new",
       path =
         url(id) +
@@ -208,7 +205,6 @@ function Workspace({ b }: { b: Board }) {
       );
       retry.current.signature = "";
       if (file && result.data.fileId) offerTaskFile(result.data.fileId, Boolean(body.expenseId));
-      else if (file) setError("O anexo foi salvo. Abra Anexos privados para adicioná-lo à Documentação.");
       await client.invalidateQueries({ queryKey: ["tasks", id] });
       if (
         a.money &&
@@ -220,14 +216,13 @@ function Workspace({ b }: { b: Board }) {
         void useExpenseStore.getState().fetchExpenses(id);
       }
       const completed = body.action === "complete";
-      notifySuccess({ title: file ? "Anexo salvo." : completed ? "Tarefa concluída." : creating ? "Tarefa criada." : "Tarefa atualizada." });
+      notifySuccess({ description: file && !result.data.fileId
+        ? "Anexo salvo. Abra Anexos privados para adicioná-lo à Documentação."
+        : file ? "Anexo salvo." : completed ? "Tarefa concluída." : creating ? "Tarefa criada." : "Tarefa atualizada." });
       if (creating || completed || body.action === "archive") show();
       else show("detail", result.data.id);
     } catch (e) {
-      setError(
-        (isAxiosError(e) && e.response?.data?.message) ||
-          "Não foi possível salvar. Confira a conexão e tente novamente.",
-      );
+      notifyError(e, { fallback: "Não foi possível salvar. Confira a conexão e tente novamente." });
       if (isAxiosError(e) && e.response?.status === 409)
         void client.invalidateQueries({ queryKey: ["tasks", id] });
     } finally {
@@ -550,14 +545,6 @@ function Workspace({ b }: { b: Board }) {
           >
             {t?.title ?? "Cadastre uma pendência do espaço"}
           </DialogDescription>
-          {error && (
-            <p
-              className="sticky top-0 z-10 rounded-md bg-red-50 p-3 text-sm text-red-800"
-              role="alert"
-            >
-              {error}
-            </p>
-          )}
           {visible &&
             (mode === "new" || mode === "edit" ? (
               <TaskForm

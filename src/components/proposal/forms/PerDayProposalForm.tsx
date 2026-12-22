@@ -1,3 +1,5 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
+import { QuoteSkeleton } from "@/components/ui/content-skeleton";
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { chosenServiceHours, serviceHourFieldError, stayEventHours } from "@/lib/event-duration";
 import { buildQuoteInput } from "@/lib/proposal-quote-input";
@@ -323,11 +325,11 @@ export function PerDayProposalForm({ venueId, category, onBack }: PerDayProposal
       </div>
 
       {category && quoteInput && <div className="rounded-lg border bg-muted/40 p-3 text-sm">
-        {quoteError ? <p role="alert">{handleBackendError(quoteError, "Não foi possível cotar esta estadia.").message}</p> :
+        {quoteError ? <ErrorFeedback error={quoteError} fallback="Não foi possível cotar esta estadia." /> :
           quote ? <>
             <p className="font-medium">Total estimado {quote.totalAmount.toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}</p>
             {quote.rentalPricing && <p className="text-muted-foreground">{rentalPriceLabel(quote.rentalPricing)}</p>}
-          </> : <p role="status">Calculando…</p>}
+          </> : <QuoteSkeleton />}
       </div>}
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

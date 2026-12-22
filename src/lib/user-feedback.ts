@@ -123,8 +123,9 @@ export function userFacingError(error: unknown, fallback: string): UserFacingErr
 }
 
 export function notifySuccess({ title, description, duration }: NotifySuccessInput) {
-  if (!description?.trim()) return;
-  showSuccessToast({ title, description, duration });
+  const message = description?.trim() || title?.trim();
+  if (!message) return;
+  showSuccessToast({ title: description?.trim() ? title : undefined, description: message, duration });
 }
 
 export function notifyError(error: unknown, options: NotifyErrorOptions = {}) {

@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useRef, useState, type FormEvent } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -57,6 +58,7 @@ function OfferForm({ scope, profile }: { scope: MarketplaceScope; profile: Marke
       return scope.api<MarketApplication>(scope.applicationsPath, { method: "POST", body, key: command.current.key });
     },
     onSuccess: (result) => {
+      notifySuccess({ description: "Proposta enviada." });
       void client.invalidateQueries({ queryKey: scope.key });
       if (scope.side === "VENUE") void client.invalidateQueries({ queryKey: ["notifications", scope.key[1]] });
       navigate(`${scope.inboxUrl}/${encodeURIComponent(result.applicationId)}`);
@@ -66,7 +68,7 @@ function OfferForm({ scope, profile }: { scope: MarketplaceScope; profile: Marke
         navigate(`${scope.inboxUrl}/${encodeURIComponent(fault.applicationId)}`, { state: { openApplication: true } });
         return;
       }
-      setError(fault.message);
+      notifyError(fault, { fallback: "Não foi possível enviar a proposta." });
       if (scope.side === "SELLER" && fault instanceof SellerMarketRequestError && fault.code === "ACTIVE_PARTNERSHIP") {
         void client.invalidateQueries({ queryKey: [...scope.key, "discovery", profile.id], exact: true });
       }

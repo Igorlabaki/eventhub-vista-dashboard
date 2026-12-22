@@ -142,9 +142,6 @@ function domainMarkup(state: VenueDomainUi) {
       hostname={state.hostname}
       venueName="Casa"
       domain={state.domain}
-      error={state.error}
-      saved={state.saved}
-      removed={state.removed}
       onHostnameChange={() => undefined}
       onSave={() => undefined}
       onRemove={() => undefined}
@@ -210,9 +207,10 @@ describe("bloco Dominio na aba geral", () => {
     expect(html).not.toContain("cname.vercel-dns.com");
   });
 
-  it("mostra o erro de hostname invalido", () => {
+  it("preserva o erro de hostname inválido para o popup", () => {
     const next = applyVenueDomainSave({ ...empty, hostname: "localhost" }, { ok: false, status: 400 });
-    expect(domainMarkup(next)).toContain("Hostname invalido.");
+    expect(next.error).toBe("Hostname invalido.");
+    expect(domainMarkup(next)).not.toContain("Hostname invalido.");
   });
 
   it("retirar o dominio limpa o hostname e volta o link para a url padrao", () => {
@@ -225,7 +223,7 @@ describe("bloco Dominio na aba geral", () => {
     expect(cleared.hostname).toBe("");
     expect(cleared.domain).toEqual(emptyVenueDomain);
     const html = domainMarkup(cleared);
-    expect(html).toContain("Os links públicos voltaram às URLs padrão.");
+    expect(html).not.toContain("Os links públicos voltaram às URLs padrão.");
     expect(html).toContain('value=""');
     expect(html).not.toContain("https://www.casa.com/links");
     expect(html).not.toContain("Retirar domínio");
@@ -242,7 +240,8 @@ describe("bloco Dominio na aba geral", () => {
     const next = applyVenueDomainRemove(saved, { ok: false, status: 403 });
     expect(next.hostname).toBe("www.casa.com");
     expect(next.removed).toBe(false);
-    expect(domainMarkup(next)).toContain("Sem permissão para retirar o domínio.");
+    expect(next.error).toBe("Sem permissão para retirar o domínio.");
+    expect(domainMarkup(next)).not.toContain("Sem permissão para retirar o domínio.");
     expect(domainMarkup(next)).toContain("https://www.casa.com/links");
   });
 
@@ -251,7 +250,8 @@ describe("bloco Dominio na aba geral", () => {
     expect(next.saved).toBe(false);
     expect(next.domain).toEqual(emptyVenueDomain);
     const html = domainMarkup(next);
-    expect(html).toContain("Sem permissão para salvar o domínio.");
+    expect(next.error).toBe("Sem permissão para salvar o domínio.");
+    expect(html).not.toContain("Sem permissão para salvar o domínio.");
     expect(html).not.toContain("Pendente");
     expect(html).not.toContain("Domínio pendente de verificação.");
   });

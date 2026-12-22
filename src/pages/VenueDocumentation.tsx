@@ -1,3 +1,5 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FileText, Folder as FolderIcon, FolderPlus, LockKeyhole, Search, Trash2, Upload, MoreHorizontal } from "lucide-react";
@@ -16,7 +18,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/axios";
-import { notifySuccess } from "@/lib/user-feedback";
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 
 type Row = { type: "folder"; entry: Folder } | { type: "item"; entry: Item };
 type Action = "new" | "rename" | "move" | "remove" | "audience" | "restore";
@@ -56,7 +58,6 @@ function ManageEntry({ venueId, folderId, selection, onClose }: {
   const [options, setOptions] = useState(false);
   const [canSkip, setCanSkip] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
   const access = useDocumentation(venueId);
   const client = useQueryClient();
   const base = documentationApi(venueId);
@@ -76,7 +77,6 @@ function ManageEntry({ venueId, folderId, selection, onClose }: {
 
   async function confirm(skipUnavailable = false) {
     setBusy(true);
-    setError("");
     try {
       const path = entry && `${base}/${selection.row?.type === "folder" ? "folders" : "items"}/${entry.id}`;
       let createdFolder: string | undefined;
@@ -104,7 +104,7 @@ function ManageEntry({ venueId, folderId, selection, onClose }: {
       const issue = documentationError(err, "Não foi possível concluir a ação. Tente novamente.");
       if (issue.code === "RESTORE_NAME_TAKEN") setOptions(true);
       if (issue.code === "SOURCE_UNAVAILABLE") setCanSkip(true);
-      setError(issue.message);
+      notifyError(undefined, { fallback: issue.message });
     } finally { setBusy(false); }
   }
 
@@ -114,8 +114,8 @@ function ManageEntry({ venueId, folderId, selection, onClose }: {
       <DialogDescription>{action === "remove"
         ? "O arquivo continua disponível na origem."
         : entry?.name ?? selection.trash?.name ?? "Organize os documentos deste espaço."}</DialogDescription>
-      {removingFolder && impact.isPending && <p role="status" className="text-sm">Verificando o conteúdo da pasta…</p>}
-      {removingFolder && impact.isError && <p role="alert" className="text-sm">{documentationError(impact.error, "Não foi possível verificar o conteúdo da pasta.").message}</p>}
+      {removingFolder && impact.isPending && <ContentSkeleton label="Verificando o conteúdo da pasta…" blocks={["h-5 w-3/4","h-10"]} />}
+      {removingFolder && impact.isError && <ErrorFeedback error={impact.error} fallback="Não foi possível verificar o conteúdo da pasta." onRetry={() => void impact.refetch()} />}
       {removingFolder && impact.data && <p className="text-sm">
         Serão removidas {impact.data.folders} subpasta(s) e {impact.data.files} arquivo(s) visíveis na pasta.
       </p>}
@@ -133,7 +133,6 @@ function ManageEntry({ venueId, folderId, selection, onClose }: {
             value={targetMembers} onChange={setMembers} />}
         </>}
       </fieldset>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
       <div className="flex flex-wrap gap-2">
         <Button disabled={busy || ((action === "new" || action === "rename") && !name.trim()) ||
           (action === "audience" && !currentMembers.isSuccess) || (removingFolder && !impact.isSuccess)} onClick={() => void confirm()}>
@@ -189,8 +188,8 @@ function FilePreview({ venueId, item, onClose }: { venueId: string; item: Item; 
     <DialogContent className="max-h-[90dvh] max-w-3xl overflow-y-auto">
       <DialogTitle className="break-words">{item.name}</DialogTitle>
       <DialogDescription>Prévia do arquivo</DialogDescription>
-      {loading && <p role="status">Carregando arquivo…</p>}
-      {error && <p role="status">{error}</p>}
+      {loading && <ContentSkeleton label="Carregando arquivo…" blocks={["h-64 sm:h-96"]} />}
+      {error && <ErrorFeedback fallback={error} />}
       {preview?.mime.startsWith("image/") && <img className="mx-auto max-h-[60dvh] object-contain" src={preview.url} alt={item.name} />}
       {preview?.mime === "application/pdf" && <iframe title={item.name} className="h-[55dvh] w-full" src={preview.url} />}
       <Button variant="outline" onClick={() => void download()}>Baixar arquivo</Button>
@@ -284,7 +283,7 @@ function DocumentationLibrary({ venueId, folderId }: { venueId: string; folderId
     </DropdownMenu>;
   }
 
-  if (access.loading) return <p role="status">Carregando Documentação…</p>;
+  if (access.loading) return <ContentSkeleton label="Carregando Documentação…" blocks={["h-7 w-48","h-20","h-10","h-14","h-14"]} />;
   if (!access.capabilities) return <div className="space-y-2"><p role="alert">
     {documentationError(access.error, "A Documentação não está disponível neste espaço.").message}</p>
     {access.enabled && <Button variant="outline" onClick={() => void access.refresh()}>Tentar novamente</Button>}</div>;
@@ -306,10 +305,7 @@ function DocumentationLibrary({ venueId, folderId }: { venueId: string; folderId
           </div>
         </div>)}
       </dl>
-      {summary.isError && <div role="alert" className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-        <span>Não foi possível atualizar os indicadores.</span>
-        <Button variant="ghost" size="sm" onClick={() => void summary.refetch()}>Tentar novamente</Button>
-      </div>}
+      {summary.isError && <ErrorFeedback error={summary.error} fallback="Não foi possível atualizar os indicadores." onRetry={() => void summary.refetch()} />}
       <form aria-label="Filtros da Documentação"
         className="flex flex-wrap items-center gap-3 rounded-2xl border bg-white p-4"
         onSubmit={(event) => { event.preventDefault(); setQuery(search.trim()); }}>
@@ -352,7 +348,7 @@ function DocumentationLibrary({ venueId, folderId }: { venueId: string; folderId
         </div>}
       </form>
     </>}
-    {uploadError && <p role="alert">{uploadError}</p>}
+    {uploadError && <ErrorFeedback fallback={uploadError} />}
     <section aria-label={trashOpen ? "Lixeira" : "Arquivos e pastas"} className="min-w-0 overflow-hidden rounded-2xl border bg-white">
       {(!trashOpen ? folderId : manage) && <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
         {!trashOpen && <nav aria-label="Caminho da pasta" className="flex min-w-0 flex-wrap gap-2 break-words text-sm">
@@ -368,11 +364,8 @@ function DocumentationLibrary({ venueId, folderId }: { venueId: string; folderId
         </Button>}
       </div>}
       {trashOpen ? <div className="divide-y">
-        {trash.isPending && <p role="status" className="p-5 text-sm">Carregando itens da lixeira…</p>}
-        {trash.isError && <div role="alert" className="space-y-2 p-5 text-sm">
-          <p>{documentationError(trash.error, "Não foi possível abrir a lixeira.").message}</p>
-          <Button variant="outline" size="sm" onClick={() => void trash.refetch()}>Tentar novamente</Button>
-        </div>}
+        {trash.isPending && <ContentSkeleton label="Carregando itens da lixeira…" blocks={["h-12","h-12","h-12"]} className="p-5" />}
+        {trash.isError && <div className="p-5"><ErrorFeedback error={trash.error} fallback="Não foi possível abrir a lixeira." onRetry={() => void trash.refetch()} /></div>}
         {trash.isSuccess && !trashEntries.length && <p className="p-5 text-sm text-muted-foreground">A lixeira está vazia.</p>}
         {trashEntries.map((entry) => <div key={entry.id} className="flex items-center justify-between gap-3 px-4 py-3">
           <span className="min-w-0 break-words text-sm font-medium">{entry.name}
@@ -387,15 +380,9 @@ function DocumentationLibrary({ venueId, folderId }: { venueId: string; folderId
         {trash.hasNextPage && <div className="p-4"><Button variant="outline" disabled={trash.isFetchingNextPage}
           onClick={() => void trash.fetchNextPage()}>{trash.isFetchingNextPage ? "Carregando…" : "Carregar mais"}</Button></div>}
       </div> : <>
-        {loading && <p role="status" className="p-5 text-sm text-muted-foreground">Carregando pastas e arquivos…</p>}
-        {showFolders && folderListing.isError && <div role="alert" className="space-y-2 p-5 text-sm">
-          <p>{documentationError(folderListing.error, "Não foi possível carregar as pastas.").message}</p>
-          <Button variant="outline" size="sm" onClick={() => void folderListing.refetch()}>Atualizar pastas</Button>
-        </div>}
-        {showFiles && listing.isError && <div role="alert" className="space-y-2 p-5 text-sm">
-          <p>{documentationError(listing.error, "Não foi possível carregar os arquivos.").message}</p>
-          <Button variant="outline" size="sm" onClick={() => void listing.refetch()}>Atualizar arquivos</Button>
-        </div>}
+        {loading && <ContentSkeleton label="Carregando pastas e arquivos…" blocks={["h-12","h-12","h-12"]} className="p-5" />}
+        {showFolders && folderListing.isError && <div className="p-5"><ErrorFeedback error={folderListing.error} fallback="Não foi possível carregar as pastas." onRetry={() => void folderListing.refetch()} /></div>}
+        {showFiles && listing.isError && <div className="p-5"><ErrorFeedback error={listing.error} fallback="Não foi possível carregar os arquivos." onRetry={() => void listing.refetch()} /></div>}
         {empty && <div className="flex flex-col items-center gap-2 px-4 py-10 text-center">
           <FolderIcon aria-hidden="true" className="h-7 w-7 text-indigo-500" />
           <p className="text-sm font-medium">{filtered ? "Nenhum item encontrado." : "Esta pasta está vazia."}</p>

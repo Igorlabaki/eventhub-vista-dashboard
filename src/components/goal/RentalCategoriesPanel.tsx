@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { notifyError } from "@/lib/user-feedback";
 import { FormEvent, useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -97,9 +98,8 @@ export function RentalCategoriesPanel({ venueId, canEdit, onOpenCurrent }: { ven
     </div>
   );
   if (query.isError) {
-    return <div className="space-y-3" role="alert">
-      <p>Não foi possível carregar as categorias.</p>
-      <Button variant="outline" onClick={() => void query.refetch()}>Tentar novamente</Button>
+    return <div className="space-y-3">
+      <ErrorFeedback error={query.error} fallback="Não foi possível carregar as categorias." onRetry={() => void query.refetch()} />
       <Button variant="ghost" onClick={onOpenCurrent}>Preço atual do espaço</Button>
     </div>;
   }

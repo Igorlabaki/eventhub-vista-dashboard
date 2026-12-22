@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -70,7 +71,7 @@ export default function SellerVenueChoice() {
       ) : venues.map((venue) => (
           <Button key={venue.venueId} type="button" onClick={() => void choose(venue.venueId)}>{venue.venueName}</Button>
         ))}
-      {message && <p role="alert">{message}</p>}
+      {message && <ErrorFeedback fallback={message} />}
     </main>
   );
 }

@@ -1,3 +1,4 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -101,10 +102,6 @@ export function SellerCommissionsView({
   onActiveFilters: (filters: ActiveIncentiveFilters) => void;
   onClearActiveFilters: () => void;
 }) {
-  const noticeRef = useRef<HTMLParagraphElement>(null);
-  useEffect(() => {
-    if (notice === "Oferta aceita") noticeRef.current?.focus();
-  }, [notice]);
   const panelId = `seller-commission-${tab}-panel`;
   return (
     <div className="grid gap-6">
@@ -126,12 +123,9 @@ export function SellerCommissionsView({
         </TabsList>
       </Tabs>
       <div id={panelId} role="tabpanel" aria-labelledby={`seller-commission-${tab}-tab`} tabIndex={0} className="grid gap-6 outline-none">
-        {notice && <p ref={noticeRef} tabIndex={-1} role="status" className="text-sm font-medium text-violet-800 outline-none">
-          {notice}
-          {notice === "Oferta aceita" && tab === "taxas" && (
-            <button type="button" className="ml-2 underline" onClick={() => onTabChange("incentivos")}>Ver incentivos</button>
-          )}
-        </p>}
+        {notice === "Oferta aceita" && tab === "taxas" && (
+          <Button type="button" variant="outline" className="w-fit" onClick={() => onTabChange("incentivos")}>Ver incentivos</Button>
+        )}
         {refreshFailed && <Button type="button" variant="outline" className="w-fit" onClick={onRefreshLists}>Atualizar listas</Button>}
         {tab === "comissoes" && <>
           <div className="rounded-3xl border bg-white p-4 shadow-sm sm:p-5">
@@ -278,7 +272,7 @@ function SellerCommissionsPage({ venueId }: { venueId: string }) {
     } catch (error) {
       const gone = error instanceof SellerMarketRequestError && (error.status === 409 || error.status === 404);
       if (gone) {
-        setNotice("Esta oferta ficou indisponível.");
+        notifyError(undefined, { fallback: "Esta oferta ficou indisponível." });
         await incentives.refetch().catch(() => undefined);
       } else {
         setAcceptErrorId(id);
@@ -290,11 +284,13 @@ function SellerCommissionsPage({ venueId }: { venueId: string }) {
     }
     try {
       await client.invalidateQueries({ queryKey: incentiveKey });
-      await incentives.refetch();
+      const result = await incentives.refetch();
+      if (result.isError) throw result.error;
       setNotice("Oferta aceita");
+      notifySuccess({ description: "Oferta aceita." });
     } catch {
       setRefreshFailed(true);
-      setNotice("O aceite foi concluído.");
+      notifySuccess({ description: "Oferta aceita. Atualize a lista para ver o resultado." });
     }
     setAcceptingId(null);
     acceptLock.current = false;
@@ -319,7 +315,12 @@ function SellerCommissionsPage({ venueId }: { venueId: string }) {
         onAccept={(id) => void accept(id)}
         onRefreshLists={() => {
           setRefreshFailed(false);
-          void incentives.refetch().then(() => setNotice("Oferta aceita")).catch(() => setRefreshFailed(true));
+          void incentives.refetch().then((result) => {
+            if (result.isError) {
+              setRefreshFailed(true);
+              notifyError(result.error, { fallback: "Não foi possível atualizar as listas." });
+            } else setNotice("Oferta aceita");
+          });
         }}
         period={period}
         onPeriod={changePeriod}

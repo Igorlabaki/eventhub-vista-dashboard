@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -80,10 +81,7 @@ export function ProposalOptionsOverview({ proposal, published, canEdit, showAmou
         </div>
       )
         : publication.isError || !publication.data?.options.length ? (
-          <div role="alert" className="space-y-2">
-            <p>Não foi possível carregar as opções publicadas.</p>
-            <Button type="button" variant="outline" size="sm" onClick={() => void publication.refetch()}>Tentar novamente</Button>
-          </div>
+          <ErrorFeedback error={publication.error} fallback="Não foi possível carregar as opções publicadas." onRetry={() => void publication.refetch()} />
         ) : (
           <ul className="space-y-3">
             {publication.data.options.map((option) => (

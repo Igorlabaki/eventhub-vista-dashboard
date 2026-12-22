@@ -1,3 +1,4 @@
+import { notifyError } from "@/lib/user-feedback";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -162,7 +163,7 @@ export function RecalculateProposalForm({
       onOpenChange(false);
     } catch (error) {
       review(undefined);
-      form.setError("root", { message: recalculateFailureMessage(error) });
+      notifyError(undefined, { fallback: recalculateFailureMessage(error) });
     }
   }
 
@@ -174,9 +175,6 @@ export function RecalculateProposalForm({
           )}
           {emptyWindow && !blocked && (
             <p role="alert" className="text-sm text-red-600">{EMPTY_VENUE_WINDOW_MESSAGE}</p>
-          )}
-          {errors.root?.message && (
-            <p role="alert" className="text-sm text-red-600">{errors.root.message}</p>
           )}
           <div className="space-y-1">
             <label htmlFor="recalculate-date" className="text-sm font-medium">Dia do evento</label>

@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import type { ReactNode } from "react";
 import { Calculator, Calendar, GraduationCap, Pencil, Shield, Tag, Target, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -305,7 +306,7 @@ function PanelBody({
     return <div className="h-24 animate-pulse rounded-2xl bg-muted" data-panel-state="loading" />;
   }
   if (state === "error") {
-    return <p className="text-sm text-red-600">{error}</p>;
+    return <ErrorFeedback fallback={error || "Não foi possível carregar esta seção."} />;
   }
   if (state === "empty") return <>{empty}</>;
   return <>{children}</>;

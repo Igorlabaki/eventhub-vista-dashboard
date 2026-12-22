@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useState } from "react";
 import { PublicShareButton } from "@/components/venue/PublicShareButton";
 import { Link, useLocation, useParams } from "react-router-dom";
@@ -111,9 +112,7 @@ export default function VenuePresentation() {
     return (
       <div className="min-h-screen bg-[#111315]" aria-busy={loading}>
         {!loading && (
-          <p className="px-6 py-16 text-center text-[15px] text-[#f7f7f5]">
-            Não foi possível carregar a apresentação deste espaço.
-          </p>
+          <div className="px-6 py-16 text-center"><ErrorFeedback fallback="Não foi possível carregar a apresentação deste espaço." onRetry={() => window.location.reload()} /></div>
         )}
       </div>
     );

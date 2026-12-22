@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ContarctPFFormPage } from "@/pages/ContarctPFForm";
@@ -33,7 +34,7 @@ export function PublicContractPage() {
     );
   }
   if (!proposal) {
-    return <p className="p-8 text-center">Não foi possível carregar o contrato.</p>;
+    return <main className="p-8 text-center"><ErrorFeedback fallback="Não foi possível carregar o contrato." onRetry={() => window.location.reload()} /></main>;
   }
   return publicContractKind(proposal) === "pj" ? <ContarctPjFormPage /> : <ContarctPFFormPage />;
 }

@@ -20,10 +20,8 @@ type VenueDomainBlockProps = {
   hostname: string;
   venueName: string;
   domain: VenueDomainView;
-  error: string | null;
-  saved: boolean;
-  removed: boolean;
   onHostnameChange: (value: string) => void;
+  pending?: boolean;
   onSave: () => void;
   onRemove: () => void;
 };
@@ -45,9 +43,7 @@ export function VenueDomainBlock({
   hostname,
   venueName,
   domain,
-  error,
-  saved,
-  removed,
+  pending = false,
   onHostnameChange,
   onSave,
   onRemove,
@@ -68,11 +64,11 @@ export function VenueDomainBlock({
         />
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button type="button" variant="outline" size="sm" onClick={onSave}>
+        <Button type="button" variant="outline" size="sm" disabled={pending} onClick={onSave}>
           Salvar domínio
         </Button>
         {shareHost && (
-          <Button type="button" variant="outline" size="sm" onClick={onRemove}>
+          <Button type="button" variant="outline" size="sm" disabled={pending} onClick={onRemove}>
             Retirar domínio
           </Button>
         )}
@@ -88,17 +84,6 @@ export function VenueDomainBlock({
             ))}
           </ul>
         </div>
-      )}
-      {saved && shareHost && (
-        <p className="text-sm text-gray-600">Hostname salvo. Os links públicos passam a usar esse domínio.</p>
-      )}
-      {removed && !shareHost && (
-        <p className="text-sm text-gray-600">Domínio retirado. Os links públicos voltaram às URLs padrão.</p>
-      )}
-      {error && (
-        <p role="alert" className="text-sm text-red-600">
-          {error}
-        </p>
       )}
     </section>
   );

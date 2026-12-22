@@ -1,3 +1,6 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
+import { ErrorFeedback } from "@/components/ui/error-feedback";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { useState } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -5,13 +8,19 @@ import { ChevronDown, ChevronUp, Plus, Trash2 } from "lucide-react";
 import { DashboardLayout } from "@/components/DashboardLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PageTabs } from "@/components/ui/page-header";
 import { Switch } from "@/components/ui/switch";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ReviewFields } from "@/components/event-review/ReviewFields";
 import { formatPeriod, formatReviewInstant, questionLabels, reviewError, reviews, useReviewAccess, type AnswerValue, type Question, type QuestionType, type ReviewResults, type Settings } from "@/components/event-review/api";
 
 const panel = "rounded-xl border bg-card p-4 sm:p-6";
 const number = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const reviewTabs = [
+  { value: "resultados", label: "Resultados" },
+  { value: "configuracao", label: "Configuração" },
+];
 
 function SettingsEditor({ venueId, initial, refresh }: { venueId: string; initial: Settings; refresh: () => Promise<Settings | undefined> }) {
   const queryClient = useQueryClient();
@@ -20,14 +29,15 @@ function SettingsEditor({ venueId, initial, refresh }: { venueId: string; initia
   const [extras, setExtras] = useState(initial.questions.filter((question) => !["experience", "improvements"].includes(question.id ?? "")));
   const [preview, setPreview] = useState(false);
   const [values, setValues] = useState<Record<string, AnswerValue>>({});
-  const [updated, setUpdated] = useState(false);
   const [previousDraft, setPreviousDraft] = useState<{ enabled: boolean; extras: Question[] }>();
   const save = useMutation({
     mutationFn: () => reviews.save(venueId, { enabled, revision: saved.revision, questions: extras.map(({ id, title, type }) => ({ id, title, type })) }),
     onSuccess: (result) => {
-      setSaved(result); setExtras(result.questions.slice(2)); setUpdated(true);
+      setSaved(result); setExtras(result.questions.slice(2));
+      notifySuccess({ description: "Alterações salvas." });
       void queryClient.invalidateQueries({ queryKey: ["event-review"] });
     },
+    onError: (error) => notifyError(undefined, { fallback: reviewError(error, "Não foi possível salvar. Tente novamente.") }),
   });
   const previewQuestions = [...saved.questions.slice(0, 2), ...extras.filter(({ title }) => title.trim())];
   const updateExtra = (index: number, update: Partial<Question>) => setExtras((items) => items.map((item, idx) => idx === index ? { ...item, ...update } : item));
@@ -37,11 +47,11 @@ function SettingsEditor({ venueId, initial, refresh }: { venueId: string; initia
     return copy;
   });
   return <>
-    <form className="space-y-4" onChange={() => setUpdated(false)} onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
+    <form className="space-y-4" onSubmit={(event) => { event.preventDefault(); save.mutate(); }}>
       <div className={`${panel} flex items-start justify-between gap-4`}>
         <div><label htmlFor="review-enabled" className="font-semibold">Ativar avaliação pós-evento</label><p className="text-sm text-muted-foreground">
           {enabled ? "Libera o envio a partir do dia seguinte ao término do evento." : "Novos convites e renovações ficam suspensos. Os links ativos continuam funcionando até vencer."}
-        </p></div><Switch id="review-enabled" checked={enabled} onCheckedChange={(value) => { setEnabled(value); setUpdated(false); }} />
+        </p></div><Switch id="review-enabled" checked={enabled} onCheckedChange={(value) => { setEnabled(value); }} />
       </div>
       <section className={`${panel} space-y-4`}>
         <h2 className="text-lg font-semibold">Questionário padrão</h2>
@@ -55,14 +65,14 @@ function SettingsEditor({ venueId, initial, refresh }: { venueId: string; initia
             {Object.entries(questionLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
           <div className="flex gap-1">
-            <Button type="button" variant="outline" size="icon" disabled={index === 0} aria-label="Mover pergunta para cima" onClick={() => { move(index, index - 1); setUpdated(false); }}><ChevronUp className="size-4" /></Button>
-            <Button type="button" variant="outline" size="icon" disabled={index === extras.length - 1} aria-label="Mover pergunta para baixo" onClick={() => { move(index, index + 1); setUpdated(false); }}><ChevronDown className="size-4" /></Button>
-            <Button type="button" variant="outline" size="icon" aria-label="Remover pergunta" onClick={() => { setExtras((items) => items.filter((_, idx) => idx !== index)); setUpdated(false); }}><Trash2 className="size-4" /></Button>
+            <Button type="button" variant="outline" size="icon" disabled={index === 0} aria-label="Mover pergunta para cima" onClick={() => { move(index, index - 1); }}><ChevronUp className="size-4" /></Button>
+            <Button type="button" variant="outline" size="icon" disabled={index === extras.length - 1} aria-label="Mover pergunta para baixo" onClick={() => { move(index, index + 1); }}><ChevronDown className="size-4" /></Button>
+            <Button type="button" variant="outline" size="icon" aria-label="Remover pergunta" onClick={() => { setExtras((items) => items.filter((_, idx) => idx !== index)); }}><Trash2 className="size-4" /></Button>
           </div>
         </div>)}
-        {extras.length < 2 && <Button variant="outline" type="button" onClick={() => { setExtras((items) => [...items, { title: "", type: "binary", required: false, revisionId: globalThis.crypto.randomUUID() }]); setUpdated(false); }}><Plus className="mr-1 size-4" />Adicionar pergunta</Button>}
+        {extras.length < 2 && <Button variant="outline" type="button" onClick={() => { setExtras((items) => [...items, { title: "", type: "binary", required: false, revisionId: globalThis.crypto.randomUUID() }]); }}><Plus className="mr-1 size-4" />Adicionar pergunta</Button>}
       </section>
-      {save.isError && <div role="alert" className="space-y-2 text-sm text-destructive"><p>{reviewError(save.error, "Não foi possível salvar. Tente novamente.")}</p>
+      {save.isError && <div className="space-y-2">
         <Button type="button" variant="outline" onClick={async () => {
           const remote = await refresh();
           if (!remote) return;
@@ -75,7 +85,7 @@ function SettingsEditor({ venueId, initial, refresh }: { venueId: string; initia
         setExtras(previousDraft.extras.map((item) => item.id && !currentIds.has(item.id) ? { ...item, id: undefined } : item));
         setPreviousDraft(undefined);
       }}>Recuperar rascunho</Button></div>}
-      <div className="flex flex-wrap items-center justify-end gap-2"><span role="status" className="mr-auto text-sm">{updated ? "Alterações salvas." : ""}</span>
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <Button variant="outline" type="button" onClick={() => { setValues({}); setPreview(true); }}>Visualizar como cliente</Button>
         <Button type="submit" disabled={save.isPending}>{save.isPending ? "Salvando…" : "Salvar alterações"}</Button>
       </div>
@@ -116,8 +126,8 @@ function Results({ venueId, scope, data }: { venueId: string; scope: readonly un
         <span className="text-right tabular-nums">{count}</span>
       </li>)}</ul>}
       {selected.type === "text" && (!data.canReadComments ? <p>Você não tem acesso aos comentários.</p> : <>
-        {comments.isPending && <p role="status">Carregando respostas…</p>}
-        {comments.isError && <div role="alert" className="space-y-2"><p>Não foi possível carregar os comentários.</p><Button variant="outline" onClick={() => void comments.refetch()}>Tentar novamente</Button></div>}
+        {comments.isPending && <ContentSkeleton label="Carregando respostas…" blocks={["h-10","h-12","h-12"]} />}
+        {comments.isError && <ErrorFeedback error={comments.error} fallback="Não foi possível carregar os comentários." onRetry={() => void comments.refetch()} />}
         {comments.data?.pages[0]?.items.length === 0 && <p>Nenhuma resposta em texto ainda.</p>}
         <ul className="divide-y">{comments.data?.pages.flatMap((page) => page.items).map((item) => <li key={item.id} className="py-3 break-words">
           <p className="font-medium">{item.recipientName}</p><p className="text-sm text-muted-foreground"><Link className="text-primary underline underline-offset-2" to={`/proposal/${encodeURIComponent(item.proposalId)}`}>{item.eventLabel}</Link> · {formatPeriod(item.startDay, item.endDay)}</p><p className="mt-2 whitespace-pre-wrap text-sm">{item.value}</p>
@@ -137,11 +147,44 @@ export default function VenueEventReviews() {
   const settingsTab = manage && (params.get("aba") === "configuracao" || !read);
   const settings = useQuery({ queryKey: ["event-review", "settings", ...scope], queryFn: ({ signal }) => reviews.settings(id, signal), enabled: Boolean(userId && settingsTab), retry: false });
   const results = useQuery({ queryKey: ["event-review", "results", ...scope], queryFn: ({ signal }) => reviews.results(id, signal), enabled: Boolean(userId && read && !settingsTab), retry: false });
-  return <DashboardLayout title="Avaliação do cliente" subtitle="Avaliações pós-evento do espaço">
-    <div className="mx-auto max-w-4xl space-y-4">
-      {manage && read && <nav className="flex gap-1 border-b" aria-label="Avaliação no espaço"><Button variant={settingsTab ? "ghost" : "secondary"} aria-pressed={!settingsTab} onClick={() => setParams({ aba: "resultados" })}>Resultados</Button><Button variant={settingsTab ? "secondary" : "ghost"} aria-pressed={settingsTab} onClick={() => setParams({ aba: "configuracao" })}>Configuração</Button></nav>}
-      {settingsTab && (settings.data ? <SettingsEditor key={scope.join(":")} venueId={id} initial={settings.data} refresh={async () => (await settings.refetch()).data} /> : settings.isError ? <div role="alert"><p>Não foi possível carregar a configuração.</p><Button onClick={() => void settings.refetch()}>Tentar novamente</Button></div> : <p role="status">Carregando configuração…</p>)}
-      {!settingsTab && read && (results.data ? <Results key={scope.join(":")} venueId={id} scope={scope} data={results.data} /> : results.isError ? <div role="alert"><p>Não foi possível carregar os resultados.</p><Button onClick={() => void results.refetch()}>Tentar novamente</Button></div> : <p role="status">Carregando resultados…</p>)}
-    </div>
-  </DashboardLayout>;
+  const activeTab = settingsTab ? "configuracao" : "resultados";
+  let content;
+
+  if (settingsTab) {
+    if (settings.data) {
+      content = <SettingsEditor key={scope.join(":")} venueId={id} initial={settings.data} refresh={async () => (await settings.refetch()).data} />;
+    } else if (settings.isError) {
+      content = <ErrorFeedback error={settings.error} fallback="Não foi possível carregar a configuração." onRetry={() => void settings.refetch()} />;
+    } else {
+      content = <ContentSkeleton label="Carregando configuração…" blocks={["h-20", "h-32", "h-10 w-40"]} />;
+    }
+  } else if (read) {
+    if (results.data) {
+      content = <Results key={scope.join(":")} venueId={id} scope={scope} data={results.data} />;
+    } else if (results.isError) {
+      content = <ErrorFeedback error={results.error} fallback="Não foi possível carregar os resultados." onRetry={() => void results.refetch()} />;
+    } else {
+      content = <ContentSkeleton label="Carregando resultados…" blocks={["h-20", "h-12", "h-12", "h-12"]} />;
+    }
+  }
+
+  return (
+    <DashboardLayout title="Avaliação do cliente" subtitle="Avaliações pós-evento do espaço">
+      {manage && read ? (
+        <Tabs value={activeTab} onValueChange={(aba) => setParams({ aba })} className="space-y-4">
+          <PageTabs
+            tabs={reviewTabs}
+            activeTab={activeTab}
+            aria-label="Avaliação no espaço"
+            className="h-auto w-fit max-w-full flex-wrap justify-start [&>button]:w-auto"
+          />
+          {reviewTabs.map(({ value }) => (
+            <TabsContent key={value} value={value}>
+              {value === activeTab && content}
+            </TabsContent>
+          ))}
+        </Tabs>
+      ) : content}
+    </DashboardLayout>
+  );
 }

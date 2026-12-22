@@ -1,5 +1,6 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { ReactNode } from "react";
-import { LucideIcon, RefreshCw } from "lucide-react";
+import type { LucideIcon } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CATEGORY_FILTER_OPTIONS, CategoryFilterValue, EMPTY_BLOCK_LABEL, blockErrorMessage } from "./report-blocks";
@@ -40,17 +41,7 @@ export function ReportBlock({ icon: Icon, title, subtitle, actions, isLoading, e
           <Skeleton className="h-6 w-2/3" />
         </div>
       ) : error ? (
-        <div className="flex flex-col items-center gap-3 py-10 text-center" role="alert">
-          <p className="text-sm text-slate-600">{blockErrorMessage(error)}</p>
-          <button
-            type="button"
-            onClick={onRetry}
-            className="inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"
-          >
-            <RefreshCw className="h-4 w-4" aria-hidden />
-            Tentar de novo
-          </button>
-        </div>
+        <div className="py-10 text-center"><ErrorFeedback fallback={blockErrorMessage(error)} onRetry={onRetry} retryLabel="Tentar de novo" /></div>
       ) : isEmpty ? (
         <p className="py-10 text-center text-sm text-slate-500">{emptyLabel}</p>
       ) : (

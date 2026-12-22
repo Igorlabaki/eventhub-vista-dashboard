@@ -140,7 +140,7 @@ describe("abas de comissões do vendedor", () => {
 
   it("separa o erro do extrato e oferece nova tentativa", () => {
     const html = view({ report: null, reportFailed: true });
-    expect(html).toContain("Não foi possível carregar as comissões.");
+    expect(html).not.toContain("Não foi possível carregar as comissões.");
     expect(html).toContain("Tentar de novo");
     expect(html).not.toContain("Nenhum lançamento neste período.");
   });
@@ -155,17 +155,16 @@ describe("abas de comissões do vendedor", () => {
     expect(rates).not.toContain("Taxas padrão");
   });
 
-  it("mostra a oferta na aba Taxas e anuncia o aceite", () => {
+  it("mostra a oferta na aba Taxas e mantém o atalho depois do aceite", () => {
     const html = view({ tab: "taxas", acceptingId: "offer-1", notice: "Oferta aceita" });
     expect(html).toContain("Padrão geral");
     expect(html).not.toContain("Taxas padrão");
     expect(html).not.toContain("Incentivos disponíveis");
     expect(html).toContain("Aceitando…");
     expect(view({ tab: "taxas" })).toContain("Aceitar oferta");
-    expect(html).toContain("Oferta aceita");
+    expect(html).not.toContain("Oferta aceita");
     expect(html).toContain("Ver incentivos");
     expect(html).not.toContain("vigente");
-    expect(html).toContain('role="status"');
     expect(html).not.toContain("Extrato de comissões");
   });
 

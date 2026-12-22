@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useState } from "react";
 import { Calendar, Pencil } from "lucide-react";
 import { AnimatedFormSwitcher } from "@/components/ui/animated-form-switcher";
@@ -175,10 +176,7 @@ export function MinimumPricesTab({
       </Card>
 
       {error && (
-        <div className="rounded-md border border-red-200 bg-red-50 p-4 text-sm text-red-700">
-          <p>{error}</p>
-          <Button variant="link" className="px-0" onClick={onReload}>Tentar de novo</Button>
-        </div>
+        <ErrorFeedback fallback={error} onRetry={onReload} retryLabel="Tentar de novo" />
       )}
 
       <AnimatedFormSwitcher

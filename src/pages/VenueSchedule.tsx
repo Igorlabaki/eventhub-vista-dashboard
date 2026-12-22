@@ -1,3 +1,5 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Component, useState, useEffect, useMemo, useSyncExternalStore, type ReactNode } from "react";
 import { DashboardLayout } from "@/components/DashboardLayout";
@@ -87,8 +89,8 @@ class ScheduleErrorBoundary extends Component<{ children: ReactNode }, { failed:
 
     return (
       <DashboardLayout title="Agenda">
-        <div role="alert" className="space-y-3">
-          <p>Não foi possível abrir a agenda.</p>
+        <div className="space-y-3">
+          <ErrorFeedback fallback="Não foi possível abrir a agenda." />
           <Button variant="outline" onClick={() => this.setState({ failed: false })}>
             Tentar novamente
           </Button>
@@ -447,9 +449,7 @@ function VenueScheduleContent() {
 
   const canConnectGoogle = googleCalendarStatus.needsGooglePermission ||
     (!googleCalendarStatus.connected && canEdit);
-  const googleLabel = googleCalendarStatus.loading
-    ? "Consultando Google Calendar…"
-    : googleCalendarStatus.needsGooglePermission
+  const googleLabel = googleCalendarStatus.needsGooglePermission
       ? "Reconectar Google Calendar"
       : googleCalendarStatus.connected
         ? "Google Calendar ativo"
@@ -462,14 +462,14 @@ function VenueScheduleContent() {
           <PopoverTrigger asChild>
             <Button variant="outline" className="h-auto min-h-10 whitespace-normal">
               <CalendarDays aria-hidden className="size-4" />
-              {googleLabel}
+              {googleCalendarStatus.loading ? <span role="status" aria-busy="true"><span className="sr-only">Consultando Google Calendar…</span><span aria-hidden="true" className="block h-4 w-32 animate-pulse rounded-md bg-muted motion-reduce:animate-none" /></span> : googleLabel}
             </Button>
           </PopoverTrigger>
           <PopoverContent align="end" className="max-w-[calc(100vw-2rem)] space-y-3">
             <p className="text-sm text-muted-foreground">
               O EventHub só cria e atualiza eventos que ele mesmo gerencia.
             </p>
-            {googleCalendarStatus.loading ? <p role="status" className="text-sm">{googleLabel}</p> :
+            {googleCalendarStatus.loading ? <ContentSkeleton label="Consultando Google Calendar…" blocks={["h-4 w-3/4","h-8 w-28"]} /> :
               canConnectGoogle && (
                 <Button variant="outline" size="sm" disabled={isConnectingGoogle} onClick={connectGoogle}>
                   {isConnectingGoogle ? "Abrindo conexão…" : googleCalendarStatus.needsGooglePermission ? "Reconectar" : "Conectar"}

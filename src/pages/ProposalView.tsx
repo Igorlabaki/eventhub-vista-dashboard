@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { notifySuccess } from "@/lib/user-feedback";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -876,10 +877,7 @@ function ProposalViewBody({ preview }: ProposalViewProps) {
                 if (preview) setPreviewOption(option);
               }}
             /> : publishedOptions.isError || optionData || publishedOptions.data === null ? (
-              <div role="alert" className="space-y-2">
-                <p>Não foi possível carregar as opções publicadas.</p>
-                <button type="button" className="underline" onClick={() => void publishedOptions.refetch()}>Tentar novamente</button>
-              </div>
+              <ErrorFeedback error={publishedOptions.error} fallback="Não foi possível carregar as opções publicadas." onRetry={() => void publishedOptions.refetch()} />
             ) : <div role="status" aria-busy="true" className="space-y-3">
               <span className="sr-only">Carregando opções…</span>
               {[0, 1].map((item) => (

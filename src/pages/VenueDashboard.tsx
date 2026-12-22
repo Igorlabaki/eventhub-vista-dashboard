@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useState, useEffect, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { TaskPanel } from "@/components/tasks/TaskPanel";
@@ -109,6 +110,8 @@ export default function VenueDashboard() {
   const {
     data: fetchedDashboardData,
     isLoading: isLoadingDashBoardData,
+    error: dashboardError,
+    refetch: retryDashboard,
     isPlaceholderData: dashboardNumbersLoading,
   } = useGetVenueDashBoardData(venueId || "", {
     month: selectedMonth,
@@ -147,7 +150,9 @@ export default function VenueDashboard() {
     (!venue && !isLoading) ||
     (!dashboardData && !isLoadingDashBoardData)
   )
-    return <VenueNotFound />;
+    return dashboardError ? <DashboardLayout title="Visão geral">
+      <ErrorFeedback error={dashboardError} fallback="Não foi possível carregar os dados do espaço." onRetry={() => void retryDashboard()} />
+    </DashboardLayout> : <VenueNotFound />;
   return (
     <DashboardLayout title={venue?.name} subtitle="Painel de controle">
       {isLoading || !dashboardData ? (

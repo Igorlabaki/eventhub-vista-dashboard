@@ -1,9 +1,10 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ServiceArtworkGallery } from "@/components/service/ServiceArtworkGallery";
 import { proposalServiceRevisionService } from "@/services/proposal-service-revision.service";
-import { handleBackendError } from "@/lib/error-handler";
+import { notifySuccess } from "@/lib/user-feedback";
 import { formatCurrency } from "@/lib/utils";
 
 export function PublicServiceRevision({ proposalKey, revisionId, proposalPath }: {
@@ -18,7 +19,10 @@ export function PublicServiceRevision({ proposalKey, revisionId, proposalPath }:
   });
   const accept = useMutation({
     mutationFn: () => proposalServiceRevisionService.accept(proposalKey, revisionId),
-    onSuccess: () => revision.refetch(),
+    onSuccess: () => {
+      notifySuccess({ description: "Revisão aprovada." });
+      void revision.refetch();
+    },
   });
   const data = revision.data;
   return <main className="mx-auto max-w-3xl space-y-4 px-4 py-10">
@@ -31,7 +35,7 @@ export function PublicServiceRevision({ proposalKey, revisionId, proposalPath }:
         <Skeleton className="h-24 motion-reduce:animate-none" />
       </div>
     )}
-    {revision.isError && <p role="alert">{handleBackendError(revision.error, "Revisão indisponível.").message}</p>}
+    {revision.isError && <ErrorFeedback error={revision.error} fallback="Não foi possível abrir a revisão." onRetry={() => void revision.refetch()} />}
     {data && <>
       <dl className="grid grid-cols-2 gap-3 rounded-lg border p-4">
         <div><dt>Total anterior</dt><dd>{formatCurrency(data.previous.totalAmount)}</dd></div>
@@ -67,10 +71,10 @@ export function PublicServiceRevision({ proposalKey, revisionId, proposalPath }:
         })}
       </div>
       <p className="text-sm">A aprovação atualiza o orçamento. Documentos assinados e cobranças já emitidas permanecem como foram registrados.</p>
-      {data.acceptedAt || accept.isSuccess ? <p role="status">Revisão aprovada.</p> : data.active ? (
+      {data.acceptedAt || accept.isSuccess ? <p>Serviços aprovados</p> : data.active ? (
         <Button disabled={accept.isPending} onClick={() => accept.mutate()}>Aprovar revisão dos serviços</Button>
       ) : <p>Esta revisão foi substituída ou o orçamento mudou. Solicite um link atualizado ao espaço.</p>}
-      {accept.isError && <p role="alert">{handleBackendError(accept.error, "Falha ao aprovar a revisão.").message}</p>}
+      {accept.isError && <ErrorFeedback error={accept.error} fallback="Não foi possível aprovar a revisão." />}
     </>}
   </main>;
 }

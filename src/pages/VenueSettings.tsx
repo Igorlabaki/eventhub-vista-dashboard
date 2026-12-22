@@ -1,3 +1,4 @@
+import { isAxiosError } from "axios";
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useState, useEffect } from "react";
 import { api } from "@/lib/axios";
@@ -244,27 +245,28 @@ export default function VenueSettings() {
     };
   }, [selectedVenue?.id]);
 
-  const saveDomain = () => {
-    if (!selectedVenue?.id) return;
-    void venueService.saveVenueDomain(selectedVenue.id, domainUi.hostname).then((data) => {
-      setDomainUi((current) => applyVenueDomainSave(current, { ok: true, data }));
-      notifyVenueShareHostChanged();
-    }).catch((error: { response?: { status?: number } }) => {
-      const status = error.response?.status ?? 0;
-      setDomainUi((current) => applyVenueDomainSave(current, { ok: false, status }));
-    });
-  };
+  const [domainPending, setDomainPending] = useState(false);
 
-  const removeDomain = () => {
-    if (!selectedVenue?.id) return;
-    void venueService.deleteVenueDomain(selectedVenue.id).then((data) => {
-      setDomainUi((current) => applyVenueDomainRemove(current, { ok: true, data }));
+  async function changeDomain(remove: boolean) {
+    const venueId = selectedVenue?.id;
+    if (!venueId || domainPending) return;
+    const apply = remove ? applyVenueDomainRemove : applyVenueDomainSave;
+    const fallback = remove ? "Não foi possível retirar o domínio." : "Não foi possível salvar o domínio.";
+    setDomainPending(true);
+    try {
+      const data = await (remove ? venueService.deleteVenueDomain(venueId) : venueService.saveVenueDomain(venueId, domainUi.hostname));
+      if (useVenueStore.getState().selectedVenue?.id !== venueId) return;
+      setDomainUi((current) => apply(current, { ok: true, data }));
       notifyVenueShareHostChanged();
-    }).catch((error: { response?: { status?: number } }) => {
-      const status = error.response?.status ?? 0;
-      setDomainUi((current) => applyVenueDomainRemove(current, { ok: false, status }));
-    });
-  };
+      notifySuccess({ description: remove ? "Domínio retirado. Os links públicos voltaram às URLs padrão." : "Domínio salvo." });
+    } catch (error) {
+      if (useVenueStore.getState().selectedVenue?.id !== venueId) return;
+      const status = isAxiosError(error) ? error.response?.status ?? 0 : 0;
+      notifyError(undefined, { fallback: apply(domainUi, { ok: false, status }).error || fallback });
+    } finally {
+      setDomainPending(false);
+    }
+  }
 
   const form = useForm<VenueSettingsFormValues>({
     resolver: zodResolver(venueSettingsSchema),
@@ -839,12 +841,10 @@ export default function VenueSettings() {
             hostname={domainUi.hostname}
             venueName={selectedVenue?.name ?? ""}
             domain={domainUi.domain}
-            error={domainUi.error}
-            saved={domainUi.saved}
-            removed={domainUi.removed}
+            pending={domainPending}
             onHostnameChange={(hostname) => setDomainUi((current) => ({ ...current, hostname, removed: false }))}
-            onSave={saveDomain}
-            onRemove={removeDomain}
+            onSave={() => void changeDomain(false)}
+            onRemove={() => void changeDomain(true)}
           />
           </TabsContent>
 

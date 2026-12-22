@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Calendar } from "lucide-react";
 import { wallClockDateIso, wallClockDateTimeBr, wallClockTime } from "@/lib/wall-clock-datetime";
-import { confirmationPhrase, datesWithSameTeam } from "@/lib/event-preparation-nav";
+import { confirmationPhrase, datesWithSameTeam, samePreparationTeam } from "@/lib/event-preparation-nav";
 import type { PreparationServiceView, PreparationView } from "@/services/event-preparation.service";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -105,7 +105,10 @@ function PersonGroups({ people, selected, canEdit, onToggle }: {
   </div>;
 }
 
-function PreparationDateCard({ date, contacts, contactsStatus, selected, canEdit, confirmAlone, onToggle, onSave, onConfirm, focused }: {
+function PreparationDateCard({
+  date, contacts, contactsStatus, selected, canEdit, confirmAlone, onToggle, onSave, onConfirm, focused,
+  writing, actionsDisabled, conflict, onReviewConflict,
+}: {
   date: PreparationServiceView["dates"][number];
   contacts: PreparationContact[];
   contactsStatus?: ReactNode;
@@ -116,6 +119,10 @@ function PreparationDateCard({ date, contacts, contactsStatus, selected, canEdit
   onSave: () => void;
   onConfirm: () => void;
   focused?: boolean;
+  writing?: "save" | "confirm";
+  actionsDisabled: boolean;
+  conflict?: { contactIds: string[] };
+  onReviewConflict: (keepSelection: boolean) => void;
 }) {
   const [query, setQuery] = useState("");
   const heading = useRef<HTMLHeadingElement>(null);
@@ -129,6 +136,15 @@ function PreparationDateCard({ date, contacts, contactsStatus, selected, canEdit
   const interval = startDay === endDay
     ? `${wallClockTime(date.startDate)} às ${wallClockTime(date.endDate)}`
     : `${wallClockTime(date.startDate)} até ${wallClockDateTimeBr(date.endDate)}`;
+  const dirty = !samePreparationTeam(selected, date.contactIds);
+  const status = dirty ? "Alterações não salvas"
+    : date.confirmed ? "Equipe confirmada"
+      : date.contactIds.length ? "Rascunho salvo" : "Pendente";
+  const teamNames = (ids: string[]) => ids.map((id) =>
+    contacts.find((contact) => contact.id === id)?.name
+    ?? date.contacts.find((contact) => contact.id === id)?.name
+    ?? "Contato indisponível",
+  ).join(", ") || "Nenhuma pessoa selecionada";
 
   return <section className="rounded-2xl border bg-card p-4 text-card-foreground sm:p-6">
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b pb-4 sm:pb-5">
@@ -165,22 +181,47 @@ function PreparationDateCard({ date, contacts, contactsStatus, selected, canEdit
           <p className="text-sm font-medium">Nenhuma pessoa encontrada</p>
           <Button type="button" variant="link" onClick={() => setQuery("")}>Limpar busca</Button>
         </div>
-        : <PersonGroups people={visible} selected={selected} canEdit={canEdit} onToggle={onToggle} />}
+        : <PersonGroups people={visible} selected={selected} canEdit={canEdit && !writing} onToggle={onToggle} />}
     </div>
-    {canEdit && <div className="mt-4 flex flex-wrap gap-2 border-t pt-4 sm:justify-end">
-      <Button type="button" variant="outline" onClick={onSave}>Salvar</Button>
-      {confirmAlone && <Button type="button" onClick={onConfirm}>Confirmar equipe</Button>}
+    {canEdit && conflict && <Alert className="mt-4">
+      <AlertDescription className="space-y-2">
+        <p className="font-medium">Confira as duas seleções antes de continuar.</p>
+        <p><strong>Equipe salva</strong> · {teamNames(conflict.contactIds)}</p>
+        <p><strong>Sua seleção</strong> · {teamNames(selected)}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" disabled={Boolean(writing)} onClick={() => onReviewConflict(false)}>Usar equipe salva</Button>
+          <Button type="button" variant="outline" disabled={Boolean(writing)} onClick={() => onReviewConflict(true)}>Manter minha seleção</Button>
+        </div>
+      </AlertDescription>
+    </Alert>}
+    {canEdit && <div className="mt-4 flex flex-wrap items-center gap-3 border-t pt-4 sm:justify-between">
+      <p role="status" className="text-sm text-muted-foreground">
+        {writing === "save" ? "Salvando…" : writing === "confirm" ? "Confirmando…" : status}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <Button type="button" variant="outline" disabled={actionsDisabled || !dirty} onClick={onSave}>
+          {writing === "save" ? "Salvando…" : "Salvar rascunho"}
+        </Button>
+        {confirmAlone && <Button type="button" disabled={actionsDisabled} onClick={onConfirm}>
+          {writing === "confirm" ? "Confirmando…" : "Confirmar equipe"}
+        </Button>}
+      </div>
     </div>}
   </section>;
 }
 
-export function PreparationDetailBody({ service, drafts, contacts, contactsStatus, canEdit, conflict, onToggle, onSave, onConfirmGroup, focusedDateId, headerAction }: {
+export function PreparationDetailBody({
+  service, drafts, contacts, contactsStatus, canEdit, conflicts = {}, writing, onReviewConflict,
+  onToggle, onSave, onConfirmGroup, focusedDateId, headerAction,
+}: {
   service: PreparationServiceView;
   drafts: Record<string, string[]>;
   contacts: PreparationContact[];
   contactsStatus?: ReactNode;
   canEdit: boolean;
-  conflict: string | null;
+  conflicts?: Record<string, { contactIds: string[] }>;
+  writing?: { action: "save" | "confirm"; dateEventIds: string[] } | null;
+  onReviewConflict?: (dateEventId: string, keepSelection: boolean) => void;
   onToggle: (dateEventId: string, contactId: string) => void;
   onSave: (dateEventId: string) => void;
   onConfirmGroup: (dateEventIds: string[], contactIds: string[]) => void;
@@ -190,9 +231,12 @@ export function PreparationDetailBody({ service, drafts, contacts, contactsStatu
   const dated = service.dates.map((date) => ({
     dateEventId: date.dateEventId,
     label: wallClockDateTimeBr(date.startDate),
-    contactIds: drafts[date.dateEventId] ?? [],
+    contactIds: drafts[date.dateEventId] ?? date.contactIds,
+    needsConfirmation: !date.confirmed || !samePreparationTeam(drafts[date.dateEventId] ?? date.contactIds, date.contactIds),
   }));
-  const groups = datesWithSameTeam(dated);
+  const groups = datesWithSameTeam(dated).filter((group) => dated.some(
+    (date) => date.needsConfirmation && group.dateEventIds.includes(date.dateEventId),
+  ));
   const groupedIds = new Set(groups.flatMap((group) => group.dateEventIds));
   const phrase = confirmationPhrase(service.confirmedDates, service.applicableDates);
   return <div className="space-y-4 sm:space-y-5">
@@ -204,10 +248,10 @@ export function PreparationDetailBody({ service, drafts, contacts, contactsStatu
       </div>
       {headerAction}
     </div>
-    {conflict && <Alert variant="destructive"><AlertDescription>{conflict}</AlertDescription></Alert>}
     {!service.dates.length && <EmptyState title="Não há data operacional." description="A equipe aparece aqui quando o evento tiver uma data operacional." />}
     {service.dates.map((date) => {
-      const selected = drafts[date.dateEventId] ?? [];
+      const selected = drafts[date.dateEventId] ?? date.contactIds;
+      const needsConfirmation = !date.confirmed || !samePreparationTeam(selected, date.contactIds);
       return <PreparationDateCard
         key={date.dateEventId}
         date={date}
@@ -216,17 +260,31 @@ export function PreparationDetailBody({ service, drafts, contacts, contactsStatu
         contactsStatus={contactsStatus}
         selected={selected}
         canEdit={canEdit}
-        confirmAlone={selected.length > 0 && !groupedIds.has(date.dateEventId)}
+        confirmAlone={needsConfirmation && selected.length > 0 && !groupedIds.has(date.dateEventId)}
+        writing={writing?.dateEventIds.includes(date.dateEventId) ? writing.action : undefined}
+        actionsDisabled={Boolean(writing || conflicts[date.dateEventId])}
+        conflict={conflicts[date.dateEventId]}
+        onReviewConflict={(keepSelection) => onReviewConflict?.(date.dateEventId, keepSelection)}
         onToggle={(contactId) => onToggle(date.dateEventId, contactId)}
         onSave={() => onSave(date.dateEventId)}
         onConfirm={() => onConfirmGroup([date.dateEventId], selected)}
       />;
     })}
-    {canEdit && groups.map((group) => <div key={group.dateEventIds.join("-")} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4">
-      <p className="text-sm text-muted-foreground">A mesma equipe está nestas datas.</p>
-      <Button type="button" className="h-auto min-h-10 min-w-0 whitespace-normal break-words py-2" onClick={() => onConfirmGroup(group.dateEventIds, drafts[group.dateEventIds[0]] ?? [])}>
-        Confirmar equipe: {group.label}
-      </Button>
-    </div>)}
+    {canEdit && groups.map((group) => {
+      const first = dated.find((date) => date.dateEventId === group.dateEventIds[0]);
+      if (!first) return null;
+      const confirming = writing?.action === "confirm" && group.dateEventIds.every((id) => writing.dateEventIds.includes(id));
+      return <div key={group.dateEventIds.join("-")} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border bg-card p-4">
+        <p className="text-sm text-muted-foreground">A mesma equipe está nestas datas.</p>
+        <Button
+          type="button"
+          className="h-auto min-h-10 min-w-0 whitespace-normal break-words py-2"
+          disabled={Boolean(writing || group.dateEventIds.some((id) => conflicts[id]))}
+          onClick={() => onConfirmGroup(group.dateEventIds, first.contactIds)}
+        >
+          {confirming ? "Confirmando…" : `Confirmar equipe para ${group.label}`}
+        </Button>
+      </div>;
+    })}
   </div>;
 }

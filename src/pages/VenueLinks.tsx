@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useLocation, useParams } from "react-router-dom";
 import { LINK_TREE_REFERRAL_PARAM, linkTreeCodeFromSearch } from "@/lib/referral-capture";
@@ -437,9 +438,7 @@ export default function VenueLinks({ venueKey }: { venueKey?: string } = {}) {
         return (
             <div className="min-h-screen bg-[#111315]" aria-busy={loading}>
                 {!loading && (
-                    <p className="px-6 py-16 text-center text-[15px] text-[#f7f7f5]">
-                        Não foi possível carregar os links deste espaço.
-                    </p>
+                    <div className="px-6 py-16 text-center"><ErrorFeedback fallback="Não foi possível carregar os links deste espaço." onRetry={() => window.location.reload()} /></div>
                 )}
             </div>
         );

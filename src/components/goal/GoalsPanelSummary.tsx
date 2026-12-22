@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { Calendar, GraduationCap, Shield, Tag, Target } from "lucide-react";
 import {
   EMPTY_PANEL_LABEL,
@@ -139,7 +140,7 @@ function SummaryCard({
         {state === "loading" ? (
           <div className="mt-1 h-7 w-24 animate-pulse rounded bg-muted" />
         ) : state === "error" ? (
-          <p className="text-sm text-red-600">{error}</p>
+          <ErrorFeedback fallback={error || "Não foi possível carregar o indicador."} />
         ) : state === "empty" ? (
           <p className="text-sm text-muted-foreground">{EMPTY_PANEL_LABEL}</p>
         ) : (

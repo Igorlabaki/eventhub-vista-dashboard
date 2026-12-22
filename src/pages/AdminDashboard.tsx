@@ -1,3 +1,5 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { useCallback, useEffect, useId, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
@@ -97,10 +99,7 @@ function Registry<T extends Entry>({
             </div>
           )}
           {query.isError && !denied && (
-            <div role="alert" className="space-y-2">
-              <p>Não foi possível carregar os cadastros.</p>
-              <Button variant="outline" onClick={() => void query.refetch()}>Tentar novamente</Button>
-            </div>
+            <ErrorFeedback error={query.error} fallback="Não foi possível carregar os cadastros." onRetry={() => void query.refetch()} />
           )}
           {data && data.items.length === 0 && (
             <p role="status">{data.total === 0 ? empty : search.q && search.page === 1 ? noResults : "Nenhum cadastro nesta página."}</p>
@@ -176,10 +175,10 @@ export default function AdminDashboard() {
     <DashboardLayout title="Administração geral">
       {access.isError ? (
         <div role="alert" className="space-y-2">
-          <p>Não foi possível verificar o acesso.</p>
+          <ErrorFeedback error={access.error} fallback="Não foi possível verificar o acesso." />
           <Button onClick={() => void access.refetch()}>Tentar novamente</Button>
         </div>
-      ) : <p role="status">Verificando acesso…</p>}
+      ) : <ContentSkeleton label="Verificando acesso…" blocks={["h-7 w-48","h-20","h-10","h-12","h-12"]} />}
     </DashboardLayout>
   );
 }

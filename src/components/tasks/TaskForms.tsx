@@ -1,3 +1,5 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -211,11 +213,9 @@ function Existing({
         Somente despesas avulsas com data e sem outra tarefa vinculada.
       </p>
       {list.isLoading ? (
-        "Buscando…"
+        <ContentSkeleton label="Buscando vínculos…" blocks={["h-8","h-8","h-8"]} />
       ) : list.isError ? (
-        <button type="button" onClick={() => list.refetch()}>
-          Falha ao buscar. Tentar novamente
-        </button>
+        <ErrorFeedback error={list.error} fallback="Não foi possível buscar vínculos da tarefa." onRetry={() => void list.refetch()} />
       ) : !list.data?.length ? (
         "Nenhuma despesa encontrada."
       ) : null}

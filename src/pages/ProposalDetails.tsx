@@ -1,5 +1,7 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Link, useParams, useSearchParams } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import { EventPendenciesCard } from "@/components/proposal/EventPendenciesCard";
 import { ProposalReviewCard } from "@/components/event-review/ProposalReviewCard";
 import { useProposalStore } from "@/store/proposalStore";
@@ -90,7 +92,7 @@ export default function ProposalDetails() {
   const { selectedVenue } = useVenueStore();
   const shareHost = useVenueShareHost(selectedVenue?.name);
   const queryClient = useQueryClient();
-  const { fetchProposalById, currentProposal, isLoading, setCurrentProposal } =
+  const { fetchProposalById, currentProposal, isLoading, error, setCurrentProposal } =
     useProposalStore();
   const { currentUserVenuePermission } = useUserVenuePermissionStore();
   const { toast } = useToast();
@@ -187,9 +189,8 @@ export default function ProposalDetails() {
         title="Detalhes do Orçamento"
         subtitle="Visão geral do orçamento/proposta"
       >
-        <div className="flex justify-center items-center h-40 text-destructive text-lg font-medium">
-          Orçamento não encontrado.
-        </div>
+        {error && id ? <ErrorFeedback fallback={error} onRetry={() => void fetchProposalById(id)} />
+          : <p className="py-8 text-center">Orçamento não encontrado.</p>}
       </DashboardLayout>
     );
 
@@ -214,16 +215,19 @@ export default function ProposalDetails() {
       title="Orçamento"
       subtitle="Visão geral do orçamento/proposta"
     >
-      {proposalReady && id && <ProposalReviewCard key={id} venueId={currentProposal.venueId} id={id} />}
       {proposalReady && id && <EventPendenciesCard venueId={currentProposal.venueId} proposalId={id}
         dateEventId={search.get("dateEventId") || undefined} permissions={new Set(permissions?.split(",").map(value => value.trim()))} />}
-      {(permissions?.includes("VIEW_VENUE_TASKS") || permissions?.includes("EDIT_VENUE_TASKS")) &&
-        (permissions.includes("VIEW_VENUE_EVENTS") || permissions.includes("VIEW_VENUE_CALENDAR")) && (
-          <Link className="mb-3 inline-block text-sm font-medium text-primary hover:underline"
-            to={`/venue/${currentProposal.venueId}/tasks?view=all&proposal=${currentProposal.id}`}>
-            Tarefas das datas deste evento
-          </Link>
-        )}
+      <div className="mb-3 flex flex-wrap items-start gap-3 empty:hidden">
+        {(permissions?.includes("VIEW_VENUE_TASKS") || permissions?.includes("EDIT_VENUE_TASKS")) &&
+          (permissions.includes("VIEW_VENUE_EVENTS") || permissions.includes("VIEW_VENUE_CALENDAR")) && (
+            <Link className="flex min-h-11 min-w-0 flex-[1_1_20rem] items-center gap-1 rounded-xl border bg-card px-3 py-2 text-sm font-medium text-indigo-700 underline-offset-4 hover:underline focus-visible:underline dark:text-indigo-300"
+              to={`/venue/${currentProposal.venueId}/tasks?view=all&proposal=${currentProposal.id}`}>
+              <span>Tarefas das datas deste evento</span>
+              <ArrowRight className="size-3 shrink-0" aria-hidden="true" />
+            </Link>
+          )}
+        {proposalReady && id && <ProposalReviewCard key={id} venueId={currentProposal.venueId} id={id} />}
+      </div>
       {permissions?.split(",").some((permission) => permission.trim() === "VIEW_SELLER_ORIGIN" || permission.trim() === "VIEW_PARTNER_ORIGIN") && origin?.referrer ? (
         <div className="mb-3 flex max-w-full flex-wrap items-center gap-2">
           <PartnerOriginSeal origin={origin.referrer} />

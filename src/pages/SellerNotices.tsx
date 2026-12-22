@@ -1,3 +1,4 @@
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -194,7 +195,7 @@ export default function SellerNotices() {
             <DialogTitle>Orçamento por indicação</DialogTitle>
             <DialogDescription>Dados disponíveis para o vendedor</DialogDescription>
           </DialogHeader>
-          {proposal.isPending ? <p role="status">Carregando orçamento…</p> : detail ? <SellerNoticeProposal proposal={detail} /> : (
+          {proposal.isPending ? <ContentSkeleton label="Carregando orçamento…" blocks={["h-6 w-3/5","h-4 w-1/2","h-16","h-12"]} /> : detail ? <SellerNoticeProposal proposal={detail} /> : (
             proposal.isError ? <SellerLoadError message="Não foi possível carregar o orçamento." onRetry={() => void proposal.refetch()} /> : <p>Orçamento indisponível.</p>
           )}
         </DialogContent>

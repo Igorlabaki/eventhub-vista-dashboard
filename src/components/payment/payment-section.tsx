@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useArchiveOffer } from "@/components/documentation/useArchiveOffer";
 import { Payment, PaymentMethod } from "@/types/payment";
@@ -153,10 +154,7 @@ export function PaymentSection({
 
   return (
     <div className="animate-fade-in">
-      {listError && !showForm && <div role="status" className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-        <span>Arquivo salvo. Não foi possível atualizar a lista.</span>
-        <button className="text-primary underline" type="button" onClick={() => void fetchPayments({ proposalId, venueId })}>Atualizar lista</button>
-      </div>}
+      {listError && !showForm && <ErrorFeedback fallback="Arquivo salvo. Não foi possível atualizar a lista." onRetry={() => void fetchPayments({ proposalId, venueId })} />}
       {isLoading ? (
         <PaymentListSkeleton />
       ) : (

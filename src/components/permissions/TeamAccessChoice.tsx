@@ -1,3 +1,5 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { useEffect, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useDebounce } from "use-debounce";
@@ -30,9 +32,9 @@ export function TeamAccessChoice({ venueId, userId, mode, value, onChange }: Pro
   }, [linkedId, chosenId, onChange]);
 
   if (linked) return <p className="text-sm">Cadastro de Equipe que será reutilizado: <strong>{linked.name}</strong></p>;
-  if (candidates.isPending) return <p role="status" className="text-sm">Carregando Equipe…</p>;
+  if (candidates.isPending) return <ContentSkeleton label="Carregando Equipe…" blocks={["h-9","h-9","h-9"]} />;
   if (candidates.isError && !candidates.data) return (
-    <Button type="button" variant="outline" onClick={() => void candidates.refetch()}>Tentar carregar Equipe novamente</Button>
+    <ErrorFeedback error={candidates.error} fallback="Não foi possível carregar a equipe." onRetry={() => void candidates.refetch()} />
   );
 
   const contacts = candidates.data?.pages.flatMap((page) => page.contacts) ?? [];

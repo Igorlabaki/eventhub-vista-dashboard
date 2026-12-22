@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { FormEvent, ReactNode, forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -148,7 +149,7 @@ export function RentalCatalogDialog({ catalog }: { catalog: ReturnType<typeof us
           <DialogTitle>{dialogEditor?.kind === "rule" ? "Regra de preço" : "Arquivar categoria"}</DialogTitle>
           <DialogDescription>{selected?.name}</DialogDescription>
         </DialogHeader>
-        {error && <p className="text-sm text-destructive" role="alert">{error}</p>}
+        {error && <ErrorFeedback fallback={error} />}
         {dialogEditor?.kind === "rule" && <RuleEditor editor={dialogEditor} saving={saving} setEditor={setEditor} onSave={(remove) => saveRule(dialogEditor, remove)} />}
         {editor?.kind === "archive" && selected && <Button variant="destructive" disabled={saving} onClick={() => void save(async () => {
           await rentalCategoriesService.update(catalog.venueId, selected.id, { version: selected.version, archive: true });
@@ -165,7 +166,7 @@ export function CategoryCatalogSurface({ catalog }: { catalog: ReturnType<typeof
   return <div className="rounded-lg border bg-white p-6 shadow-sm">
     <h2 className="text-xl font-semibold">{categoryFormTitle(editor)}</h2>
     <p className="mb-6 text-sm text-muted-foreground">Configure a locação oferecida pelo espaço.</p>
-    {error && <p className="mb-4 text-sm text-destructive" role="alert">{error}</p>}
+    {error && <ErrorFeedback fallback={error} />}
     <CategoryCatalogForm
       editor={editor}
       categories={catalog.categories}
@@ -329,10 +330,7 @@ export const RentalCategoryStrip = forwardRef<RentalCategoryActions, {
     <AnimatedFormSwitcher
       showForm={showCategoryForm}
       list={<><div className="mb-6 space-y-3">
-        {query.isError && <div className="flex flex-wrap items-center gap-3" role="alert">
-          <p className="text-sm text-red-600">Não foi possível carregar as categorias.</p>
-          <Button variant="outline" onClick={() => void query.refetch()}>Tentar novamente</Button>
-        </div>}
+        {query.isError && <ErrorFeedback error={query.error} fallback="Não foi possível carregar as categorias." onRetry={() => void query.refetch()} />}
         <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="Categorias de locação">
           {categories.map((item) => <button key={item.id} type="button" role="tab" aria-selected={selected?.id === item.id}
             onClick={() => select(item.id)}
@@ -346,7 +344,7 @@ export const RentalCategoryStrip = forwardRef<RentalCategoryActions, {
           <p className="text-sm text-muted-foreground">Preço atual do espaço · {asCurrency(query.data.currentPricing.rateCents)} {RENTAL_UNIT_LABELS[query.data.currentPricing.unit]}</p>
           {canEdit && <Button type="button" variant="outline" onClick={() => actions.create(true)}>Criar categoria com este preço</Button>}
         </div>}
-        {error && !catalog.editor && <p className="text-sm text-destructive" role="alert">{error}</p>}
+        {error && !catalog.editor && <ErrorFeedback fallback={error} />}
         {selected && <CategoryPublicSwitch category={selected} canEdit={canEdit} saving={saving}
           onToggle={(enabled) => { void save(() => rentalCategoriesService.update(venueId, selected.id, { version: selected.version, publicEnabled: enabled })); }} />}
       </div>

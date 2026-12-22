@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { useParams } from "react-router-dom";
@@ -214,7 +215,7 @@ export function AccessForm({ action, venueId, actorId, venueName, delegable, fun
               onChange={(event) => { setSearch(event.target.value); setTarget(null); setTeam(undefined); }} />
             <div className="max-h-36 space-y-1 overflow-y-auto rounded-md border p-2">
               {candidates.isLoading && <Skeleton className="h-8" />}
-              {candidates.isError && <Button type="button" variant="outline" onClick={() => void candidates.refetch()}>Tentar carregar usuários novamente</Button>}
+              {candidates.isError && <ErrorFeedback error={candidates.error} fallback="Não foi possível buscar usuários." onRetry={() => void candidates.refetch()} />}
               {candidates.data?.pages.flatMap((page) => page.users).map((user) => (
                 <label key={user.userId} className="flex min-h-9 cursor-pointer items-center gap-2 text-sm">
                   <input type="radio" name="access-user" checked={target === user.userId}
@@ -390,10 +391,7 @@ function VenueAccessContent({ venueId, actorId }: { venueId: string; actorId: st
           </div>
           {list.isLoading && <Skeleton className="h-36 w-full rounded-2xl" />}
           {list.isError && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700" role="alert">
-              <p>Não foi possível carregar os acessos da casa.</p>
-              <Button variant="outline" size="sm" onClick={() => void list.refetch()}>Tentar novamente</Button>
-            </div>
+            <ErrorFeedback error={list.error} fallback="Não foi possível carregar os acessos da casa." onRetry={() => void list.refetch()} />
           )}
           {list.isSuccess && users.length === 0 && (
             <EmptyState

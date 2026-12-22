@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, ClipboardList, Gift, ShieldAlert, SlidersHorizontal } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -274,8 +275,8 @@ function AuditLogView({ venueId, scopeKey, filters, onFilters }: {
     }} />
     {detailDenied ? <SectionMessage><p role="alert">Você não tem acesso ao histórico deste espaço.</p></SectionMessage>
       : query.isError ? <SectionMessage>
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-2">
-          <p>Não foi possível carregar os registros.</p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <ErrorFeedback error={query.error} fallback="Não foi possível carregar os registros." />
           <Button size="sm" variant="outline" onClick={() => {
             if (positions.length > 1 && isAxiosError(query.error) && query.error.response?.status === 404) setPositions([{}]);
             else void query.refetch();
@@ -307,7 +308,7 @@ function AuditLogView({ venueId, scopeKey, filters, onFilters }: {
         <DialogTitle>Detalhes do registro</DialogTitle>
         <DialogDescription className="sr-only">Compare os valores registrados antes e depois da ação.</DialogDescription>
         {detail.isPending || detail.isFetching ? <Skeleton role="status" aria-label="Carregando detalhes" className="h-24 w-full" />
-          : detail.isError ? <p role="alert" className="text-sm">O detalhe desse registro está indisponível.</p>
+          : detail.isError ? <ErrorFeedback error={detail.error} fallback="Não foi possível abrir o detalhe do registro." onRetry={() => void detail.refetch()} />
           : detail.data && <div className="min-w-0 space-y-3">
             <div className="min-w-0 space-y-1 text-sm">
               <p className="font-medium">{actions[detail.data.action] ?? detail.data.action} · {detail.data.actorLabel}</p>

@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
@@ -58,7 +59,7 @@ export function AdjustPublishedOptionDialog({ open, onOpenChange, input, overnig
         <label className="space-y-1">Horário de fim<Input name="endHour" type="time" defaultValue={input.endHour} required /></label>
         <label className="space-y-1">Convidados<Input name="guestNumber" type="number" min={1} max={maxGuest || undefined} defaultValue={input.guestNumber} required /></label>
         {!!discount && <p className="text-sm sm:col-span-2">Ao mudar as condições, o desconto publicado deixa de valer.</p>}
-        {error && <p role="alert" className="text-sm text-destructive sm:col-span-2">{error}</p>}
+        {error && <ErrorFeedback fallback={error} />}
         <Button type="submit" disabled={pending} className="sm:col-span-2">{pending ? "Calculando…" : "Calcular ajuste"}</Button>
       </form>}
     </DialogContent>

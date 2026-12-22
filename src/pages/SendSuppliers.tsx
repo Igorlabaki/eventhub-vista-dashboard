@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
@@ -171,7 +172,7 @@ export default function SendSuppliers() {
   };
 
   if (pageError) {
-    return <ErrorPage />;
+    return <ErrorPage announce actionLabel="Tentar novamente" onAction={() => window.location.reload()} />;
   }
 
   const listLoading = !indicationsReady || !listIsOurs || isLoading;
@@ -235,12 +236,7 @@ export default function SendSuppliers() {
         </div>
 
         {contactListError && (
-          <div className="mb-3 flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-            <span>{contactListError}</span>
-            <Button type="button" variant="outline" size="sm" onClick={retry}>
-              Tentar de novo
-            </Button>
-          </div>
+          <ErrorFeedback fallback={contactListError} onRetry={retry} />
         )}
 
         {listLoading ? (

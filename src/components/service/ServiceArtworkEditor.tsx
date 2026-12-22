@@ -1,3 +1,5 @@
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,6 +59,13 @@ export function ServiceArtworkEditor({ venueId, proposalId, value, onChange, onB
       }
       setPending(failed);
       onChange(uploaded);
+      if (failed.length) {
+        notifyError(undefined, { fallback: successful.length
+          ? `${successful.length} arquivo(s) enviado(s). Tente reenviar os ${failed.length} restantes.`
+          : "Não foi possível enviar as artes. Tente novamente." });
+      } else if (successful.length) {
+        notifySuccess({ description: successful.length === 1 ? "Arte enviada." : "Artes enviadas." });
+      }
       if (successful.length) offerArtworks(successful);
     } finally {
       setBusy(false);
@@ -73,14 +82,16 @@ export function ServiceArtworkEditor({ venueId, proposalId, value, onChange, onB
         if (files.length) void upload([...pending, ...files]);
       }} />
     {busy && <p role="status">Enviando arquivos…</p>}
-    {previewError && <p role="alert">Não foi possível abrir a prévia desta arte.</p>}
+    {previewError && <ErrorFeedback fallback="Não foi possível abrir a prévia desta arte." />}
     {preview && <div className="space-y-2 rounded-md border p-2">
       {preview.item.mimeType === "image/webp" ? <img src={preview.url} alt={preview.item.caption}
         className="max-h-60 w-full object-contain" /> : <a href={preview.url} download="cardapio.pdf" className="underline">Baixar PDF</a>}
       <Button type="button" variant="ghost" onClick={() => setPreview(undefined)}>Fechar prévia</Button>
     </div>}
-    {pending.length > 0 && <div role="alert">
-      Não foi possível enviar {pending.map((file) => file.name).join(", ")}.
+    {pending.length > 0 && <div className="space-y-2">
+      <ul aria-label="Arquivos aguardando reenvio">
+        {pending.map((file, index) => <li key={index}>{file.name}</li>)}
+      </ul>
       <Button type="button" variant="outline" disabled={busy} onClick={() => void upload(pending)}>Tentar novamente</Button>
     </div>}
     {value.map((item, index) => {

@@ -1,21 +1,19 @@
-import { useEffect, useRef, useState } from "react";
+import { notifyError, notifySuccess } from "@/lib/user-feedback";
+import { useState } from "react";
 import { useProposalStore } from "@/store/proposalStore";
-import { handleBackendError } from "@/lib/error-handler";
 import { useForm } from "react-hook-form";
 import { requiredProposalEmail } from "./required-proposal-email";
 import type { PublicListSurface } from "@/components/proposal/PublicVenueListShell";
 import { ContractPublicField } from "./ContractPublicField";
 import { AddressFields } from "@/components/address/AddressFields";
 import { cepDigits, normalizeUf } from "@/lib/cep-lookup";
-import { PublicContractFormCard, type ContractSaveNotice } from "./PublicContractFormCard";
+import { PublicContractFormCard } from "./PublicContractFormCard";
 
 const LEAD = "Informe os dados de quem assina este contrato.";
 
 export default function PJContractPersonalInfoForm({ surface }: { surface: PublicListSurface }) {
   const { currentProposal, updateProposalPersonalInfo } = useProposalStore();
-  const [notice, setNotice] = useState<ContractSaveNotice>(null);
   const [submitting, setSubmitting] = useState(false);
-  const savedValues = useRef<string | null>(null);
 
   const form = useForm({
     defaultValues: {
@@ -51,14 +49,11 @@ export default function PJContractPersonalInfoForm({ surface }: { surface: Publi
     email: string;
   }) => {
     const emailResult = requiredProposalEmail(values.email);
-    if (!emailResult.ok) {
-      savedValues.current = null;
-      setNotice(null);
+    if (emailResult.ok === false) {
       form.setError("email", { type: "manual", message: emailResult.message });
       return;
     }
     setSubmitting(true);
-    setNotice(null);
     try {
       const dataToUpdate = {
         proposalId: currentProposal?.id,
@@ -80,30 +75,13 @@ export default function PJContractPersonalInfoForm({ surface }: { surface: Publi
       };
 
       await updateProposalPersonalInfo(dataToUpdate);
-      savedValues.current = JSON.stringify(values);
-      setNotice({ kind: "saved" });
+      notifySuccess({ description: "Seus dados foram recebidos." });
     } catch (error: unknown) {
-      const { message } = handleBackendError(
-        error,
-        "Não foi possível salvar. Tente de novo em instantes."
-      );
-      savedValues.current = JSON.stringify(values);
-      setNotice({ kind: "error", message });
+      notifyError(error, { fallback: "Não foi possível salvar. Tente de novo em instantes." });
     } finally {
       setSubmitting(false);
     }
   };
-
-  useEffect(() => {
-    const subscription = form.watch((values) => {
-      if (!savedValues.current) return;
-      if (JSON.stringify(values) !== savedValues.current) {
-        savedValues.current = null;
-        setNotice(null);
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, [form]);
 
   const isFormUnchanged = () => {
     if (!currentProposal) return false;
@@ -139,7 +117,6 @@ export default function PJContractPersonalInfoForm({ surface }: { surface: Publi
       onSubmit={onSubmit}
       submitDisabled={isFormUnchanged()}
       submitting={submitting}
-      notice={notice}
     >
       <ContractPublicField control={form.control} name="completeCompanyName" label="Nome da Empresa" inputClassName={inputClassName} />
       <ContractPublicField control={form.control} name="cnpj" label="CNPJ" inputClassName={inputClassName} mask="99.999.999/9999-99" placeholder="Digite o CNPJ" />

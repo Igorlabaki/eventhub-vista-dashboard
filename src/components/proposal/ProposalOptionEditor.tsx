@@ -1,3 +1,5 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
+import { notifySuccess } from "@/lib/user-feedback";
 import { useEffect, useId, useState } from "react";
 import { useBlocker } from "react-router-dom";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -38,7 +40,6 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, rental
   const [artworkUploads, setArtworkUploads] = useState<Record<string, boolean>>({});
   const uploadingArtwork = Object.values(artworkUploads).some(Boolean);
   const [error, setError] = useState("");
-  const [status, setStatus] = useState("");
   const [leaving, setLeaving] = useState(false);
   const [conflict, setConflict] = useState(false);
   const [manualPriceText, setManualPriceText] = useState<string>();
@@ -105,7 +106,6 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, rental
       : priceText[`${activeId}:extra`] ?? (option.extraHourPriceCents / 100).toFixed(2).replace(".", ",");
 
   function update(change: Partial<ProposalOptionDraft>) {
-    setStatus("");
     setDraft((current) => current.map((entry) => {
       if (entry.id !== activeId) return entry;
       const compositionChanged = Object.keys(change).some((key) => key !== "name" && key !== "discountPercent"
@@ -124,14 +124,12 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, rental
     setDraft((current) => [...current, copied]);
     setActiveId(copied.id);
     setManualPriceText(undefined);
-    setStatus("");
   }
 
   async function save(exit = false) {
     if (!state || busy || uploadingArtwork) return;
     setError("");
     setConflict(false);
-    setStatus("");
     setBusy(true);
     try {
       const publish = !exit && (!state.selectedOptionId || reopen);
@@ -145,7 +143,7 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, rental
           const issue = reviewed.issues?.[0];
           const name = reviewed.options.find((entry) => entry.id === issue?.optionId)?.name;
           setError(issue ? (name || "Opção") + ": " + issue.message : "Confira os dados antes de disponibilizar as opções ao cliente.");
-          setStatus("Rascunho salvo.");
+          notifySuccess({ description: "Rascunho salvo." });
           return;
         }
         const published = await proposalOptionsService.save(proposalId, {
@@ -156,7 +154,7 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, rental
         setDraft(published.options);
         setReopen(false);
       }
-      setStatus(publish ? "Opções disponíveis no link do cliente." : "Rascunho salvo.");
+      notifySuccess({ description: publish ? "Opções disponíveis no link do cliente." : "Rascunho salvo." });
       if (exit) {
         if (blocker.state === "blocked") blocker.proceed();
         else onBack();
@@ -173,7 +171,7 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, rental
 
   if (!state || !option) return (
     <div className="space-y-3 rounded-lg border p-4">
-      <p role="alert">{error || "Nenhuma opção encontrada."}</p>
+      {error ? <ErrorFeedback fallback={error} /> : <p>Nenhuma opção encontrada.</p>}
       <Button type="button" variant="outline" onClick={onBack}>Voltar ao orçamento</Button>
       <Button type="button" onClick={() => { setState(null); setError(""); setRetry((attempt) => attempt + 1); }}>Tentar novamente</Button>
     </div>
@@ -193,7 +191,6 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, rental
     const ordered = [...draft];
     [ordered[activeIndex], ordered[targetIndex]] = [ordered[targetIndex], ordered[activeIndex]];
     setDraft(ordered);
-    setStatus("");
   }
 
   return (
@@ -434,9 +431,8 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, rental
         </label>}
         <Button type="button" onClick={() => void save()}>{busy ? "Salvando…" : "Salvar"}</Button>
       </fieldset>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && <ErrorFeedback fallback={error} />}
       {conflict && <Button type="button" variant="outline" disabled={busy} onClick={() => setLeaving(true)}>Recarregar versão gravada</Button>}
-      {status && <p role="status" className="text-sm">{status}</p>}
       <Dialog open={leaving || blocker.state === "blocked"} onOpenChange={(open) => {
         if (busy) return;
         setLeaving(open);
@@ -447,7 +443,7 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, rental
             <DialogTitle>{conflict && blocker.state !== "blocked" ? "Recarregar a versão gravada?" : "Salvar alterações antes de sair?"}</DialogTitle>
             <DialogDescription>As alterações ainda estão nesta tela.</DialogDescription>
           </DialogHeader>
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          {error && <ErrorFeedback fallback={error} />}
           <DialogFooter>
             <Button type="button" variant="ghost" disabled={busy} onClick={() => {
               setLeaving(false);

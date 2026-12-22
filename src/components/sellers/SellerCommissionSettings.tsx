@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useState, type FormEvent, type Ref } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Gift, Percent, Search, User, Users } from "lucide-react";
@@ -199,7 +200,7 @@ function RateRow({ category, rate, general, canManage, save }: {
           placeholder="Usar padrão geral" value={value} onChange={(event) => setValue(event.target.value)} />
         <Button type="submit" variant="outline" disabled={mutation.isPending}>Salvar taxa</Button>
       </div>}
-      {mutation.isError && <p role="alert" className="text-sm text-destructive">{errorText(mutation.error, "Não foi possível salvar a taxa.")}</p>}
+      {mutation.isError && <ErrorFeedback error={mutation.error} fallback="Não foi possível salvar a taxa." />}
     </form>
   );
 }
@@ -214,7 +215,7 @@ export function SellerCategoryCommission({ venueId, sellerId, canManage }: { ven
     <section className={panel}>
       <h2 className="text-lg font-semibold">Comissão por categoria</h2>
       {query.isPending && <Skeleton className="h-12" />}
-      {query.isError && <Button variant="outline" className="w-fit" onClick={() => void query.refetch()}>Tentar carregar taxas novamente</Button>}
+      {query.isError && <ErrorFeedback error={query.error} fallback="Não foi possível carregar as taxas." onRetry={() => void query.refetch()} />}
       {query.data && <>
         <p className="text-sm text-muted-foreground">Padrão geral {query.data.generalRateBps === null ? "pendente de definição" : percent(query.data.generalRateBps)}</p>
         {!query.data.categories.length && <p className="text-sm text-muted-foreground">Cadastre categorias em Metas e Preços.</p>}
@@ -290,7 +291,7 @@ function OfferForm({ settings, offer, save, cancel }: {
         <Input type="date" name="confirm" defaultValue={offer?.confirmThrough ?? ""} />
       </label>
       {offer && <p className="text-sm text-muted-foreground">Ao publicar a nova versão, os vendedores precisarão aceitá-la.</p>}
-      {mutation.isError && <p role="alert" className="text-sm text-destructive">{errorText(mutation.error, "Não foi possível publicar a oferta.")}</p>}
+      {mutation.isError && <ErrorFeedback error={mutation.error} fallback="Não foi possível publicar a oferta." />}
       <div className="flex gap-2">
         <Button type="submit" disabled={mutation.isPending}>{offer ? "Publicar nova versão" : "Publicar oferta"}</Button>
         <Button type="button" variant="outline" onClick={cancel} disabled={mutation.isPending}>Cancelar</Button>
@@ -419,10 +420,7 @@ export function VenueSellerIncentives({ venueId, canManage }: { venueId: string;
             </p>
           )}
           {query.isError ? (
-            <div role="alert" className="rounded-lg border p-4">
-              <p>Não foi possível carregar as ofertas.</p>
-              <Button variant="outline" className="mt-2" onClick={() => void query.refetch()}>Tentar novamente</Button>
-            </div>
+            <ErrorFeedback error={query.error} fallback="Não foi possível carregar as ofertas." onRetry={() => void query.refetch()} />
           ) : !settings ? (
             <div role="status" aria-busy="true" className="space-y-3">
               <span className="sr-only">Carregando ofertas…</span>
@@ -479,7 +477,7 @@ export function VenueSellerIncentives({ venueId, canManage }: { venueId: string;
               </TableBody>
             </Table>
           )}
-          {retire.isError && <p role="alert" className="mt-3 text-sm text-destructive">{errorText(retire.error, "Não foi possível encerrar a oferta.")}</p>}
+          {retire.isError && <ErrorFeedback error={retire.error} fallback="Não foi possível encerrar a oferta." />}
         </>
       }
       form={editor && canManage && settings ? (
@@ -559,7 +557,7 @@ export function SellerAvailableIncentives({
                   <Button className="w-fit rounded-full bg-violet-600 px-5 text-white hover:bg-violet-700" disabled={acceptingId !== null} aria-busy={busy || undefined} onClick={() => onAccept(offer.id)}>
                     {busy ? "Aceitando…" : "Aceitar oferta"}
                   </Button>
-                  {acceptErrorId === offer.id && acceptError && <p role="alert" className="text-sm text-destructive">{acceptError}</p>}
+                  {acceptErrorId === offer.id && acceptError && <ErrorFeedback fallback={acceptError} />}
                 </div>
               </li>
             );

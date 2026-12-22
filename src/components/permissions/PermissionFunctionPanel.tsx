@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Gauge, Layers, ListChecks, Plus, Search } from "lucide-react";
@@ -96,7 +97,7 @@ export function PermissionFunctionPanel({
         )}
       </div>
       <p className="text-sm text-muted-foreground">{permissionFunctionCopy.list}</p>
-      {list.isError && <p className="text-sm text-muted-foreground">Não foi possível carregar os atalhos.</p>}
+      {list.isError && <ErrorFeedback error={list.error} fallback="Não foi possível carregar os atalhos." onRetry={() => void list.refetch()} />}
       {list.isSuccess && items.length > 0 && visible.length === 0 && (
         <EmptyState
           title="Nenhuma função encontrada para essa busca."

@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { usePublicProposalKey } from "@/lib/proposal-public-url";
@@ -127,7 +128,7 @@ export default function ProposalEventLinkPage() {
               <Calendar className="mt-1 h-5 w-5 opacity-70" aria-hidden />
             </div>
             {failed ? (
-              <p className={publicLeadClass}>Não foi possível carregar o evento.</p>
+              <ErrorFeedback fallback="Não foi possível carregar o evento." onRetry={() => window.location.reload()} />
             ) : facts.length === 0 ? (
               <p className={publicLeadClass}>Ainda não há data para este evento.</p>
             ) : (

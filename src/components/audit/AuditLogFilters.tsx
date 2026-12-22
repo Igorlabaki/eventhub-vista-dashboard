@@ -1,3 +1,5 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
+import { ContentSkeleton } from "@/components/ui/content-skeleton";
 import { useQuery } from "@tanstack/react-query";
 import { Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
@@ -101,8 +103,8 @@ function ActorFilter({ path, scopeKey, query, open }: { path: string; scopeKey: 
       {actor && <Button type="button" variant="ghost" size="sm" onClick={() => select("")}>Remover pessoa</Button>}
       {actor && actor !== "public" && <span className="break-words">{selectedName || appliedActor.data?.label || "Pessoa selecionada"}</span>}
     </div>
-    {name.trim() === search && search.length >= 2 && (matches.isFetching ? <p role="status" className="text-sm">Buscando pessoas…</p>
-      : matches.isError ? <p role="alert" className="text-sm text-destructive">Não foi possível buscar pessoas.</p>
+    {name.trim() === search && search.length >= 2 && (matches.isFetching && !matches.data ? <ContentSkeleton label="Buscando pessoas…" blocks={["h-8","h-8","h-8"]} />
+      : matches.isError ? <ErrorFeedback error={matches.error} fallback="Não foi possível buscar pessoas." onRetry={() => void matches.refetch()} />
       : matches.data?.length ? <ul className="max-h-44 overflow-y-auto rounded-xl border bg-white">
         {matches.data.map((item) => <li key={item.id}>
           <Button type="button" variant="ghost" className="h-auto w-full justify-start whitespace-normal text-left" onClick={() => select(item.id, item.label)}>

@@ -89,7 +89,7 @@ describe("cards de resumo do painel", () => {
       discountCount: 0,
     });
     expect(failed).not.toContain(EMPTY_PANEL_LABEL);
-    expect(failed).toContain("Não foi possível carregar o espaço.");
-    expect(failed).toContain("Não foi possível carregar as metas.");
+    expect(failed).not.toContain("Não foi possível carregar o espaço.");
+    expect(failed).not.toContain("Não foi possível carregar as metas.");
   });
 });

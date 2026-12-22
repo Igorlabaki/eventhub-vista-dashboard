@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useId, useRef, useState, type FormEvent } from "react";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams } from "react-router-dom";
@@ -175,7 +176,7 @@ export function SellerIndicationQr({ link, linkTreeUrl, venueName }: { link: str
         <CopyLinkButton onClick={() => void copyLink(link)}>Copiar link</CopyLinkButton>
         {linkTreeUrl && <CopyLinkButton onClick={() => void copyLink(linkTreeUrl)}>Copiar Linktree</CopyLinkButton>}
       </div>
-      {downloadError && <p role="alert" className="text-sm text-destructive print:hidden">Não foi possível baixar o QR Code. Tente novamente.</p>}
+      {downloadError && <ErrorFeedback fallback="Não foi possível baixar o QR Code. Tente novamente." />}
     </section>
   );
 }
@@ -238,7 +239,7 @@ function PublicationForm({ scope, path, publication }: { scope: MarketplaceScope
 
   const feedback = update.error && (
     <div role="alert" className="space-y-2 text-sm text-red-800">
-      <p>{update.error.message}</p>
+      <ErrorFeedback error={update.error} fallback="Não foi possível salvar as preferências." />
       <Button type="button" size="sm" variant="outline" onClick={() => void client.invalidateQueries({ queryKey: [...scope.key, "publication"] })}>Recarregar preferências</Button>
     </div>
   );

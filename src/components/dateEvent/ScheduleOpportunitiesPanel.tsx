@@ -1,3 +1,4 @@
+import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useQuery } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -137,10 +138,7 @@ function OpportunityList({ mode, pagination, query, onChange }: {
         <Button variant="outline" onClick={() => onChange(firstOpportunityPage())}>Voltar ao início</Button>
       </div>;
     }
-    return <div className="space-y-3" role="alert">
-      <p>Não foi possível consultar os orçamentos.</p>
-      <Button variant="outline" onClick={() => void query.refetch()}>Tentar novamente</Button>
-    </div>;
+    return <ErrorFeedback error={query.error} fallback="Não foi possível consultar os orçamentos." onRetry={() => void query.refetch()} />;
   }
   if (query.data.availability === "unavailable") return <p role="status">Esta data não está mais disponível.</p>;
 

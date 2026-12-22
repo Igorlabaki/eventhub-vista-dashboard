@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { ClipboardList } from "lucide-react";
 import { SectionedNav } from "@/components/sidebar/SectionedNav";
 import { PreparationDetailBody, PreparationGeneral } from "@/components/proposal/PreparationPanels";
-import { applyConflictToDrafts, confirmationPhrase, preparationEntryPath, preparationNavItems } from "@/lib/event-preparation-nav";
+import { confirmationPhrase, preparationEntryPath, preparationNavItems } from "@/lib/event-preparation-nav";
 import { serviceCommercialBlocks } from "@/lib/service-commercial-blocks";
 import type { PreparationServiceView } from "@/services/event-preparation.service";
 
@@ -118,7 +118,6 @@ describe("página da preparação", () => {
           drafts={{}}
           contacts={[{ id: "ana", name: "Ana", type: "TEAM_MEMBER" }]}
           canEdit
-          conflict="A equipe mudou. Confira a composição atual antes de confirmar."
           onToggle={() => undefined}
           onSave={() => undefined}
           onConfirmGroup={() => undefined}
@@ -128,17 +127,15 @@ describe("página da preparação", () => {
     expect(html).toContain("1 de 2 datas confirmadas");
     expect(html).toContain("Não há data operacional.");
     expect(html).not.toContain("Confirmar equipe");
-    expect(html).toContain("A equipe mudou");
   });
 
-  it("consulta não mostra salvar nem confirmar, e o conflito troca a seleção", () => {
+  it("consulta não mostra salvar nem confirmar", () => {
     const html = renderToStaticMarkup(
       <PreparationDetailBody
         service={service}
         drafts={{ sexta: ["ana"], sabado: [] }}
         contacts={[{ id: "ana", name: "Ana", type: "TEAM_MEMBER" }, { id: "bia", name: "Bia", type: "SUPPLIER" }]}
         canEdit={false}
-        conflict={null}
         onToggle={() => undefined}
         onSave={() => undefined}
         onConfirmGroup={() => undefined}
@@ -149,7 +146,6 @@ describe("página da preparação", () => {
     expect(html).not.toContain("Salvar");
     expect(html).not.toContain("Confirmar equipe");
     expect(html).not.toContain("Cadastrar parceiro");
-    expect(applyConflictToDrafts({ sexta: ["ana"] }, [{ dateEventId: "sexta", contactIds: ["bia"] }])).toEqual({ sexta: ["bia"] });
   });
 
   it("edição mostra busca, grupos, salvar e confirmar sem repetir o botão do grupo", () => {
@@ -165,7 +161,6 @@ describe("página da preparação", () => {
         drafts={{ sexta: ["ana"], sabado: ["ana"] }}
         contacts={[{ id: "ana", name: "Ana", type: "TEAM_MEMBER" }, { id: "bia", name: "Bia", type: "SUPPLIER" }]}
         canEdit
-        conflict={null}
         onToggle={() => undefined}
         onSave={() => undefined}
         onConfirmGroup={() => undefined}
@@ -179,10 +174,31 @@ describe("página da preparação", () => {
     expect(html).toContain("18:00 até 13/12/2026 às 02:00");
     expect(html).toContain("Equipe");
     expect(html).toContain("Parceiros");
-    expect(html).toContain("Salvar");
-    expect(html).toContain("Confirmar equipe:");
+    expect(html).toContain("Salvar rascunho");
+    expect(html).toContain("Alterações não salvas");
+    expect(html).toContain("Equipe confirmada");
+    expect(html).toContain("Confirmar equipe para");
     expect(html).not.toContain(">Confirmar equipe<");
     expect(html).not.toContain("Cadastrar parceiro");
+  });
+
+  it("mostra as duas equipes no conflito, preserva a seleção e bloqueia a confirmação até a revisão", () => {
+    const html = renderToStaticMarkup(
+      <PreparationDetailBody
+        service={service}
+        drafts={{ sabado: ["ana"] }}
+        contacts={[{ id: "ana", name: "Ana", type: "TEAM_MEMBER" }, { id: "bia", name: "Bia", type: "SUPPLIER" }]}
+        canEdit
+        conflicts={{ sabado: { contactIds: ["bia"] } }}
+        onToggle={() => undefined}
+        onSave={() => undefined}
+        onConfirmGroup={() => undefined}
+      />,
+    );
+    expect(html).toContain("Equipe salva</strong> · Bia");
+    expect(html).toContain("Sua seleção</strong> · Ana");
+    expect(html).toContain("Manter minha seleção");
+    expect(html).toMatch(/<button[^>]*disabled[^>]*>Confirmar equipe para/);
   });
 });
 
