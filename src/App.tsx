@@ -23,6 +23,8 @@ import VenueEvents from "./pages/VenueEvents";
 import VenueReports from "./pages/VenueReports";
 import VenueSchedule from "./pages/VenueSchedule";
 import VenueSettings from "./pages/VenueSettings";
+import VenueEventReviews from "./pages/VenueEventReviews";
+import PublicEventReview from "./pages/PublicEventReview";
 import VenueGoals from "./pages/VenueGoals";
 import VenueContacts from "./pages/VenueContacts";
 import VenueSellers from "./pages/VenueSellers";
@@ -169,6 +171,8 @@ const router = createBrowserRouter(createRoutesFromElements(
                 <Route path="/venue/:id/access-users" element={<ProtectedRoute requiredPermission="MANAGE_VENUE_ACCESS"><VenueAccessUsers /></ProtectedRoute>} />
                 <Route path="/venue/:id/schedule" element={<ProtectedRoute requiredPermission="VIEW_VENUE_CALENDAR"><VenueSchedule /></ProtectedRoute>} />
                 <Route path="/venue/:id/settings" element={<ProtectedRoute requiredPermission="EDIT_VENUE_INFO"><VenueSettings /></ProtectedRoute>} />
+                <Route path="/venue/:id/avaliacao" element={<ProtectedRoute requiredPermission={["EDIT_VENUE_INFO", "VIEW_VENUE_EVENTS"]}><VenueEventReviews /></ProtectedRoute>} />
+                <Route path="/avaliacao/:token" element={<PublicEventReview />} />
                 <Route path="/venue/:id/website/faq" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SITES"><VenueWebsiteFaq /></ProtectedRoute>} />
                 <Route path="/venue/:id/website/texts" element={<ProtectedRoute requiredPermission="VIEW_VENUE_SITES"><VenueWebsiteTexts /></ProtectedRoute>} />
                 <Route path="/venue/:id/notifications" element={<ProtectedRoute requiredPermission="VIEW_VENUE_NOTIFICATIONS"><VenueNotifications /></ProtectedRoute>} />

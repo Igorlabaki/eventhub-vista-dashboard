@@ -8,6 +8,7 @@ import {
   Bell,
   Calendar,
   CalendarDays,
+  ClipboardCheck,
   ClipboardList,
   Contact,
   Globe,
@@ -76,6 +77,7 @@ const venueIcons: Record<string, ElementType> = {
   Apresentação: Presentation,
   "Link tree": Link2,
   "Usuários e acessos": Users,
+  "Avaliação do cliente": ClipboardCheck,
   Configurações: Settings,
 };
 
@@ -122,11 +124,18 @@ export function VenueNav({
     canSee(Permissions.VIEW_VENUE_SELLERS),
   );
 
-  const sections = visibleSections(venueSections, canSee);
+  const reviewPermission = canSee(Permissions.EDIT_VENUE_INFO) ? Permissions.EDIT_VENUE_INFO : Permissions.VIEW_VENUE_EVENTS;
+  const sections = visibleSections(venueSections, canSee).map((section) => section.id === "a-casa" && canSee(reviewPermission)
+    ? { ...section, items: [...section.items, { title: "Avaliação do cliente", path: "/avaliacao", permission: reviewPermission }] }
+    : section);
+  if (canSee(reviewPermission) && !sections.some((section) => section.id === "a-casa")) {
+    sections.push({ id: "a-casa", title: "A casa", alwaysOpen: false, items: [{ title: "Avaliação do cliente", path: "/avaliacao", permission: reviewPermission }] });
+  }
   const settings = canSee(venueSettingsItem.permission) ? venueSettingsItem : null;
 
   useEffect(() => {
     if (hold || !venue.id || !permissions.size) return;
+    if (location.pathname === `${base}/avaliacao` && permissions.has(reviewPermission)) return;
 
     const allowed = flatNavItems(visibleSections(venueSections, (permission) => {
       if (!permission) return false;
@@ -140,7 +149,7 @@ export function VenueNav({
         .find((href): href is string => typeof href === "string");
       if (next) navigate(next);
     }
-  }, [hold, location.pathname, permissions, venue.id, base, navigate]);
+  }, [hold, location.pathname, permissions, reviewPermission, venue.id, base, navigate]);
 
   return (
     <SectionedNav

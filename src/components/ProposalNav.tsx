@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   Calendar,
   Clipboard,
+  ClipboardCheck,
   ClipboardList,
   Clock,
   DollarSign,
@@ -35,6 +36,7 @@ import {
 } from "@/components/sidebar/sidebar-nav-model";
 import { preparationNavItems } from "@/lib/event-preparation-nav";
 import { useEventPreparationStore } from "@/store/eventPreparationStore";
+import { useProposalReview } from "@/components/event-review/api";
 
 interface ProposalNavProps {
   isCollapsed: boolean;
@@ -71,6 +73,7 @@ export function ProposalNav({
   const navigate = useNavigate();
   const { currentUserVenuePermission } = useUserVenuePermissionStore();
   const permissions = currentUserVenuePermission?.permissions;
+  const review = useProposalReview(proposal?.id ?? "", proposal?.venueId ?? "");
   const base = `/proposal/${proposal?.id}`;
   const { selectedVenue } = useVenueStore();
   const [clientDialog, setClientDialog] = useState<SidebarDialog | null>(null);
@@ -141,6 +144,13 @@ export function ProposalNav({
               : null,
           ),
         };
+        if (section.id === "falar-com-o-cliente" && review.data?.visible && review.data.canSend) {
+          const contactIndex = presented.items.findIndex((item) => item.title === "Entrar em contato");
+          presented.items.splice(contactIndex + 1, 0, {
+            title: review.data.status === "PREPARED" ? "Reabrir avaliação" : "Enviar avaliação",
+            href: `${base}?avaliacao=enviar`, icon: ClipboardCheck,
+          });
+        }
         if (section.id !== "falar-com-o-cliente" || !canSee(Permissions.VIEW_PROPOSAL_INFO)) return [presented];
         return [{
           id: "preparacao",

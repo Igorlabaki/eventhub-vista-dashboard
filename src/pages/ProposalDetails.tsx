@@ -1,6 +1,7 @@
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { EventPendenciesCard } from "@/components/proposal/EventPendenciesCard";
+import { ProposalReviewCard } from "@/components/event-review/ProposalReviewCard";
 import { useProposalStore } from "@/store/proposalStore";
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -213,6 +214,7 @@ export default function ProposalDetails() {
       title="Orçamento"
       subtitle="Visão geral do orçamento/proposta"
     >
+      {proposalReady && id && <ProposalReviewCard key={id} venueId={currentProposal.venueId} id={id} />}
       {proposalReady && id && <EventPendenciesCard venueId={currentProposal.venueId} proposalId={id}
         dateEventId={search.get("dateEventId") || undefined} permissions={new Set(permissions?.split(",").map(value => value.trim()))} />}
       {(permissions?.includes("VIEW_VENUE_TASKS") || permissions?.includes("EDIT_VENUE_TASKS")) &&
