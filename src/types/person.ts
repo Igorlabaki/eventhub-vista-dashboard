@@ -37,6 +37,7 @@ export interface CreatePersonDTO {
 
 export interface UpdatePersonDTO {
   personId: string;
+  proposalId: string;
   data: {
     rg?: string;
     name?: string;

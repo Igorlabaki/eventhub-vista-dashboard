@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<div id="root"></div>
+<script>
+window.addEventListener("error", (event) => {
+  const output = document.createElement("output");
+  output.textContent = "JS ERROR: " + (event.error?.message || event.message || event.target?.src || "carregamento");
+  document.body.append(output);
+}, true);
+</script>
+<script type="module" src="/preparation-check-temp.js"></script>
+</html>

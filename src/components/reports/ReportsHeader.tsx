@@ -18,6 +18,7 @@ interface ReportsHeaderProps<T extends string> {
   periodNote?: ReactNode;
   panelId?: string;
   tabId?: (tab: T) => string;
+  exportAction?: ReactNode;
 }
 
 const spaceTabs = [
@@ -47,10 +48,12 @@ export function ReportsHeader<T extends string = string>({
   periodNote,
   panelId,
   tabId,
+  exportAction,
 }: ReportsHeaderProps<T>) {
   const tabs = options ?? (showTeam ? [...spaceTabs, { value: "equipe", label: "EQUIPE" }] : spaceTabs) as { value: T; label: string }[];
   return (
     <div className="mb-6 space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
       <Tabs value={activeTab} onValueChange={(value) => {
         const next = tabs.find((tab) => tab.value === value);
         if (next) onTabChange(next.value);
@@ -72,6 +75,8 @@ export function ReportsHeader<T extends string = string>({
           ))}
         </TabsList>
       </Tabs>
+      {exportAction}
+      </div>
       <div className="rounded-3xl border bg-white p-4 shadow-sm sm:p-5">
         <MonthYearNavigator
           selectedYear={Number(selectedYear)}

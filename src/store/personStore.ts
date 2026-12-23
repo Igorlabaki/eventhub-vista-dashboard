@@ -21,11 +21,11 @@ interface PersonStore {
   setPersons: (persons: Person[]) => void;
   setCurrentPerson: (person: Person | null) => void;
   fetchPersons: (params: ListPersonParams) => Promise<PersonListResponse>;
-  fetchPersonById: (personId: string) => Promise<PersonByIdResponse>;
+  fetchPersonById: (personId: string, proposalId: string) => Promise<PersonByIdResponse>;
   createPerson: (data: CreatePersonDTO) => Promise<PersonCreateResponse>;
   createManyPersons: (data: CreatePersonDTO[]) => Promise<PersonListResponse>;
   updatePerson: (data: UpdatePersonDTO) => Promise<PersonUpdateResponse>;
-  deletePerson: (id: string) => Promise<PersonDeleteResponse>;
+  deletePerson: (id: string, proposalId: string) => Promise<PersonDeleteResponse>;
   addPerson: (person: Person) => void;
   updatePersonInStore: (person: Person) => void;
   removePerson: (id: string) => void;
@@ -62,10 +62,10 @@ export const usePersonStore = create<PersonStore>((set, get) => ({
     }
   },
 
-  fetchPersonById: async (personId) => {
+  fetchPersonById: async (personId, proposalId) => {
     set({ isLoading: true, error: null });
     try {
-      const response = await personService.getPersonById(personId);
+      const response = await personService.getPersonById(personId, proposalId);
       set({ currentPerson: response.data });
       return response;
     } catch (err: unknown) {
@@ -122,10 +122,10 @@ export const usePersonStore = create<PersonStore>((set, get) => ({
     }
   },
 
-  deletePerson: async (id) => {
+  deletePerson: async (id, proposalId) => {
     set({ isLoading: true, error: null });
     try {
-      const response = await personService.deletePerson(id);
+      const response = await personService.deletePerson(id, proposalId);
       set((state) => ({
         persons: state.persons.filter((p) => p.id !== id),
         currentPerson: state.currentPerson && state.currentPerson.id === id ? null : state.currentPerson,

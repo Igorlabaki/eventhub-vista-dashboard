@@ -169,7 +169,7 @@ export function ScheduleListPage() {
   const handleConfirmDelete = async () => {
     if (!scheduleToDelete) return;
     try {
-      await deleteSchedule(scheduleToDelete.id);
+      await deleteSchedule(scheduleToDelete.id, proposalId || "");
       setScheduleList((prev) => prev.filter((g) => g.id !== scheduleToDelete.id));
       notifySuccess({ title: "Atração removida", description: `A atração "${scheduleToDelete.name}" foi removida com sucesso.` });
     } catch (error: unknown) {

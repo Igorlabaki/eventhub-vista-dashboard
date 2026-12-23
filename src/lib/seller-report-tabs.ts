@@ -42,6 +42,11 @@ const event = z.object({ reference: z.string(), date, category: z.string().nulla
 
 const report = z.object({
   venueName: z.string(),
+  logoUrl: z.string().nullable().optional().default(null),
+  slogan: z.string().nullable().optional().default(null),
+  proposalPrimaryColor: z.string().nullable().optional().default(null),
+  proposalSecondaryColor: z.string().nullable().optional().default(null),
+  proposalTextColor: z.string().nullable().optional().default(null),
   activeSince: date.nullable(),
   status: z.enum(["ok", "before-activation", "activation-unknown"]),
   period: z.object({ year: z.string(), month: z.number().nullable(), start: date.nullable(), end: date }),

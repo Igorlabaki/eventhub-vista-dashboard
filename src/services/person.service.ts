@@ -1,4 +1,4 @@
-import { api } from '@/lib/axios';
+import { api, isPublicRoute } from '@/lib/axios';
 import { 
   CreatePersonDTO,
   UpdatePersonDTO,
@@ -11,24 +11,28 @@ import {
   PersonCreateManyResponse
 } from '@/types/person';
 
+function personBase() {
+  return isPublicRoute() ? '/person' : '/person/private';
+}
+
 export const personService = {
   createPerson: async (data: CreatePersonDTO) => {
-    const response = await api.post<PersonCreateResponse>('/person/create', data);
+    const response = await api.post<PersonCreateResponse>(`${personBase()}/create`, data);
     return response.data;
   },
 
   createManyPersons: async (data: CreatePersonDTO[]) => {
-    const response = await api.post<PersonListResponse>('/person/createMany', data);
+    const response = await api.post<PersonListResponse>(`${personBase()}/createMany`, data);
     return response.data;
   },
 
-  getPersonById: async (personId: string) => {
-    const response = await api.get<PersonByIdResponse>(`/person/getById/${personId}`);
+  getPersonById: async (personId: string, proposalId: string) => {
+    const response = await api.put<PersonByIdResponse>(`${personBase()}/getById/${personId}`, { proposalId }, { params: { proposalId } });
     return response.data;
   },
 
   updatePerson: async (data: UpdatePersonDTO) => {
-    const response = await api.put<PersonUpdateResponse>('/person/update', data);
+    const response = await api.put<PersonUpdateResponse>(`${personBase()}/update`, data);
     return response.data;
   },
 
@@ -38,12 +42,12 @@ export const personService = {
     if (params.name) queryParams.append('name', params.name);
     if (params.type) queryParams.append('type', params.type);
 
-    const response = await api.get<PersonListResponse>(`/person/list?${queryParams.toString()}`);
+    const response = await api.get<PersonListResponse>(`${personBase()}/list?${queryParams.toString()}`);
     return response.data;
   },
 
-  deletePerson: async (personId: string) => {
-    const response = await api.delete<PersonDeleteResponse>(`/person/delete/${personId}`);
+  deletePerson: async (personId: string, proposalId: string) => {
+    const response = await api.delete<PersonDeleteResponse>(`${personBase()}/delete/${personId}`, { params: { proposalId } });
     return response.data;
   }
 }; 

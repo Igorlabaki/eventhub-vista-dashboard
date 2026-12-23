@@ -90,6 +90,7 @@ export function PersonList({
     try {
       await updatePerson({
         personId: person.id,
+        proposalId,
         data: {
           attendance: !person.attendance,
         },

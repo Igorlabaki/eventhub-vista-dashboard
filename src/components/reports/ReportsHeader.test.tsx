@@ -43,6 +43,23 @@ describe("cabecalho dos relatorios", () => {
     expect(header(null, true)).toMatch(/aria-selected="true"[^>]*>EQUIPE</);
   });
 
+  it("mostra Exportar quando a acao e passada", () => {
+    const html = renderToStaticMarkup(
+      <ReportsHeader
+        activeTab="orcamentos"
+        onTabChange={() => undefined}
+        selectedYear="2026"
+        selectedMonth={null}
+        onYearChange={() => undefined}
+        onMonthChange={() => undefined}
+        onSelectAnnual={() => undefined}
+        exportAction={<button type="button">Exportar</button>}
+      />,
+    );
+    expect(html).toContain("Exportar");
+    expect(header(null)).not.toContain("Exportar");
+  });
+
   it("a ocupacao usa o mes da pagina e nao tem select proprio", () => {
     const card = readFileSync(new URL("./OccupancyCard.tsx", import.meta.url), "utf8");
     const page = readFileSync(new URL("../../pages/VenueReports.tsx", import.meta.url), "utf8");

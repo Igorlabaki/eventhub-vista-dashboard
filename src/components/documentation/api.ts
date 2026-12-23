@@ -118,7 +118,7 @@ export async function uploadDocumentation(
   form.append("command", JSON.stringify({ ...command, name: command.name ?? file.name }));
   form.append("file", file, file.name);
   return (await api.post<SaveResult>(`${documentationApi(venueId)}/uploads`, form, {
-    headers: { "Idempotency-Key": key },
+    headers: { "Idempotency-Key": key, "Content-Type": "multipart/form-data" },
     onUploadProgress: ({ progress }) => { if (progress != null) onProgress(Math.min(Math.round(progress * 100), 99)); },
   })).data;
 }

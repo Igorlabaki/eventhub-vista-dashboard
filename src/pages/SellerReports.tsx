@@ -12,6 +12,9 @@ import {
   type SellerReportTab, type SellerTabReport,
 } from "@/lib/seller-report-tabs";
 import { clearSellerSession, sellerSpaceAccess } from "@/lib/seller-session";
+import { ExportReportsButton, ExportReportsDialog } from "@/components/reports/ExportReportsDialog";
+import { downloadPdfBlob, EXPORT_ERROR_MESSAGE, exportPeriodLabel, sellerExportSections, type SellerExportSection } from "@/components/reports/report-export";
+import { exportSellerReportsPdf } from "@/components/reports/seller-report-export";
 
 type Result = { key: string; report: SellerTabReport | null };
 
@@ -23,6 +26,9 @@ function SellerReportsPage({ venueId }: { venueId: string }) {
   const [cursors, setCursors] = useState<string[]>([]);
   const [reload, setReload] = useState(0);
   const [metadata, setMetadata] = useState<Pick<SellerTabReport, "venueName" | "activeSince">>();
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [result, setResult] = useState<Result>();
   const cursor = cursors.at(-1);
   const requestKey = JSON.stringify([tab, period.year, period.month, cursor, reload]);
@@ -64,6 +70,21 @@ function SellerReportsPage({ venueId }: { venueId: string }) {
     setPeriod(sellerReportPeriod(next, activeSince));
   };
   const titleId = (value: SellerReportTab) => `seller-report-${value}-tab`;
+  const generatePdf = async (sections: SellerExportSection[]) => {
+    const access = sellerSpaceAccess(venueId);
+    if (!access || exporting || sections.length === 0) return;
+    setExporting(true);
+    setExportError(null);
+    try {
+      const file = await exportSellerReportsPdf({ access, period, sections });
+      downloadPdfBlob(file.blob, file.fileName);
+      setExportOpen(false);
+    } catch {
+      setExportError(EXPORT_ERROR_MESSAGE);
+    } finally {
+      setExporting(false);
+    }
+  };
   return (
     <SellerMarketplaceLayout title="Relatórios" subtitle={metadata?.venueName ?? "Números das suas indicações"}>
       <ReportsHeader
@@ -80,9 +101,19 @@ function SellerReportsPage({ venueId }: { venueId: string }) {
         onSelectAnnual={() => updatePeriod({ ...period, month: null })}
         tabId={titleId}
         panelId={`seller-report-${tab}-panel`}
+        exportAction={<ExportReportsButton onClick={() => { setExportError(null); setExportOpen(true); }} />}
         periodNote={activeSince && (
           <p className="mt-3 text-center text-sm text-slate-500">Vendedor neste espaço desde {reportCivilLabel(activeSince)}</p>
         )}
+      />
+      <ExportReportsDialog
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        sections={sellerExportSections()}
+        periodLabel={exportPeriodLabel(period.year, period.month)}
+        generating={exporting}
+        error={exportError}
+        onGenerate={(sections) => { void generatePdf(sections); }}
       />
       <div key={tab} id={`seller-report-${tab}-panel`} role="tabpanel" aria-labelledby={titleId(tab)} tabIndex={0} className={panelEnter}>
         {!current ? <SellerReportPanelSkeleton tab={tab} /> : !current.report ? (

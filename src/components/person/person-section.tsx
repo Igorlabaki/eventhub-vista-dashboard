@@ -71,6 +71,7 @@ export function PersonSection({
       if (selectedPerson) {
         response = await updatePerson({
           personId: selectedPerson.id,
+          proposalId,
           data: {
             name: data.data.name,
             email: data.data.email,
@@ -107,7 +108,7 @@ export function PersonSection({
 
   const handleDelete = async (id: string) => {
     try {
-      await deletePerson(id);
+      await deletePerson(id, proposalId);
       await fetchPersons({ proposalId, type });
       setSelectedPerson(undefined);
       onCancelCreate();

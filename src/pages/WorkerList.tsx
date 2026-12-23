@@ -94,7 +94,7 @@ export default function WorkerListPage() {
   const handleConfirmDelete = async () => {
     if (!workerToDelete) return;
     try {
-      await deletePerson(workerToDelete.id);
+      await deletePerson(workerToDelete.id, proposalId || "");
       setWorkerList((prev) => prev.filter((g) => g.id !== workerToDelete.id));
       notifySuccess({ title: "Colaborador removido", description: `O colaborador "${workerToDelete.name}" foi removido com sucesso.` });
     } catch (error: unknown) {

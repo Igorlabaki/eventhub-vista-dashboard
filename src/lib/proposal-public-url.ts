@@ -90,3 +90,12 @@ export function usePublicProposalKey() {
   const { id, ref } = useParams();
   return ref ?? id ?? "";
 }
+
+export function publicProposalAccessKey(fallback?: string | null) {
+  if (typeof window === "undefined") return fallback ?? "";
+  const parts = window.location.pathname.split("/").filter(Boolean);
+  if (parts[0] === "proposal" && parts[1] && parts[1] !== "undefined") return parts[1];
+  const budget = parts.indexOf("orcamento");
+  if (budget >= 0 && parts[budget + 1]) return parts[budget + 1];
+  return fallback ?? "";
+}

@@ -13,7 +13,7 @@ export type TeamReportRow = {
   serviceCounts: Record<string, number>;
 };
 
-type TeamReportData = {
+export type TeamReportData = {
   availableServices: ReportService[];
   columns: ReportService[];
   period: { year: number; month: number | null };
@@ -28,9 +28,9 @@ type TeamUserDates = {
   pagination: Pagination;
 };
 
-export async function getTeamReport(filters: TeamReportFilters, page: number, signal: AbortSignal) {
+export async function getTeamReport(filters: TeamReportFilters, page: number, signal: AbortSignal, pageSize = 20) {
   const response = await api.get<ReportBlockResponse<TeamReportData>>("/venue/reports/team", {
-    params: { ...filters, page }, signal,
+    params: { ...filters, page, pageSize }, signal,
   });
   return response.data.data;
 }

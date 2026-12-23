@@ -46,7 +46,7 @@ export function ScheduleSection({
     try {
       let response;
       if (selectedSchedule) {
-        response = await updateSchedule(selectedSchedule.id, data);
+        response = await updateSchedule(selectedSchedule.id, proposalId, data);
         const { title, message } = handleBackendSuccess(response, "Cronograma atualizado com sucesso!");
         notifySuccess({
           title,
@@ -72,7 +72,7 @@ export function ScheduleSection({
 
   const handleDelete = async (id: string) => {
     try {
-      await deleteSchedule(id);
+      await deleteSchedule(id, proposalId);
       setSelectedSchedule(undefined);
       onCancelCreate();
       notifySuccess({

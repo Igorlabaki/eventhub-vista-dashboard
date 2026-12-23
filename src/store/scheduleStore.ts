@@ -16,8 +16,8 @@ interface ScheduleStore {
   // Actions
   fetchSchedules: (proposalId: string) => Promise<void>;
   createSchedule: (data: CreateScheduleDTO) => Promise<Schedule>;
-  updateSchedule: (id: string, data: UpdateScheduleDTO) => Promise<Schedule>;
-  deleteSchedule: (id: string) => Promise<void>;
+  updateSchedule: (id: string, proposalId: string, data: UpdateScheduleDTO) => Promise<Schedule>;
+  deleteSchedule: (id: string, proposalId: string) => Promise<void>;
   setCurrentSchedule: (schedule: Schedule | null) => void;
   clearError: () => void;
 }
@@ -56,10 +56,10 @@ export const useScheduleStore = create<ScheduleStore>((set, get) => ({
     }
   },
 
-  updateSchedule: async (id: string, data: UpdateScheduleDTO) => {
+  updateSchedule: async (id: string, proposalId: string, data: UpdateScheduleDTO) => {
     set({ isLoading: true, error: null });
     try {
-      const response = await scheduleService.updateSchedule(id, data);
+      const response = await scheduleService.updateSchedule(id, proposalId, data);
       set((state) => ({
         schedules: state.schedules.map((schedule) =>
           schedule.id === id ? response.data : schedule
@@ -73,10 +73,10 @@ export const useScheduleStore = create<ScheduleStore>((set, get) => ({
     }
   },
 
-  deleteSchedule: async (id: string) => {
+  deleteSchedule: async (id: string, proposalId: string) => {
     set({ isLoading: true, error: null });
     try {
-      await scheduleService.deleteSchedule(id);
+      await scheduleService.deleteSchedule(id, proposalId);
       set((state) => ({
         schedules: state.schedules.filter((schedule) => schedule.id !== id),
         isLoading: false,

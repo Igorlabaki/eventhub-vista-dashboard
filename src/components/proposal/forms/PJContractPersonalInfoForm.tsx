@@ -8,6 +8,7 @@ import { ContractPublicField } from "./ContractPublicField";
 import { AddressFields } from "@/components/address/AddressFields";
 import { cepDigits, normalizeUf } from "@/lib/cep-lookup";
 import { PublicContractFormCard } from "./PublicContractFormCard";
+import { publicProposalAccessKey } from "@/lib/proposal-public-url";
 
 const LEAD = "Informe os dados de quem assina este contrato.";
 
@@ -56,7 +57,7 @@ export default function PJContractPersonalInfoForm({ surface }: { surface: Publi
     setSubmitting(true);
     try {
       const dataToUpdate = {
-        proposalId: currentProposal?.id,
+        proposalId: publicProposalAccessKey(currentProposal?.id),
         data: {
           email: emailResult.email,
           completeCompanyName: values.completeCompanyName,

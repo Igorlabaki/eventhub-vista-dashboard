@@ -96,7 +96,7 @@ export default function GuestListPage() {
   const handleConfirmDelete = async () => {
     if (!guestToDelete) return;
     try {
-      await deletePerson(guestToDelete.id);
+      await deletePerson(guestToDelete.id, proposalId || "");
       setGuestList((prev) => prev.filter((g) => g.id !== guestToDelete.id));
       notifySuccess({ title: "Convidado removido", description: `O convidado "${guestToDelete.name}" foi removido com sucesso.` });
     } catch (error: unknown) {

@@ -360,7 +360,7 @@ export function ArchiveDialog({ venueId, offer, onClose }: { venueId: string; of
         </div>}
         {message && <p role="status" className="text-sm">{message}</p>}
         <div className="flex flex-wrap gap-2">
-          <Button disabled={confirmDisabled} onClick={() => void save()}>{busy ? "Guardando…" : step === "new" ? "Criar e adicionar" : succeeded ? "Tentar novamente" : "Adicionar aqui"}</Button>
+          <Button disabled={confirmDisabled} onClick={() => void save()}>{busy ? "Guardando…" : step === "new" ? "Criar e adicionar" : succeeded ? "Tentar novamente" : "Salvar"}</Button>
           {hasCollision && <Button variant="outline" disabled={confirmDisabled} onClick={() => void save(true)}>Manter ambos</Button>}
           {succeeded > 0 && savedFolder !== undefined && <Button variant="outline" asChild>
             <Link onClick={onClose} to={documentationPage(venueId, savedFolder)}>Abrir pasta</Link>
