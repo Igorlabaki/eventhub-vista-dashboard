@@ -265,6 +265,7 @@ export interface UpdateProposalPersonalInfoDTO {
 
 export interface UpdateProposalPerDayDTO {
   proposalId: string;
+  expectedUpdatedAt?: string;
   data: {
     completeClientName: string;
     completeCompanyName?: string;
@@ -299,6 +300,7 @@ export interface ProposalPriceDecision {
 
 export interface UpdateProposalPerPersonDTO {
   proposalId: string;
+  expectedUpdatedAt?: string;
   data: ProposalDateInput & {
     priceDecision?: ProposalPriceDecision;
     serviceMenus?: Record<string, import("@/types/service").ServiceMenu>;

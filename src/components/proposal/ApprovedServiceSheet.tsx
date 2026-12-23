@@ -3,7 +3,7 @@ import type { Proposal } from "@/types/proposal";
 import { wallClockDateTimeBr } from "@/lib/wall-clock-datetime";
 
 export function ApprovedServiceSheet({ proposal }: { proposal: Proposal }) {
-  const lines = (proposal.proposalServices ?? []).filter((line) => line.menu?.length);
+  const lines = (proposal.proposalServices ?? []).filter((line) => line.menu?.some((section) => section.items.length));
   if (!proposal.approved || !lines.length) return null;
 
   return (
@@ -26,12 +26,12 @@ export function ApprovedServiceSheet({ proposal }: { proposal: Proposal }) {
         <article key={line.id} className="border-t py-3">
           <h3 className="font-semibold">{line.serviceName ?? line.service?.name ?? "Serviço"}</h3>
           {line.pricingType === "PER_PERSON" && <p>{line.quantity} pessoas atendidas</p>}
-          {line.menu?.map((section, index) => (
-            <section key={index} className="mt-2">
+          {line.menu?.filter((section) => section.items.length).map((section, index) => (
+            <section key={section.id ?? index} className="mt-2">
               <h4 className="text-sm font-semibold">{section.name}</h4>
               <ul className="list-disc pl-5">
                 {section.items.map((item, position) => (
-                  <li key={position}>{item.name}{item.description && <span> — {item.description}</span>}</li>
+                  <li key={item.id ?? position}>{item.name}{item.description && <span> — {item.description}</span>}</li>
                 ))}
               </ul>
             </section>

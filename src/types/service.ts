@@ -7,18 +7,28 @@ export type ServiceAddOn = {
     quantity: number;
 };
 
-export type ServiceMenu = Array<{
+export type ServiceMenuItem = {
+    id?: string;
     name: string;
-    items: Array<{ name: string; description?: string }>;
+    description?: string;
+    photoArtworkId?: string;
+};
+
+export type ServiceMenu = Array<{
+    id?: string;
+    name: string;
+    items: ServiceMenuItem[];
 }>;
 
 export interface Service {
     id: string;
+    version?: string;
     name: string;
     price: number;
     pricingType?: ServicePricingType;
     description?: string | null;
     imageUrl?: string | null;
+    photoId?: string | null;
     menu?: ServiceMenu | null;
     gallery?: ServiceArtwork[] | null;
     venueId: string;
@@ -47,6 +57,7 @@ export interface CreateServiceDTO {
 
 export interface UpdateServiceDTO {
     serviceId: string;
+    expectedVersion?: string;
     file?: File;
     data: {
         name?: string;

@@ -10,9 +10,8 @@ import { Label } from "@/components/ui/label";
 import { handleBackendError } from "@/lib/error-handler";
 import { proposalOptionsService, type OptionEditorState, type ProposalOptionDraft } from "@/services/proposal-options.service";
 import { DashboardServiceChoices, type DashboardServiceChoice } from "./DashboardServiceChoices";
-import { ServiceMenuEditor } from "@/components/service/ServiceMenuEditor";
+import { ProposalServiceMenu } from "./ProposalServiceMenu";
 import { ServiceAddOnsEditor } from "@/components/service/ServiceAddOnsEditor";
-import { ServiceArtworkEditor } from "@/components/service/ServiceArtworkEditor";
 import { GuestExemptionField, HalfGuestField, guestSplitError } from "./GuestExemptionField";
 import { ExtraHourCourtesyField, extraHourCourtesyError } from "./ExtraHourCourtesyField";
 import { NegotiatedPriceField, negotiatedPriceCents } from "./NegotiatedPriceField";
@@ -344,22 +343,27 @@ export function ProposalOptionEditor({ proposalId, venueId, pricingModel, rental
                 );
               })}
               {services.filter((service) => option.serviceIds.includes(service.id)).map((service) => (
-                <details key={service.id} className="rounded-md border p-3">
-                  <summary className="cursor-pointer text-sm font-medium">Personalizar cardápio de {service.name}</summary>
+                <article key={service.id} className="space-y-3 rounded-lg border p-3">
+                  <h4 className="text-sm font-semibold">{service.name}</h4>
+                  <ProposalServiceMenu serviceName={service.name} optionName={option.name || "em edição"}
+                      venueId={venueId} proposalId={proposalId}
+                      value={{ menu: option.serviceMenus?.[service.id] ?? service.menu ?? [],
+                        gallery: option.serviceGalleries?.[service.id] ?? service.gallery ?? [] }}
+                      catalog={{ menu: service.menu ?? [], gallery: service.gallery ?? [] }}
+                      onApply={({ menu, gallery }) => update({
+                        serviceMenus: { ...option.serviceMenus, [service.id]: menu },
+                        serviceGalleries: { ...option.serviceGalleries, [service.id]: gallery },
+                      })}
+                      onBusy={(active) => setArtworkUploads((current) => ({ ...current, [`${activeId}:${service.id}`]: active }))} />
+                  <details>
+                    <summary className="cursor-pointer text-sm text-muted-foreground">Adicionais</summary>
                   <div className="mt-3">
-                    <ServiceMenuEditor
-                      value={option.serviceMenus?.[service.id] ?? service.menu ?? []}
-                      onChange={(menu) => update({ serviceMenus: { ...option.serviceMenus, [service.id]: menu } })}
-                    />
                     <ServiceAddOnsEditor guestCount={option.guestNumber}
                       value={option.serviceAddOns?.[service.id] ?? []}
                       onChange={(items) => update({ serviceAddOns: { ...option.serviceAddOns, [service.id]: items } })} />
-                    <ServiceArtworkEditor venueId={venueId} proposalId={proposalId}
-                      value={option.serviceGalleries?.[service.id] ?? service.gallery ?? []}
-                      onChange={(gallery) => update({ serviceGalleries: { ...option.serviceGalleries, [service.id]: gallery } })}
-                      onBusy={(active) => setArtworkUploads((current) => ({ ...current, [`${activeId}:${service.id}`]: active }))} />
                   </div>
-                </details>
+                  </details>
+                </article>
               ))}
             </div>
           </div>

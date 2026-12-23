@@ -2,7 +2,8 @@ import { ErrorFeedback } from "@/components/ui/error-feedback";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ServiceArtworkGallery } from "@/components/service/ServiceArtworkGallery";
+import { ServiceArtworkGallery, ServiceMenuPhoto } from "@/components/service/ServiceArtworkGallery";
+import { ServiceMenuContent } from "./forms/PublicServiceDetail";
 import { proposalServiceRevisionService } from "@/services/proposal-service-revision.service";
 import { notifySuccess } from "@/lib/user-feedback";
 import { formatCurrency } from "@/lib/utils";
@@ -50,12 +51,8 @@ export function PublicServiceRevision({ proposalKey, revisionId, proposalPath }:
             {line.pricingType === "PER_PERSON" && <p className="text-sm">
               {line.quantity} atendidos · {line.halfQuantity ?? 0} meias · {line.courtesyQuantity ?? 0} cortesias
             </p>}
-            {line.menu?.map((section, index) => <section key={index}>
-              <h3 className="font-medium">{section.name}</h3>
-              <ul className="list-disc pl-5">{section.items.map((item, position) => <li key={position}>
-                {item.name}{item.description && ` · ${item.description}`}
-              </li>)}</ul>
-            </section>)}
+            <ServiceMenuContent menu={line.menu} renderImage={(artworkId) => <ServiceMenuPhoto artworkId={artworkId}
+              items={line.gallery ?? []} venueId={data.venueId} proposalKey={proposalKey} revisionId={revisionId} />} />
             {!!previous?.menu?.length && <details className="text-sm">
               <summary className="cursor-pointer">Cardápio aprovado anteriormente</summary>
               {previous.menu.map((section, index) => <p key={index}>
@@ -65,7 +62,7 @@ export function PublicServiceRevision({ proposalKey, revisionId, proposalPath }:
             {line.addOns?.map((item, index) => <p key={index} className="text-sm">
               {item.name} · {item.quantity} × {formatCurrency(item.unitPriceCents / 100)}
             </p>)}
-            {!!line.gallery?.length && <ServiceArtworkGallery items={line.gallery} venueId={data.venueId}
+            {!!line.gallery?.length && <ServiceArtworkGallery items={line.gallery} menu={line.menu} venueId={data.venueId}
               proposalKey={proposalKey} revisionId={revisionId} />}
           </article>;
         })}

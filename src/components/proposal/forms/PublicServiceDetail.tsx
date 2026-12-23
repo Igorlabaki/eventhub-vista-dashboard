@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type TouchEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type TouchEvent } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { amenityVideoEmbedUrl } from "@/lib/amenity-video";
@@ -15,6 +15,7 @@ type PublicServiceDetailProps = {
 
 type PublicServiceDetailDialogProps = PublicServiceDetailProps & {
   menu?: ServiceMenu | null;
+  menuImage?: (artworkId: string) => ReactNode;
   artwork?: ReactNode;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -35,6 +36,49 @@ function photoClass(index: number, total: number) {
   return "aspect-square w-full rounded-md object-cover";
 }
 
+export function hasServiceMenu(menu: ServiceMenu | null | undefined) {
+  return !!menu?.some((section) => section.items.length);
+}
+
+export function ServiceMenuContent({ menu, renderImage }: {
+  menu?: ServiceMenu | null;
+  renderImage?: (artworkId: string) => ReactNode;
+}) {
+  const base = useId();
+  const headings = useRef(new Map<string, HTMLHeadingElement>());
+  const sections = menu?.filter((section) => section.items.length) ?? [];
+  return <>
+    {sections.length > 1 && <nav aria-label="Seções do cardápio" className="flex flex-wrap gap-2">
+      {sections.map((section, index) => {
+        const id = `${base}-${index}`;
+        return <button type="button" key={section.id ?? id} onClick={() => {
+          const heading = headings.current.get(id);
+          heading?.focus({ preventScroll: true });
+          heading?.scrollIntoView({ block: "nearest" });
+        }} className="rounded-full border border-current px-3 py-1.5 text-xs font-medium">
+          {section.name}
+        </button>;
+      })}
+    </nav>}
+    {sections.map((section, index) => {
+      const id = `${base}-${index}`;
+      return <section key={section.id ?? id} className="space-y-2 border-t pt-3">
+        <h3 ref={(element) => {
+          if (element) headings.current.set(id, element);
+          else headings.current.delete(id);
+        }} tabIndex={-1} className="font-semibold">{section.name}</h3>
+        <ul className="grid gap-2 sm:grid-cols-2">
+          {section.items.map((item, position) => <li key={item.id ?? position} className="min-w-0 rounded-lg border p-2">
+            {item.photoArtworkId && renderImage?.(item.photoArtworkId)}
+            <span className="break-words text-sm font-medium">{item.name}</span>
+            {item.description && <p className="break-words text-sm opacity-80">{item.description}</p>}
+          </li>)}
+        </ul>
+      </section>;
+    })}
+  </>;
+}
+
 export function PublicServiceDetailDialog({
   open,
   onOpenChange,
@@ -43,6 +87,7 @@ export function PublicServiceDetailDialog({
   imageUrl,
   images,
   menu,
+  menuImage,
   artwork,
   videoUrl,
   surfaceStyle,
@@ -54,6 +99,7 @@ export function PublicServiceDetailDialog({
   const embedUrl = amenityVideoEmbedUrl(videoUrl);
   const navigable = Boolean(onPrevious || onNext);
   const contentRef = useRef<HTMLDivElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
 
   useEffect(() => {
@@ -95,6 +141,12 @@ export function PublicServiceDetailDialog({
           navigable && "w-[calc(100%-6.5rem)]",
         )}
         style={{ color: surfaceStyle?.color }}
+        onOpenAutoFocus={() => { opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null; }}
+        onCloseAutoFocus={(event) => {
+          if (!opener.current?.isConnected) return;
+          event.preventDefault();
+          opener.current.focus();
+        }}
         onKeyDown={navigable ? handleKeyDown : undefined}
         onTouchStart={navigable ? handleTouchStart : undefined}
         onTouchEnd={navigable ? handleTouchEnd : undefined}
@@ -127,19 +179,6 @@ export function PublicServiceDetailDialog({
           style={surfaceStyle}
         >
           <DialogTitle className="pr-6">{name}</DialogTitle>
-          {menu?.map((section, index) => (
-            <section key={index} className="space-y-2">
-              <h3 className="font-semibold">{section.name}</h3>
-              <ul className="space-y-2">
-                {section.items.map((item, position) => (
-                  <li key={position}>
-                    <span className="text-sm font-medium">{item.name}</span>
-                    {item.description && <p className="text-sm opacity-80">{item.description}</p>}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
           {photos.length > 0 ? (
             <div className="grid grid-cols-2 gap-2">
               {photos.map((photo, index) => (
@@ -154,6 +193,7 @@ export function PublicServiceDetailDialog({
           ) : (
             <DialogDescription className="sr-only">Detalhes de {name}.</DialogDescription>
           )}
+          <ServiceMenuContent menu={menu} renderImage={menuImage} />
           {artwork}
           {embedUrl ? (
             <div className="aspect-video w-full overflow-hidden rounded-md">

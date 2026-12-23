@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ServiceMenuEditor } from "@/components/service/ServiceMenuEditor";
+import { menuValidationMessage, removeUnavailableMenuPhotos, ServiceMenuEditor } from "@/components/service/ServiceMenuEditor";
 import { ServiceAddOnsEditor } from "@/components/service/ServiceAddOnsEditor";
 import { ServiceArtworkEditor } from "@/components/service/ServiceArtworkEditor";
 import { proposalServiceRevisionService, type ServiceRevisionInput } from "@/services/proposal-service-revision.service";
@@ -19,6 +19,7 @@ export function ServiceRevisionEditor({ proposal, publicPath, onlyServiceId, sho
 }) {
   const [input, setInput] = useState<ServiceRevisionInput>({});
   const [uploads, setUploads] = useState<Record<string, boolean>>({});
+  const [menuError, setMenuError] = useState("");
   const [expectedUpdatedAt, setExpectedUpdatedAt] = useState(() => new Date(proposal.updatedAt).toISOString());
   const publish = useMutation({
     mutationFn: () => proposalServiceRevisionService.publish(proposal.id, input, expectedUpdatedAt),
@@ -66,17 +67,33 @@ export function ServiceRevisionEditor({ proposal, publicPath, onlyServiceId, sho
                 onChange={(e) => changeAttendance(attended, Number(e.target.value))} /></label>
             </div>}
             {blocks.menu && <ServiceMenuEditor value={input.serviceMenus?.[id] ?? line.menu ?? []}
-              onChange={(menu) => setInput((current) => ({ ...current, serviceMenus: { ...current.serviceMenus, [id]: menu } }))} />}
+              gallery={input.serviceGalleries?.[id] ?? line.gallery ?? []} eventOnly
+              onChange={(menu) => {
+                setMenuError("");
+                setInput((current) => ({ ...current, serviceMenus: { ...current.serviceMenus, [id]: menu } }));
+              }} />}
             {blocks.addOns && <ServiceAddOnsEditor value={input.serviceAddOns?.[id] ?? line.addOns ?? []} guestCount={proposal.guestNumber}
               onChange={(items) => setInput((current) => ({ ...current, serviceAddOns: { ...current.serviceAddOns, [id]: items } }))} />}
             {blocks.gallery && <ServiceArtworkEditor value={input.serviceGalleries?.[id] ?? line.gallery ?? []} venueId={proposal.venueId} proposalId={proposal.id}
-              onChange={(items) => setInput((current) => ({ ...current, serviceGalleries: { ...current.serviceGalleries, [id]: items } }))}
+              onChange={(items) => setInput((current) => ({
+                ...current,
+                serviceGalleries: { ...current.serviceGalleries, [id]: items },
+                serviceMenus: {
+                  ...current.serviceMenus,
+                  [id]: removeUnavailableMenuPhotos(current.serviceMenus?.[id] ?? line.menu ?? [], items),
+                },
+              }))}
               onBusy={(busy) => setUploads((current) => ({ ...current, [id]: busy }))} />}
           </div>
         </details>;
       })}
       {showPublish && <Button type="button" disabled={!hasChanges || publish.isPending || Object.values(uploads).some(Boolean)}
-        onClick={() => publish.mutate()}>Gerar link da revisão</Button>}
+        onClick={() => {
+          const invalid = Object.values(input.serviceMenus ?? {}).map(menuValidationMessage).find(Boolean);
+          if (invalid) setMenuError(invalid);
+          else publish.mutate();
+        }}>Gerar link da revisão</Button>}
+      {menuError && <p role="alert" className="text-sm text-destructive">{menuError}</p>}
       {publish.isError && <ErrorFeedback error={publish.error} fallback="Não foi possível gerar a revisão." />}
       {link && <label className="block text-sm">Link para aprovação<Input readOnly value={link} onFocus={(e) => e.target.select()} /></label>}
     </div>

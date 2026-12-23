@@ -11,6 +11,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { ContactForm } from "@/components/contact/contact-form";
 import { PreparationDetailBody, PreparationGeneral } from "@/components/proposal/PreparationPanels";
 import { ServiceRevisionEditor } from "@/components/proposal/ServiceRevisionEditor";
+import { ServiceMenuContent, hasServiceMenu } from "@/components/proposal/forms/PublicServiceDetail";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { preparationEntryPath } from "@/lib/event-preparation-nav";
 import { proposalClientPath } from "@/lib/proposal-public-url";
@@ -256,6 +257,13 @@ function PreparationServiceDetail({ id, serviceId }: { id?: string; serviceId?: 
         onSave={(dateEventId) => void writeTeam("save", [dateEventId], selected[dateEventId])}
         onConfirmGroup={(dateEventIds, contactIds) => void writeTeam("confirm", dateEventIds, contactIds)}
       />
+      {(() => {
+        const line = proposal.proposalServices?.find((item) => item.serviceId === serviceId);
+        return hasServiceMenu(line?.menu) ? <section className="rounded-lg border bg-card p-4" aria-label="Cardápio contratado">
+          <h2 className="mb-3 text-lg font-semibold">Cardápio contratado</h2>
+          <ServiceMenuContent menu={line?.menu} />
+        </section> : null;
+      })()}
       <ServiceRevisionEditor proposal={proposal} publicPath={publicPath} onlyServiceId={serviceId} />
     </div>
     <Dialog open={creating} onOpenChange={setCreating}>

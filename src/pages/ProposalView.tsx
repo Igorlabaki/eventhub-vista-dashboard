@@ -34,8 +34,8 @@ import { venueSocialIcons } from "@/lib/venue-social-icons";
 import { EVENTHUB_TAB_TITLE, venueTabTitle } from "@/lib/venue-tab-title";
 import { applyVenueTabIcon } from "@/lib/venue-tab-icon";
 import { EventHubMark } from "@/components/EventHubMark";
-import { PublicServiceDetailDialog } from "@/components/proposal/forms/PublicServiceDetail";
-import { ServiceArtworkGallery } from "@/components/service/ServiceArtworkGallery";
+import { hasServiceMenu, PublicServiceDetailDialog } from "@/components/proposal/forms/PublicServiceDetail";
+import { ServiceArtworkGallery, ServiceMenuPhoto } from "@/components/service/ServiceArtworkGallery";
 import { PublicServiceRevision } from "@/components/proposal/PublicServiceRevision";
 import { hasAmenityDetail, stepIndex } from "@/lib/amenity-video";
 import { RecalculateProposalDialog } from "@/components/proposal/RecalculateProposalDialog";
@@ -1154,6 +1154,7 @@ function ProposalViewBody({ preview }: ProposalViewProps) {
                   const detailText = service.service?.description?.trim() || "";
                   const menu = service.menu;
                   const gallery = service.gallery;
+                  const menuAvailable = hasServiceMenu(menu);
                   const minPeople = service.service?.rpaRequired ? service.service.rpaMinPeople : undefined;
                   const requiredText = !minPeople
                     ? ""
@@ -1171,13 +1172,13 @@ function ProposalViewBody({ preview }: ProposalViewProps) {
                     <li key={service.id} className="flex items-start gap-3">
                       <CircleCheck className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
                       <span className="min-w-0">
-                        <span className="flex items-center gap-1">
+                        <span className="flex flex-wrap items-center gap-x-3">
                           <span>{name}</span>
-                          {(detailImage || detailText || !!menu?.length || !!gallery?.length) && (
+                          {(detailImage || detailText || menuAvailable || gallery?.some((art) => art.isPublic)) && (
                             <button
                               type="button"
-                              className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full before:absolute before:-inset-2.5 before:content-[''] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                              aria-label={`Ver detalhes de ${name}`}
+                              className="inline-flex min-h-10 items-center rounded-full px-2 text-sm font-semibold underline underline-offset-4 hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
+                              aria-label={`${menuAvailable ? "Ver cardápio" : "Ver detalhes"} de ${name}`}
                               onClick={() => {
                                 setServiceDetail({
                                   name,
@@ -1189,8 +1190,7 @@ function ProposalViewBody({ preview }: ProposalViewProps) {
                                 setServiceDetailOpen(true);
                               }}
                             >
-                              {menu?.length ? <span className="whitespace-nowrap text-xs underline">Ver cardápio</span>
-                                : <HelpCircle className="h-4 w-4" aria-hidden="true" />}
+                              {menuAvailable ? "Ver cardápio" : "Ver detalhes"}
                             </button>
                           )}
                         </span>
@@ -1211,9 +1211,12 @@ function ProposalViewBody({ preview }: ProposalViewProps) {
                 description={serviceDetail?.description}
                 imageUrl={serviceDetail?.imageUrl}
                 menu={serviceDetail?.menu}
+                menuImage={serviceDetail?.gallery ? (artworkId) => <ServiceMenuPhoto artworkId={artworkId}
+                  items={serviceDetail.gallery ?? []} venueId={currentProposal.venueId}
+                  proposalKey={currentProposal.publicCode ?? currentProposal.id} editorProposalId={preview ? currentProposal.id : undefined} /> : undefined}
                 artwork={serviceDetail?.gallery && <ServiceArtworkGallery items={serviceDetail.gallery}
                   venueId={currentProposal.venueId} proposalKey={currentProposal.publicCode ?? currentProposal.id}
-                  editorProposalId={preview ? currentProposal.id : undefined} />}
+                  editorProposalId={preview ? currentProposal.id : undefined} menu={serviceDetail.menu} />}
                 surfaceStyle={cardStyle}
               />
             </section>

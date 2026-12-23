@@ -1,9 +1,8 @@
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import { chosenServiceHours, explicitStayHours, sameDayEventHours, serviceHourFieldError } from "@/lib/event-duration";
 import { DashboardServiceChoices, ServiceChoicesSkeleton } from "@/components/proposal/DashboardServiceChoices";
-import { ServiceMenuEditor } from "@/components/service/ServiceMenuEditor";
+import { ProposalServiceMenu } from "@/components/proposal/ProposalServiceMenu";
 import { ServiceAddOnsEditor } from "@/components/service/ServiceAddOnsEditor";
-import { ServiceArtworkEditor } from "@/components/service/ServiceArtworkEditor";
 import type { ServiceAddOn, ServiceArtwork, ServiceMenu } from "@/types/service";
 import { requiredServiceIds } from "@/lib/required-service-ids";
 import { useForm } from "react-hook-form";
@@ -387,6 +386,7 @@ export default function ProposalEdit() {
     try {
       const response = await updateProposalPerPerson({
         proposalId: data.proposalId,
+        expectedUpdatedAt: currentProposal?.updatedAt ? new Date(currentProposal.updatedAt).toISOString() : undefined,
         data: {
           completeClientName: data.data.completeClientName,
           completeCompanyName: data.data.completeCompanyName,
@@ -412,10 +412,10 @@ export default function ProposalEdit() {
           serviceIds: data.data.serviceIds,
           serviceHours,
           ...(courtesy.serviceCourtesy.length > 0 ? { serviceCourtesy: courtesy.serviceCourtesy } : {}),
-          ...(Object.keys(serviceMenus).length ? { serviceMenus } : {}),
+          ...(Object.keys(serviceMenus).length ? { serviceMenus: Object.fromEntries(Object.entries(serviceMenus).filter(([serviceId]) => data.data.serviceIds.includes(serviceId))) } : {}),
           ...(Object.keys(attendanceEdits).length ? { serviceAttendance } : {}),
           ...(Object.keys(addOnEdits).length ? { serviceAddOns } : {}),
-          ...(Object.keys(galleryEdits).length ? { serviceGalleries: galleryEdits } : {}),
+          ...(Object.keys(galleryEdits).length ? { serviceGalleries: Object.fromEntries(Object.entries(galleryEdits).filter(([serviceId]) => data.data.serviceIds.includes(serviceId))) } : {}),
           type: data.data.type,
           eventCategory: eventCategoryForPayload(data.data.type, data.data.eventCategory),
           trafficSource: data.data.trafficSource,
@@ -841,6 +841,11 @@ export default function ProposalEdit() {
                       const current = form.getValues("data.serviceIds");
                       if (checked) {
                         form.setValue("data.serviceIds", [...current, serviceId]);
+                        if (!currentProposal.proposalServices?.some((line) => line.serviceId === serviceId) && !isBarter) {
+                          const catalog = services?.find((service) => service.id === serviceId);
+                          setServiceMenus((edits) => ({ ...edits, [serviceId]: catalog?.menu ?? [] }));
+                          setGalleryEdits((edits) => ({ ...edits, [serviceId]: catalog?.gallery ?? [] }));
+                        }
                         return;
                       }
                       form.setValue("data.serviceIds", current.filter((id) => id !== serviceId));
@@ -855,6 +860,10 @@ export default function ProposalEdit() {
                         return next;
                       });
                       setServiceCourtesyInput((currentCourtesy) => withoutKey(currentCourtesy, serviceId));
+                      setServiceMenus((edits) => withoutKey(edits, serviceId));
+                      setGalleryEdits((edits) => withoutKey(edits, serviceId));
+                      setAttendanceEdits((edits) => withoutKey(edits, serviceId));
+                      setAddOnEdits((edits) => withoutKey(edits, serviceId));
                     }}
                     onHoursChange={(serviceId, value) => {
                       setServiceHoursInput((currentHours) => ({ ...currentHours, [serviceId]: value }));
@@ -870,8 +879,19 @@ export default function ProposalEdit() {
                 (services ?? []).filter((service) => selectedServiceIds.includes(service.id)).map((service) => {
                   const saved = currentProposal.proposalServices?.find((line) => line.serviceId === service.id);
                   const attendance = serviceAttendance.find((entry) => entry.serviceId === service.id);
-                  return <details key={service.id} className="rounded-md border p-3">
-                    <summary className="cursor-pointer text-sm font-medium">Personalizar {service.name}</summary>
+                  return <article key={service.id} className="space-y-3 rounded-lg border p-3">
+                    <h4 className="text-sm font-semibold">{service.name}</h4>
+                    <ProposalServiceMenu serviceName={service.name} venueId={currentProposal.venueId} proposalId={currentProposal.id}
+                        value={{ menu: serviceMenus[service.id] ?? saved?.menu ?? service.menu ?? [],
+                          gallery: galleryEdits[service.id] ?? saved?.gallery ?? service.gallery ?? [] }}
+                        catalog={{ menu: service.menu ?? [], gallery: service.gallery ?? [] }}
+                        onApply={({ menu, gallery }) => {
+                          setServiceMenus((current) => ({ ...current, [service.id]: menu }));
+                          setGalleryEdits((current) => ({ ...current, [service.id]: gallery }));
+                        }}
+                        onBusy={(active) => setArtworkUploads((current) => ({ ...current, [service.id]: active }))} />
+                    <details>
+                      <summary className="cursor-pointer text-sm text-muted-foreground">Atendimento e adicionais</summary>
                     <div className="mt-3 space-y-3">
                       {service.pricingType === "PER_PERSON" && <div className="grid gap-2 sm:grid-cols-2">
                         <label>Pessoas atendidas
@@ -888,17 +908,12 @@ export default function ProposalEdit() {
                             }))} />
                         </label>
                       </div>}
-                      <ServiceMenuEditor value={serviceMenus[service.id] ?? saved?.menu ?? service.menu ?? []}
-                        onChange={(menu) => setServiceMenus((current) => ({ ...current, [service.id]: menu }))} />
                       <ServiceAddOnsEditor guestCount={Number(guestNumberValue)}
                         value={serviceAddOns[service.id] ?? []}
                         onChange={(items) => setAddOnEdits((current) => ({ ...current, [service.id]: items }))} />
-                      <ServiceArtworkEditor venueId={currentProposal.venueId} proposalId={currentProposal.id}
-                        value={galleryEdits[service.id] ?? saved?.gallery ?? service.gallery ?? []}
-                        onChange={(gallery) => setGalleryEdits((current) => ({ ...current, [service.id]: gallery }))}
-                        onBusy={(active) => setArtworkUploads((current) => ({ ...current, [service.id]: active }))} />
                     </div>
-                  </details>;
+                    </details>
+                  </article>;
                 })}
 
               <ProposalQuoteSummary

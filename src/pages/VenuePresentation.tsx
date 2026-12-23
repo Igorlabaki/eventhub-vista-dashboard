@@ -5,8 +5,8 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { ArrowRight, Calendar, Check, CircleCheck, ClipboardList, Clock, HelpCircle, House, Info, MapPin } from "lucide-react";
 import { FaFacebook, FaGlobe, FaInstagram, FaTiktok, FaWhatsapp } from "react-icons/fa";
 import { ProposalTourVideo } from "@/components/proposal/ProposalTourVideo";
-import { PublicServiceDetailDialog } from "@/components/proposal/forms/PublicServiceDetail";
-import { ServiceArtworkGallery } from "@/components/service/ServiceArtworkGallery";
+import { hasServiceMenu, PublicServiceDetailDialog } from "@/components/proposal/forms/PublicServiceDetail";
+import { ServiceArtworkGallery, ServiceMenuPhoto } from "@/components/service/ServiceArtworkGallery";
 import { HouseSocialLinks, type HouseSocialLink } from "@/components/venue/HouseSocialLinks";
 import { hasAmenityDetail, stepIndex } from "@/lib/amenity-video";
 import { resolveTourVideo } from "@/lib/tour-video";
@@ -309,19 +309,20 @@ export default function VenuePresentation() {
                 {house.services.map((service) => {
                   const detailImage = service.imageUrl?.trim() || "";
                   const detailText = service.description?.trim() || "";
+                  const menuAvailable = hasServiceMenu(service.menu);
                   return (
                     <li key={service.id} className="flex items-start gap-3">
                       <CircleCheck className="mt-1 h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span className="flex min-w-0 items-center gap-1">
+                      <span className="flex min-w-0 flex-wrap items-center gap-x-3">
                         <span>{service.name}</span>
-                        {(detailImage || detailText || !!service.menu?.length || !!service.gallery?.length) && (
+                        {(detailImage || detailText || menuAvailable || service.gallery?.some((art) => art.isPublic)) && (
                           <button
                             type="button"
-                            className="relative inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full before:absolute before:-inset-2.5 before:content-[''] hover:bg-white/10"
-                            aria-label={`Ver detalhes de ${service.name}`}
+                            className="inline-flex min-h-10 items-center rounded-full px-2 text-sm font-semibold underline underline-offset-4 hover:bg-white/10"
+                            aria-label={`${menuAvailable ? "Ver cardápio" : "Ver detalhes"} de ${service.name}`}
                             onClick={() => setServiceDetail(service)}
                           >
-                            <HelpCircle className="h-4 w-4" aria-hidden="true" />
+                            {menuAvailable ? "Ver cardápio" : "Ver detalhes"}
                           </button>
                         )}
                       </span>
@@ -483,7 +484,9 @@ export default function VenuePresentation() {
         description={serviceDetail?.description}
         imageUrl={serviceDetail?.imageUrl}
         menu={serviceDetail?.menu}
-        artwork={serviceDetail?.gallery && id && <ServiceArtworkGallery items={serviceDetail.gallery} venueId={id} />}
+        menuImage={id && serviceDetail?.gallery ? (artworkId) => <ServiceMenuPhoto artworkId={artworkId}
+          items={serviceDetail.gallery ?? []} venueId={id} /> : undefined}
+        artwork={serviceDetail?.gallery && id && <ServiceArtworkGallery items={serviceDetail.gallery} venueId={id} menu={serviceDetail.menu} />}
         surfaceStyle={cardStyle}
       />
     </div>

@@ -1,14 +1,13 @@
 import { notifyError, notifySuccess } from "@/lib/user-feedback";
 import * as React from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type FieldErrors } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useState } from "react";
 import { useServiceStore } from "@/store/serviceStore";
-import { useToast } from "@/hooks/use-toast";
-import { handleBackendSuccess, handleBackendError } from "@/lib/error-handler";
+import { handleBackendSuccess } from "@/lib/error-handler";
 import { FormLayout } from "@/components/ui/form-layout";
 import {
   FormField,
@@ -26,7 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Service, ServiceArtwork, ServiceMenu, ServicePricingType } from "@/types/service";
-import { ServiceMenuEditor } from "./ServiceMenuEditor";
+import { identifyMenu, menuValidationMessage, removeUnavailableMenuPhotos, ServiceMenuEditor } from "./ServiceMenuEditor";
 import { ServiceArtworkEditor } from "./ServiceArtworkEditor";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -34,9 +33,15 @@ import { PhotoPicker, PickedVenuePhoto } from "@/components/venue-photo/PhotoPic
 import { useVenueStore } from "@/store/venueStore";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { Permissions } from "@/types/permissions";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useUserStore } from "@/store/userStore";
+import { venuePhotoService } from "@/services/venue-photo.service";
+import { PublicServiceDetailDialog } from "@/components/proposal/forms/PublicServiceDetail";
+import { ServiceArtworkGallery, ServiceMenuPhoto } from "./ServiceArtworkGallery";
 
 const formSchema = z.object({
-  name: z.string().min(1, "Nome é obrigatório"),
+  name: z.string().trim().min(1, "Nome é obrigatório"),
   price: z.string().min(1, "Preço é obrigatório"),
   pricingType: z.enum(["FIXED", "PER_HOUR", "PER_PERSON"]),
   description: z.string().max(500, "A descrição passa de 500 caracteres").optional(),
@@ -81,8 +86,32 @@ interface ServiceFormProps {
     rpaRequired: boolean;
     warnWhenTeamMissing: boolean;
     rpaMinPeople?: number | null;
-  }) => Promise<void>;
+  }) => Promise<boolean>;
   onCancel: () => void;
+}
+
+type Draft = {
+  source: string;
+  values: ServiceFormValues;
+  menu: ServiceMenu;
+  gallery: ServiceArtwork[];
+  photoId?: string;
+  removeImage: boolean;
+  step: number;
+};
+
+const steps = ["Dados", "Cardápio", "Mídia e prévia"];
+
+function readDraft(key: string): Draft | undefined {
+  if (!key) return;
+  try {
+    const raw = sessionStorage.getItem(key);
+    if (!raw) return;
+    const draft = JSON.parse(raw) as Draft;
+    if (draft.values && typeof draft.source === "string" && Array.isArray(draft.menu) && Array.isArray(draft.gallery)) return draft;
+  } catch {
+    return;
+  }
 }
 
 export function ServiceForm({ service, copy = false, onDuplicate, onSubmit, onCancel }: ServiceFormProps) {
@@ -93,15 +122,28 @@ export function ServiceForm({ service, copy = false, onDuplicate, onSubmit, onCa
   const [menu, setMenu] = useState<ServiceMenu>(service?.menu ?? []);
   const [gallery, setGallery] = useState<ServiceArtwork[]>(service?.gallery ?? []);
   const [uploadingArtwork, setUploadingArtwork] = useState(false);
+  const [step, setStep] = useState(0);
+  const [preview, setPreview] = useState(false);
+  const [confirmExit, setConfirmExit] = useState(false);
+  const [menuError, setMenuError] = useState("");
+  const [draftError, setDraftError] = useState("");
+  const [savedDraft, setSavedDraft] = useState<Draft>();
+  const stepRef = React.useRef<HTMLElement>(null);
+  const initialContent = React.useRef("");
   const { selectedVenue } = useVenueStore();
+  const userId = useUserStore((state) => state.user?.id);
   const { currentUserVenuePermission } = useUserVenuePermissionStore();
   const canUploadPhotos = currentUserVenuePermission?.permissions?.includes(Permissions.EDIT_VENUE_PHOTOS) ?? false;
   const { deleteService } = useServiceStore();
-  const { toast } = useToast();
+  const draftKey = userId && selectedVenue?.id
+    ? `eventhub:service-draft:${userId}:${selectedVenue.id}:${copy ? "copy-" : ""}${service?.id ?? "new"}` : "";
+  const draftSource = service?.version ?? JSON.stringify(service ? [service.name, service.price, service.pricingType, service.description,
+    service.rpaRequired, service.rpaMinPeople, service.warnWhenTeamMissing, service.photoId, service.menu, service.gallery] : "new");
 
   const serviceName = copy && service ? `${service.name} (cópia)` : service?.name ?? "";
   const form = useForm<ServiceFormValues>({
     resolver: zodResolver(formSchema),
+    shouldFocusError: false,
     defaultValues: {
       name: serviceName,
       price: service ? formatCurrency(service.price) : "",
@@ -125,9 +167,64 @@ export function ServiceForm({ service, copy = false, onDuplicate, onSubmit, onCa
     });
     setPicked([]);
     setRemoveImage(false);
-    setMenu(service?.menu ?? []);
+    const nextMenu = identifyMenu(service?.menu ?? [], copy);
+    initialContent.current = JSON.stringify([nextMenu, service?.gallery ?? []]);
+    setMenu(nextMenu);
     setGallery(service?.gallery ?? []);
-  }, [service, serviceName, copy, form]);
+    setStep(0);
+    setMenuError("");
+    setDraftError("");
+    setSavedDraft(readDraft(draftKey));
+  }, [service, serviceName, copy, form, draftKey]);
+
+  function updateGallery(next: ServiceArtwork[]) {
+    setGallery(next);
+    setMenu((current) => removeUnavailableMenuPhotos(current, next));
+  }
+
+  function persistDraft() {
+    if (!draftKey) return;
+    const draft: Draft = {
+      source: draftSource, values: form.getValues(), menu, gallery,
+      photoId: picked[0]?.id, removeImage, step,
+    };
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify(draft));
+      notifySuccess({ description: "Rascunho salvo nesta aba." });
+      onCancel();
+    } catch {
+      setDraftError("Não foi possível guardar o rascunho nesta aba.");
+    }
+  }
+
+  async function resumeDraft(draft: Draft) {
+    if (draft.source !== draftSource) {
+      setDraftError("O serviço mudou desde o rascunho. Confira a versão atual antes de substituir os dados.");
+      return;
+    }
+    form.reset(draft.values);
+    setMenu(identifyMenu(draft.menu));
+    setGallery(draft.gallery);
+    setRemoveImage(draft.removeImage);
+    setStep(steps[draft.step] ? draft.step : 0);
+    setSavedDraft(undefined);
+    if (draft.photoId && selectedVenue?.id) {
+      try {
+        const photos = (await venuePhotoService.list(selectedVenue.id)).data;
+        const cover = photos.find((photo) => photo.id === draft.photoId);
+        if (cover) setPicked([{ id: cover.id, url: cover.url, description: cover.description }]);
+        else setDraftError("A capa do rascunho não está mais disponível. Escolha outra foto.");
+      } catch {
+        setDraftError("Não foi possível recuperar a capa do rascunho.");
+      }
+    }
+  }
+
+  function showField(errors: FieldErrors<ServiceFormValues>) {
+    setStep(0);
+    const first = Object.keys(errors)[0] as keyof ServiceFormValues | undefined;
+    if (first) requestAnimationFrame(() => form.setFocus(first));
+  }
  
   const handleDelete = async () => {
     if (!service) return;
@@ -155,15 +252,22 @@ export function ServiceForm({ service, copy = false, onDuplicate, onSubmit, onCa
 
   const handleSubmit = async (values: ServiceFormValues) => {
     if (uploadingArtwork) return;
+    const error = menuValidationMessage(menu);
+    if (error) {
+      setStep(1);
+      setMenuError(error);
+      requestAnimationFrame(() => stepRef.current?.focus());
+      return;
+    }
     setIsSubmitting(true);
 
     try {
-      await onSubmit({
+      const saved = await onSubmit({
         name: values.name,
         price: parseCurrency(values.price),
         pricingType: values.pricingType,
         description: values.description?.trim() ? values.description.trim() : null,
-        menu,
+        menu: identifyMenu(menu),
         gallery,
         photoId: picked[0]?.id,
         removeImage,
@@ -171,27 +275,67 @@ export function ServiceForm({ service, copy = false, onDuplicate, onSubmit, onCa
         warnWhenTeamMissing: values.warnWhenTeamMissing,
         rpaMinPeople: values.rpaMinPeople ?? null,
       });
+      if (saved && draftKey) {
+        try { sessionStorage.removeItem(draftKey); } catch { /* gravação já concluída */ }
+      }
     } finally {
       setIsSubmitting(false);
     }
   };
+
+  const values = form.watch();
+  const image = picked[0]?.url ?? (removeImage ? undefined : service?.imageUrl);
+  const venueId = selectedVenue?.id;
+  function cancelEdit() {
+    if (isSubmitting || uploadingArtwork) return;
+    if (form.formState.isDirty || picked.length || removeImage || JSON.stringify([menu, gallery]) !== initialContent.current) {
+      setConfirmExit(true);
+    } else {
+      onCancel();
+    }
+  }
 
   return (
     <FormLayout
       form={form}
       title={copy ? "Duplicar serviço" : service ? "Editar serviço" : "Novo serviço"}
       onSubmit={handleSubmit}
-      onCancel={onCancel}
+      onInvalid={showField}
+      onCancel={cancelEdit}
       isSubmitting={isSubmitting || uploadingArtwork}
       isEditing={!!service && !copy}
+      submitLabel="Salvar no catálogo"
       onDelete={handleDelete}
       archive
-      footerActions={service && !copy && onDuplicate ? <button type="button" onClick={onDuplicate}
-        className="rounded-md border px-3 text-sm">Duplicar serviço</button> : undefined}
+      footerActions={<div className="flex flex-wrap gap-2">
+        {draftKey && <Button type="button" variant="ghost" disabled={isSubmitting || uploadingArtwork} onClick={persistDraft}>Salvar rascunho</Button>}
+        {service && !copy && onDuplicate && <Button type="button" variant="outline" disabled={isSubmitting || uploadingArtwork} onClick={onDuplicate}>Duplicar serviço</Button>}
+      </div>}
       entityName={service?.name}
       entityType="serviço"
       isDeleting={isDeleting}
     >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav aria-label="Etapas do cadastro" className="flex flex-wrap gap-2">
+          {steps.map((label, index) => <Button key={label} type="button" size="sm"
+            variant={step === index ? "default" : "outline"} aria-current={step === index ? "step" : undefined}
+            onClick={() => setStep(index)}>{index + 1}. {label}</Button>)}
+        </nav>
+        <Button type="button" variant="outline" onClick={() => setPreview(true)}>Ver como cliente</Button>
+      </div>
+      {savedDraft && <div className="flex flex-wrap items-center gap-2 rounded-lg border p-3 text-sm">
+        <span>Há um rascunho nesta aba.</span>
+        <Button type="button" size="sm" variant="outline" onClick={() => void resumeDraft(savedDraft)}>Retomar rascunho</Button>
+        <Button type="button" size="sm" variant="ghost" onClick={() => {
+          try { sessionStorage.removeItem(draftKey); } catch { /* armazenamento indisponível */ }
+          setSavedDraft(undefined);
+          setDraftError("");
+        }}>Descartar rascunho</Button>
+      </div>}
+      {draftError && <p role="alert" className="text-sm text-destructive">{draftError}</p>}
+      <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1fr)_15rem]">
+        <div className="min-w-0">
+          <section hidden={step !== 0} className="space-y-4" aria-label="Dados do serviço">
       <FormField
         control={form.control}
         name="name"
@@ -271,38 +415,6 @@ export function ServiceForm({ service, copy = false, onDuplicate, onSubmit, onCa
           </FormItem>
         )}
       />
-      <div>
-        <Label>Foto</Label>
-        {service?.imageUrl && !removeImage && picked.length === 0 && (
-          <img src={service.imageUrl} alt="" className="mt-2 h-24 w-40 rounded object-cover" />
-        )}
-        {selectedVenue?.id && (
-          <div className="mt-1">
-            <PhotoPicker
-              venueId={selectedVenue.id}
-              mode="single"
-              value={picked}
-              onChange={(photos) => {
-                setPicked(photos);
-                setRemoveImage(false);
-              }}
-              canUpload={canUploadPhotos}
-            />
-          </div>
-        )}
-        {service?.imageUrl && (
-          <button
-            type="button"
-            className="mt-2 text-sm text-gray-600 underline"
-            onClick={() => {
-              setRemoveImage((current) => !current);
-              setPicked([]);
-            }}
-          >
-            {removeImage ? "Manter a foto atual" : "Remover foto"}
-          </button>
-        )}
-      </div>
       <FormField
         control={form.control}
         name="rpaRequired"
@@ -324,19 +436,6 @@ export function ServiceForm({ service, copy = false, onDuplicate, onSubmit, onCa
           </FormItem>
         )}
       />
-      {menu.length === 0 && <div className="flex flex-wrap gap-2">
-        <button type="button" className="rounded-md border px-3 py-1 text-sm"
-          onClick={() => setMenu(["Entradas", "Pratos principais", "Sobremesas"].map((name) => ({ name, items: [] })))}>
-          Usar seções de buffet
-        </button>
-        <button type="button" className="rounded-md border px-3 py-1 text-sm"
-          onClick={() => setMenu(["Drinks", "Destilados", "Sem álcool"].map((name) => ({ name, items: [] })))}>
-          Usar seções de open bar
-        </button>
-      </div>}
-      <ServiceMenuEditor value={menu} onChange={setMenu} />
-      {selectedVenue?.id && <ServiceArtworkEditor venueId={selectedVenue.id} value={gallery}
-        onChange={setGallery} onBusy={setUploadingArtwork} />}
       {form.watch("rpaRequired") && (
         <FormField
           control={form.control}
@@ -377,6 +476,91 @@ export function ServiceForm({ service, copy = false, onDuplicate, onSubmit, onCa
           <FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl>
         </FormItem>
       )} />
+          </section>
+          <section ref={stepRef} tabIndex={-1} hidden={step !== 1} className="space-y-4" aria-label="Cardápio do serviço">
+      {menu.length === 0 && <div className="flex flex-wrap gap-2">
+        <button type="button" className="rounded-md border px-3 py-1 text-sm"
+          onClick={() => setMenu(["Entradas", "Pratos principais", "Sobremesas"].map((name) => ({ id: crypto.randomUUID(), name, items: [] })))}>
+          Usar seções de buffet
+        </button>
+        <button type="button" className="rounded-md border px-3 py-1 text-sm"
+          onClick={() => setMenu(["Drinks", "Destilados", "Sem álcool"].map((name) => ({ id: crypto.randomUUID(), name, items: [] })))}>
+          Usar seções de open bar
+        </button>
+      </div>}
+            <ServiceMenuEditor value={menu} gallery={gallery} disabled={uploadingArtwork}
+              renderPhoto={venueId ? (artworkId) => <ServiceMenuPhoto artworkId={artworkId} items={gallery} venueId={venueId}
+                editor className="h-12 w-12 shrink-0 rounded-md object-cover" /> : undefined}
+              onChange={(next) => { setMenu(next); setMenuError(""); }} />
+            {menuError && <p role="alert" className="text-sm text-destructive">{menuError}</p>}
+          </section>
+          <section hidden={step !== 2} className="space-y-4" aria-label="Mídia e prévia">
+      <div>
+        <Label>Foto de capa</Label>
+        {service?.imageUrl && !removeImage && picked.length === 0 && (
+          <img src={service.imageUrl} alt="" className="mt-2 h-24 w-40 rounded object-cover" />
+        )}
+        {selectedVenue?.id && (
+          <div className="mt-1">
+            <PhotoPicker
+              venueId={selectedVenue.id}
+              mode="single"
+              value={picked}
+              onChange={(photos) => {
+                setPicked(photos);
+                setRemoveImage(false);
+              }}
+              canUpload={canUploadPhotos}
+            />
+          </div>
+        )}
+        {service?.imageUrl && (
+          <button
+            type="button"
+            className="mt-2 text-sm text-gray-600 underline"
+            onClick={() => {
+              setRemoveImage((current) => !current);
+              setPicked([]);
+            }}
+          >
+            {removeImage ? "Manter a foto atual" : "Remover foto"}
+          </button>
+        )}
+      </div>
+            {venueId && <ServiceArtworkEditor venueId={venueId} value={gallery} onChange={updateGallery} onBusy={setUploadingArtwork} />}
+          </section>
+        </div>
+        <aside aria-label="Resumo do serviço" className="h-fit space-y-2 rounded-lg border bg-muted/20 p-4">
+          <h3 className="text-sm font-semibold">Resumo do serviço</h3>
+          {image && <img src={image} alt="" className="aspect-video w-full rounded-md object-cover" />}
+          <p className="break-words font-medium">{values.name?.trim() || "Serviço sem nome"}</p>
+          <p className="text-sm text-muted-foreground">
+            {values.price || "Preço a definir"}{values.pricingType === "PER_PERSON" ? " / pessoa" : values.pricingType === "PER_HOUR" ? " / hora" : ""}
+          </p>
+          <p className="text-sm text-muted-foreground">{menu.length} {menu.length === 1 ? "seção" : "seções"} · {menu.reduce((count, section) => count + section.items.length, 0)} itens</p>
+          <p className="text-sm text-muted-foreground">{gallery.filter((art) => art.isPublic).length} arquivos públicos</p>
+        </aside>
+      </div>
+      {step < steps.length - 1 && <Button type="button" variant="outline" onClick={() => setStep(step + 1)}>Continuar</Button>}
+      <PublicServiceDetailDialog open={preview} onOpenChange={setPreview} name={values.name?.trim() || "Serviço sem nome"}
+        description={values.description} imageUrl={image} menu={menu}
+        surfaceStyle={selectedVenue ? { color: selectedVenue.proposalTextColor, backgroundColor: selectedVenue.proposalSecondaryColor } : undefined}
+        menuImage={venueId ? (artworkId) => <ServiceMenuPhoto artworkId={artworkId} items={gallery.filter((art) => art.isPublic)}
+          venueId={venueId} editor /> : undefined}
+        artwork={venueId ? <ServiceArtworkGallery items={gallery} menu={menu} venueId={venueId} editor /> : undefined} />
+      <Dialog open={confirmExit} onOpenChange={setConfirmExit}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Sair da edição?</DialogTitle>
+            <DialogDescription>Você pode guardar as alterações como rascunho ou continuar editando.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2 sm:flex-wrap">
+            <Button type="button" variant="outline" onClick={() => setConfirmExit(false)}>Continuar editando</Button>
+            <Button type="button" variant="ghost" onClick={onCancel}>Sair sem aplicar</Button>
+            {draftKey && <Button type="button" onClick={persistDraft}>Salvar rascunho e sair</Button>}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </FormLayout>
   );
 }

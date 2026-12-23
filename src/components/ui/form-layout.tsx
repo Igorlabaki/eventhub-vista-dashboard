@@ -4,13 +4,14 @@ import { AsyncActionButton } from "@/components/AsyncActionButton";
 import { ArrowLeft } from "lucide-react";
 import { ConfirmDeleteDialog } from "@/components/ui/confirm-delete-dialog";
 import { Form } from "@/components/ui/form";
-import { UseFormReturn, FieldValues } from "react-hook-form";
+import { UseFormReturn, FieldValues, SubmitErrorHandler } from "react-hook-form";
 
 interface FormLayoutProps<T extends FieldValues = FieldValues> {
   title?: string;
   footerActions?: React.ReactNode;
   children: React.ReactNode;
   onSubmit: (values: T) => void | Promise<void>;
+  onInvalid?: SubmitErrorHandler<T>;
   onCancel?: () => void;
   submitLabel?: string;
   isSubmitting?: boolean;
@@ -32,6 +33,7 @@ export function FormLayout<T extends FieldValues = FieldValues>({
   footerActions,
   children,
   onSubmit,
+  onInvalid,
   onCancel,
   submitLabel,
   isSubmitting = false,
@@ -74,7 +76,7 @@ export function FormLayout<T extends FieldValues = FieldValues>({
         </div>
       )}
       <Form {...form}>
-        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} noValidate={Boolean(onInvalid)} className="space-y-4">
           {children}
           {!hideActions && (
             <div className="flex justify-end space-x-2">
@@ -91,7 +93,7 @@ export function FormLayout<T extends FieldValues = FieldValues>({
               {footerActions}
               {customSubmitButton || (
                 <AsyncActionButton
-                  onClick={form.handleSubmit(onSubmit)}
+                  onClick={form.handleSubmit(onSubmit, onInvalid)}
                   label={submitLabel || (isEditing ? "Atualizar" : "Criar")}
                   disabled={isSubmitting}
                 />

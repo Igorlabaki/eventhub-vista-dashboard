@@ -11,6 +11,21 @@ vi.mock("@/components/ui/dialog", () => ({
 }));
 
 describe("PublicServiceDetailDialog", () => {
+  it("organiza o cardápio em seções navegáveis e resolve a foto do prato pelo vínculo", () => {
+    const html = renderToStaticMarkup(
+      <PublicServiceDetailDialog open onOpenChange={() => undefined} name="Buffet Essencial"
+        menu={[
+          { name: "Entradas", items: [{ name: "Mini quiche", photoArtworkId: "foto-quiche" }] },
+          { name: "Sobremesas", items: [{ name: "Panna cotta" }] },
+          { name: "Vazia", items: [] },
+        ]}
+        menuImage={(id) => <span data-artwork-id={id} />} />,
+    );
+    expect(html).toContain('aria-label="Seções do cardápio"');
+    expect(html).toContain('data-artwork-id="foto-quiche"');
+    expect(html).toContain("Mini quiche");
+    expect(html).not.toContain("Vazia");
+  });
   it("rola com a barra nas cores da casa", () => {
     const html = renderToStaticMarkup(
       <PublicServiceDetailDialog

@@ -27,7 +27,7 @@ export function wholeGuestNumber(raw: string | number | null | undefined): numbe
     return wholeNumber(raw == null ? "" : String(raw));
 }
 
-export function withoutKey(record: Record<string, string>, key: string): Record<string, string> {
+export function withoutKey<T>(record: Record<string, T>, key: string): Record<string, T> {
     if (!(key in record)) return record;
     const next = { ...record };
     delete next[key];

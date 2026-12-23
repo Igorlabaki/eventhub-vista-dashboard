@@ -24,13 +24,14 @@ export function ServiceSection({ venueId, canEdit }: ServiceSectionProps) {
   }, [venueId, fetchServices]);
 
   const handleSubmit = async (data: Partial<Service> & { file?: File; photoId?: string; removeImage?: boolean }) => {
-    if (!canEdit) return;
+    if (!canEdit) return false;
 
     try {
       let response;
       if (selectedService && !isCreating) {
         response = await updateService({
           serviceId: selectedService.id,
+          expectedVersion: selectedService.version,
           file: data.file,
           data: {
             name: data.name,
@@ -74,8 +75,10 @@ export function ServiceSection({ venueId, canEdit }: ServiceSectionProps) {
       }
       setSelectedService(undefined);
       setIsCreating(false);
+      return true;
     } catch (error: unknown) {
       notifyError(error, { fallback: "Erro ao salvar serviço. Tente novamente mais tarde." });
+      return false;
     }
   };
 
