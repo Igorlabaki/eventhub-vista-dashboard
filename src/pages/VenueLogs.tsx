@@ -87,7 +87,7 @@ type AuditEntry = {
 };
 type AuditSummary = { total: number; discountsAndCourtesies: number; otherCommercial: number; denied: number };
 type AuditPage = {
-  enabled: boolean;
+  enabled?: boolean;
   items: AuditEntry[];
   nextCursor: string | null;
   nextPageToken?: string | null;
@@ -283,7 +283,6 @@ function AuditLogView({ venueId, scopeKey, filters, onFilters }: {
           }}>Tentar de novo</Button>
         </div>
       </SectionMessage>
-      : page?.enabled === false ? <SectionMessage>O histórico ainda não está ativo neste espaço.</SectionMessage>
       : <>
         <AuditSummaryCards summary={page?.summary} loading={loading} />
         <section aria-label="Lista de logs" aria-busy={loading} className="min-w-0 space-y-2">
