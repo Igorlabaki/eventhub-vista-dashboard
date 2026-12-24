@@ -24,7 +24,9 @@ interface ReportsHeaderProps<T extends string> {
 const spaceTabs = [
   { value: "orcamentos", label: "ORÇAMENTOS" },
   { value: "evento", label: "EVENTO" },
+  { value: "analise-comercial", label: "ANÁLISE COMERCIAL" },
   { value: "balanco", label: "FINANCEIRO" },
+  { value: "simuladores", label: "SIMULADORES" },
 ];
 
 const shortMonthNames = [
@@ -51,6 +53,7 @@ export function ReportsHeader<T extends string = string>({
   exportAction,
 }: ReportsHeaderProps<T>) {
   const tabs = options ?? (showTeam ? [...spaceTabs, { value: "equipe", label: "EQUIPE" }] : spaceTabs) as { value: T; label: string }[];
+  const compactTabs = Boolean(options) || tabs.length > 3;
   return (
     <div className="mb-6 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -58,13 +61,13 @@ export function ReportsHeader<T extends string = string>({
         const next = tabs.find((tab) => tab.value === value);
         if (next) onTabChange(next.value);
       }}>
-        <TabsList className={`bg-white/80 shadow-sm rounded-lg flex gap-1 w-fit ${showTeam ? "max-w-full" : ""}`}>
+        <TabsList className={`bg-white/80 shadow-sm rounded-lg flex gap-1 w-fit ${compactTabs ? "max-w-full" : ""}`}>
           {tabs.map((tab) => (
             <TabsTrigger
               key={tab.value}
               value={tab.value}
               {...(tabId ? { id: tabId(tab.value), "aria-controls": panelId } : {})}
-              className={`${options ? "px-2 text-xs sm:px-4 sm:text-sm" : showTeam ? "px-1.5 text-[10px] sm:px-4 sm:text-sm" : "px-4 text-sm"} py-2 w-full font-semibold transition-all duration-200 ${
+              className={`${options ? "px-2 text-xs sm:px-4 sm:text-sm" : compactTabs ? "px-1.5 text-[10px] sm:px-4 sm:text-sm" : "px-4 text-sm"} py-2 w-full font-semibold transition-all duration-200 ${
                 activeTab === tab.value
                   ? "scale-105 bg-violet-100 text-violet-700 shadow border-b-4 border-violet-500"
                   : "border-b-4 border-transparent"

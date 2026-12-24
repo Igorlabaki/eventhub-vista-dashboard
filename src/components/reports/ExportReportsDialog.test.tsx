@@ -29,8 +29,10 @@ describe("dialogo de exportacao dos relatorios", () => {
     expect(withTeam).toContain("Financeiro");
     expect(withTeam).toContain("Orçamento");
     expect(withTeam).toContain("Evento");
+    expect(withTeam).toContain("Análise comercial");
     expect(withTeam).toContain("Equipe");
     expect(withTeam).toContain("Todos");
+    expect(withoutTeam).toContain("Análise comercial");
     expect(withoutTeam).not.toContain("Equipe");
   });
 

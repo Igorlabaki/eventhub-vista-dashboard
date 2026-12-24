@@ -1,6 +1,6 @@
 import { reportSpanLabel } from "./report-blocks";
 
-export type VenueExportSection = "financeiro" | "orcamento" | "evento" | "equipe";
+export type VenueExportSection = "financeiro" | "orcamento" | "evento" | "analise-comercial" | "equipe";
 export type SellerExportSection = "orcamentos" | "eventos" | "comissoes";
 export type ReportExportOrigin = "espaco" | "vendedor";
 
@@ -8,6 +8,7 @@ export const VENUE_EXPORT_SECTIONS: { value: VenueExportSection; label: string }
   { value: "financeiro", label: "Financeiro" },
   { value: "orcamento", label: "Orçamento" },
   { value: "evento", label: "Evento" },
+  { value: "analise-comercial", label: "Análise comercial" },
   { value: "equipe", label: "Equipe" },
 ];
 

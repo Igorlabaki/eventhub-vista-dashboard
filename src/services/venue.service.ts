@@ -31,6 +31,9 @@ import {
   EventOriginData,
   VisitStudyData,
   AdsReportData,
+  CommercialAnalysisData,
+  SimulatorBaselineData,
+  SimulatorPeriodKind,
 } from '@/types/venue';
 
 export type CreateVenueWithFileDTO = Omit<CreateVenueDTO, 'imageUrl'> & {
@@ -250,6 +253,27 @@ export const venueService = {
   getReportAds: async ({ venueId, year, month }: ReportBlockParams) => {
     const response = await api.get<ReportBlockResponse<AdsReportData>>('/venue/reports/ads', {
       params: { venueId, year, ...(month ? { month } : {}) },
+    });
+    return response.data;
+  },
+
+  getReportCommercialAnalysis: async ({ venueId, year, month }: ReportBlockParams) => {
+    const response = await api.get<ReportBlockResponse<CommercialAnalysisData>>('/venue/reports/commercial-analysis', {
+      params: { venueId, year, ...(month ? { month } : {}) },
+    });
+    return response.data;
+  },
+
+  getReportSimulatorBaseline: async (params: {
+    venueId: string;
+    period: SimulatorPeriodKind;
+    year?: number;
+    month?: number;
+    from?: string;
+    to?: string;
+  }) => {
+    const response = await api.get<ReportBlockResponse<SimulatorBaselineData>>('/venue/reports/simulator-baseline', {
+      params,
     });
     return response.data;
   },

@@ -8,7 +8,7 @@ import {
   formatReportAverage,
   type VenueExportDeps,
 } from "./venue-report-export";
-import type { AnalysisData } from "@/types/venue";
+import type { AnalysisData, CommercialAnalysisData } from "@/types/venue";
 
 const months = ["jan.", "fev.", "mar.", "abr.", "mai.", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."];
 
@@ -64,6 +64,9 @@ function deps(overrides: Partial<VenueExportDeps> = {}): VenueExportDeps {
     expenses: vi.fn(async () => ({
       data: { total: { monthly: 100, annual: 1200, esporadic: 50 }, recurring: [{ name: "Luz", monthly: 100, annual: 1200 }], esporadic: [{ name: "Som", total: 50 }] },
     })) as VenueExportDeps["expenses"],
+    commercialAnalysis: vi.fn(async ({ year, month }) => ({
+      data: commercialSample(year, month ?? null),
+    })) as VenueExportDeps["commercialAnalysis"],
     team: vi.fn(async (_filters, page) => ({
       availableServices: [{ serviceId: "s1", name: "Som" }],
       columns: [{ serviceId: "s1", name: "Som" }],
@@ -76,6 +79,47 @@ function deps(overrides: Partial<VenueExportDeps> = {}): VenueExportDeps {
       pagination: { page, pageSize: 100, total: 21 },
     })) as VenueExportDeps["team"],
     ...overrides,
+  };
+}
+
+function commercialSample(year: number, month: number | null): CommercialAnalysisData {
+  return {
+    year,
+    month,
+    population: "startDate",
+    leadTimePopulation: "createdAt",
+    summary: {
+      proposals: 2,
+      closed: 1,
+      conversion: 0.5,
+      quoteTicket: 2000,
+      closedTicket: 3000,
+      contractedRevenue: 3000,
+      previous: { proposals: 1, closed: 1, conversion: 1, quoteTicket: 1500, closedTicket: 1500, contractedRevenue: 1500 },
+    },
+    capacity: { maxGuest: 120 },
+    leadTimeExcluded: 1,
+    discountNote: "O desconto é o valor vigente da proposta; o histórico completo não entra neste cruzamento.",
+    dimensions: {
+      category: [{
+        key: "NONE", label: "Sem categoria", proposals: 2, proposalShare: 1, closed: 1, conversion: 0.5,
+        quoteTicket: 2000, closedTicket: 3000, contractedRevenue: 3000, revenueShare: 1,
+      }],
+      channel: [{
+        key: "INSTAGRAM", label: "Instagram", proposals: 2, proposalShare: 1, closed: 1, conversion: 0.5,
+        quoteTicket: 2000, closedTicket: 3000, contractedRevenue: 3000, revenueShare: 1,
+      }],
+      weekday: [],
+      guests: [],
+      price: [],
+      leadTime: [],
+      discount: [],
+      duration: [],
+      services: [{
+        key: "s1", label: "Som", proposals: 1, proposalShare: 0.5, closed: 1, conversion: 1,
+        quoteTicket: 3000, closedTicket: 3000, contractedRevenue: 3000, revenueShare: 1, required: true,
+      }],
+    },
   };
 }
 
@@ -122,6 +166,28 @@ describe("exportacao dos relatorios do espaco", () => {
     expect(team).not.toHaveBeenCalled();
   });
 
+  it("exporta a analise comercial do mes com KPIs, dimensoes e as mesmas taxas da aba", async () => {
+    const commercialAnalysis = vi.fn(deps().commercialAnalysis);
+    const payload = await collectVenueReportExport({
+      venueId: "v1", year: "2026", month: 3, sections: ["analise-comercial"], canSeeTeam: false, signal,
+    }, deps({ commercialAnalysis }));
+    const outline = buildVenueReportOutline(payload, {
+      venueName: "Casa", year: "2026", month: 3, sections: ["analise-comercial"], generatedAt: "agora",
+    });
+    const text = outlineText(outline);
+    expect(commercialAnalysis).toHaveBeenCalledWith({ venueId: "v1", year: 2026, month: 3 });
+    expect(text).toContain("Análise comercial");
+    expect(text).toContain("Indicadores comerciais");
+    expect(text).toContain("Receita contratada");
+    expect(text).toContain("ano anterior: 1");
+    expect(text).toContain("Sem categoria");
+    expect(text).toContain("Canal informado pelo cliente");
+    expect(text).toContain("A origem é o canal declarado no orçamento, não o investimento em anúncio.");
+    expect(text).toContain("Obrigatório");
+    expect(text).toContain("50%");
+    expect(outline.sectionLabels).toEqual(["Análise comercial"]);
+  });
+
   it("aborta quando a equipe e pedida sem permissao ou quando um bloco falha", async () => {
     await expect(collectVenueReportExport({
       venueId: "v1", year: "2026", month: 3, sections: ["equipe"], canSeeTeam: false, signal,
@@ -129,5 +195,8 @@ describe("exportacao dos relatorios do espaco", () => {
     await expect(collectVenueReportExport({
       venueId: "v1", year: "2026", month: 3, sections: ["financeiro"], canSeeTeam: true, signal,
     }, deps({ ads: vi.fn(async () => { throw new Error("falhou"); }) as VenueExportDeps["ads"] }))).rejects.toThrow("falhou");
+    await expect(collectVenueReportExport({
+      venueId: "v1", year: "2026", month: 3, sections: ["analise-comercial"], canSeeTeam: true, signal,
+    }, deps({ commercialAnalysis: vi.fn(async () => { throw new Error("comercial"); }) as VenueExportDeps["commercialAnalysis"] }))).rejects.toThrow("comercial");
   });
 });

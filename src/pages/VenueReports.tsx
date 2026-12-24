@@ -11,6 +11,8 @@ import { FinancialBalanceReport } from "@/components/reports/FinancialBalanceRep
 import { panelEnter } from "@/components/reports/SlidingSelection";
 import { initialReportPeriod, ReportPeriod, withReportYear } from "@/components/reports/report-period";
 import { TeamReport } from "@/components/reports/TeamReport";
+import { CommercialAnalysisReport } from "@/components/reports/CommercialAnalysisReport";
+import { SimulatorsReport } from "@/components/reports/SimulatorsReport";
 import { useUserStore } from "@/store/userStore";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { ExportReportsButton, ExportReportsDialog } from "@/components/reports/ExportReportsDialog";
@@ -97,6 +99,10 @@ export default function VenueReports() {
             serviceId={teamServiceId}
             onServiceChange={setTeamServiceId}
           />
+        ) : visibleTab === "analise-comercial" && venueId ? (
+          <CommercialAnalysisReport venueId={venueId} year={Number(period.year)} month={period.month} />
+        ) : visibleTab === "simuladores" && venueId ? (
+          <SimulatorsReport venueId={venueId} year={Number(period.year)} month={period.month} />
         ) : loading ? (
           <VenueReportsSkeleton />
         ) : visibleTab === "orcamentos" ? (

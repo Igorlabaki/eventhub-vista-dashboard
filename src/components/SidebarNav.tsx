@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -14,7 +14,9 @@ import { useProposalStore } from "@/store/proposalStore";
 import ProposalNav from "@/components/ProposalNav";
 import { useAdminAccess } from "@/hooks/useAdminAccess";
 import { sidebarLevel } from "@/components/sidebar/sidebar-level";
-import { sellerSections } from "@/components/sidebar/sidebar-nav-model";
+import { sellerSections, type SidebarDialog } from "@/components/sidebar/sidebar-nav-model";
+import { VenueContext } from "./sidebar/VenueContext";
+import "./sidebar/venue-sidebar.css";
 import { EventHubMark, EventHubSymbol } from "@/components/EventHubMark";
 
 export function SidebarNav({
@@ -76,6 +78,8 @@ export function SidebarNav({
     currentOrganizationId: currentOrganization?.id ?? null,
   });
   const sectionedNav = level.kind === "organization" || level.kind === "venue" || level.kind === "proposal";
+  const venueMode = level.kind === "venue" && !!selectedVenue;
+  const swipe = useRef<{ x: number; y: number } | null>(null);
   const proposalId = params.id; // pode ser id de proposal ou venue, depende da rota
 
   useEffect(() => {
@@ -95,6 +99,18 @@ export function SidebarNav({
   return (
     <div
       data-mobile-nav={showOnMobile ? "true" : undefined}
+      data-venue-sidebar={venueMode ? (isCollapsed ? "compact" : "full") : undefined}
+      onTouchStart={showOnMobile && venueMode ? (event) => {
+        const touch = event.touches[0];
+        swipe.current = event.touches.length === 1 && touch.clientX > 24 && event.currentTarget.contains(event.target as Node)
+          ? { x: touch.clientX, y: touch.clientY } : null;
+      } : undefined}
+      onTouchEnd={showOnMobile && venueMode ? (event) => {
+        const start = swipe.current;
+        swipe.current = null;
+        const touch = event.changedTouches[0];
+        if (start && start.x - touch.clientX > 68 && Math.abs(start.y - touch.clientY) < 38) onClose?.();
+      } : undefined}
       className={cn(
         "flex min-h-0 flex-col border-r bg-white",
         showOnMobile
@@ -116,6 +132,8 @@ export function SidebarNav({
           size="icon"
           className="md:flex hidden"
           onClick={toggleSidebar}
+          aria-label={isCollapsed ? "Expandir menu" : "Recolher menu"}
+          aria-expanded={!isCollapsed}
         >
           <ChevronRight
             className={cn(
@@ -125,7 +143,7 @@ export function SidebarNav({
           />
         </Button>
         {showOnMobile && onClose && (
-          <Button variant="ghost" size="icon" className="min-h-11 min-w-11" onClick={onClose}>
+          <Button variant="ghost" size="icon" aria-label="Fechar menu" className="min-h-11 min-w-11" onClick={onClose}>
             <Menu className="h-4 w-4" />
           </Button>
         )}
@@ -175,8 +193,19 @@ export function SidebarNav({
               {!isCollapsed && <span>Administração geral</span>}
             </Link>
           )}
-          {level.kind !== "seller" && <Link
+          {venueMode && !level.hold && !isCollapsed && selectedVenue && (
+            <VenueContext
+              key={selectedVenue.id}
+              venueName={selectedVenue.name}
+              organizationId={selectedVenue.organizationId}
+              organizationName={selectedVenue.organizationId === currentOrganization?.id ? currentOrganization?.name : undefined}
+              mobile={showOnMobile}
+              onNavigate={handleNavItemClick}
+            />
+          )}
+          {level.kind !== "seller" && (!venueMode || isCollapsed || level.hold) && <Link
             to="/dashboard"
+            aria-label="Organizações"
             className={cn(
               "flex items-center px-3 py-2 text-sm font-medium rounded-md hover:bg-eventhub-tertiary/20 hover:text-eventhub-primary",
               location.pathname === "/dashboard"
@@ -202,7 +231,7 @@ export function SidebarNav({
             </Link>
           )}
 
-          {isInVenue && selectedVenue && currentOrganization && (
+          {isInVenue && selectedVenue && currentOrganization && !venueMode && (
             <Link
               to={`/organization/${currentOrganization.id}/venues`}
               className="ml-3 mt-4 flex items-center rounded-md px-3 py-2 text-sm font-medium text-gray-700 hover:bg-eventhub-tertiary/20 hover:text-eventhub-primary"
@@ -213,6 +242,12 @@ export function SidebarNav({
             </Link>
           )}
 
+          {venueMode && isCollapsed && !level.hold && selectedVenue?.organizationId && (
+            <Link to={`/organization/${selectedVenue.organizationId}/venues`} aria-label="Painel da organização"
+              title="Painel da organização" className="flex rounded-md px-3 py-2 text-gray-700 hover:bg-indigo-50" onClick={handleNavItemClick}>
+              <Building className="h-5 w-5" />
+            </Link>
+          )}
           {selectedVenue && isInProposal ? (
             <Link
               to={`/venue/${selectedVenue.id}`}

@@ -530,6 +530,98 @@ export interface AdsReportData {
   total: AdsReportTotals;
 }
 
+export type CommercialDimension =
+  | "category"
+  | "channel"
+  | "weekday"
+  | "guests"
+  | "price"
+  | "leadTime"
+  | "discount"
+  | "duration"
+  | "services";
+
+export interface CommercialSummary {
+  proposals: number;
+  closed: number;
+  conversion: number | null;
+  quoteTicket: number | null;
+  closedTicket: number | null;
+  contractedRevenue: number;
+}
+
+export interface CommercialSegment {
+  key: string;
+  label: string;
+  proposals: number;
+  proposalShare: number | null;
+  closed: number;
+  conversion: number | null;
+  quoteTicket: number | null;
+  closedTicket: number | null;
+  contractedRevenue: number;
+  revenueShare: number | null;
+  discountAmount?: number;
+  adhesion?: number | null;
+  serviceRevenue?: number | null;
+  required?: boolean;
+  avgHours?: number | null;
+  revenuePerHour?: number | null;
+  rentalPerHour?: number | null;
+}
+
+export interface CommercialAnalysisData {
+  year: number;
+  month: number | null;
+  population: "startDate";
+  leadTimePopulation: "createdAt";
+  summary: CommercialSummary & { previous: CommercialSummary | null };
+  capacity: { maxGuest: number } | null;
+  leadTimeExcluded: number;
+  discountNote: string;
+  dimensions: Record<CommercialDimension, CommercialSegment[]>;
+}
+
+export type SimulatorPeriodKind = "year" | "month" | "last12" | "custom";
+export type SimulatorWarning = "INCOMPLETE_PERIOD" | "NO_HISTORY" | "NO_EXPENSES" | "PRICES_OMITTED";
+
+export interface SimulatorBaselineData {
+  period: {
+    kind: SimulatorPeriodKind;
+    label: string;
+    gte: string;
+    lt: string;
+    months: number;
+    incomplete: boolean;
+  };
+  history: {
+    proposals: number;
+    closed: number;
+    conversion: number | null;
+    closedTicket: number | null;
+    quoteTicket: number | null;
+    contractedRevenue: number;
+    rentalTicket: number | null;
+    monthlyProposals: number[];
+    monthlyClosed: number[];
+    monthlyRevenue: number[];
+  };
+  expenses: { total: number; recurring: number; sporadic: number };
+  capacity: { maxGuest: number } | null;
+  eventCapacity: null;
+  prices: {
+    pricingModel: string;
+    minimumPrice: number | null;
+    pricePerPerson: number | null;
+    pricePerDay: number | null;
+    pricePerPersonDay: number | null;
+    pricePerPersonHour: number | null;
+    rentalCategories: { name: string; rateCents: number; unit: string }[];
+    weekday: { name: string; weekdays: string; rateCents: number; unit: string }[] | null;
+  } | null;
+  warnings: SimulatorWarning[];
+}
+
 export interface ReportBlockResponse<T> {
   success: boolean;
   message: string;

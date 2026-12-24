@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { notificationBadgeLabel } from "./notification-nav-badge";
-import { compareNavLabels } from "./nav-label-width";
+import { orderSections } from "./nav-groups";
 import {
   itemsWhenCollapsed,
   type CollapsedNavMode,
@@ -37,18 +37,7 @@ export function SectionedNav({
   onNavigate,
   onDialog,
 }: SectionedNavProps) {
-  const orderedSections = sections.map((section) => {
-    const items = [...section.items].sort((left, right) =>
-      Number(Boolean(left.pinToEnd)) - Number(Boolean(right.pinToEnd)) || compareNavLabels(left.title, right.title),
-    );
-    for (const item of section.items) {
-      if (!item.afterTitle || !items.some(({ title }) => title === item.afterTitle)) continue;
-      items.splice(items.indexOf(item), 1);
-      const anchor = items.findIndex(({ title }) => title === item.afterTitle);
-      items.splice(anchor + 1, 0, item);
-    }
-    return { ...section, items };
-  });
+  const orderedSections = orderSections(sections);
   const collapsedItems = itemsWhenCollapsed(orderedSections, collapsedMode);
 
   return (
@@ -114,7 +103,7 @@ export function SectionedNav({
   );
 }
 
-function NavItemLink({
+export function NavItemLink({
   item,
   active,
   isCollapsed,

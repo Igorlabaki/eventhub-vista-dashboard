@@ -28,7 +28,7 @@ import type { Venue } from "@/types/venue";
 import { useUserVenuePermissionStore } from "@/store/userVenuePermissionStore";
 import { Permissions } from "@/types/permissions";
 import { useDocumentation } from "@/components/documentation/api";
-import { SectionedNav } from "@/components/sidebar/SectionedNav";
+import { VenueMenu } from "@/components/sidebar/VenueMenu";
 import {
   venueUnreadNotificationsQuery,
   withNotificationBadge,
@@ -152,8 +152,9 @@ export function VenueNav({
   }, [hold, location.pathname, permissions, reviewPermission, venue.id, base, navigate]);
 
   return (
-    <SectionedNav
-      heading={venue.name}
+    <VenueMenu
+      key={venue.id}
+      hold={hold}
       sections={sections.map((section) => ({
         ...section,
         items: withNotificationBadge(
@@ -173,7 +174,6 @@ export function VenueNav({
       }))}
       settings={settings ? presentNavItems([settings], base, venueIcons)[0] : null}
       isCollapsed={isCollapsed}
-      collapsedMode="always-open"
       isActive={(href) => flatNavItems(sections, settings).some((item) =>
         internalItemHref(base, item) === href && matchesInternalItem(base, item, location.pathname),
       )}

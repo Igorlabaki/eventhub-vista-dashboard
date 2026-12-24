@@ -13,6 +13,9 @@ import type {
   ServiceAdherenceData,
   TrafficData,
   VisitStudyData,
+  CommercialAnalysisData,
+  CommercialDimension,
+  CommercialSegment,
 } from "@/types/venue";
 import {
   LEAD_TIME_LABELS,
@@ -61,6 +64,7 @@ export type VenueExportPayload = {
     origin: EventOriginData;
   };
   finance?: { input: FinanceInput; ads: AdsReportData };
+  commercial?: CommercialAnalysisData;
   team?: TeamReportData & { serviceName?: string };
 };
 
@@ -74,6 +78,7 @@ export type VenueExportDeps = {
   origin: typeof venueService.getReportEventOrigin;
   visits: typeof venueService.getReportVisitStudy;
   ads: typeof venueService.getReportAds;
+  commercialAnalysis: typeof venueService.getReportCommercialAnalysis;
   expenses: typeof expenseService.analysis;
   team: typeof getTeamReport;
 };
@@ -88,6 +93,7 @@ const defaultDeps: VenueExportDeps = {
   origin: venueService.getReportEventOrigin.bind(venueService),
   visits: venueService.getReportVisitStudy.bind(venueService),
   ads: venueService.getReportAds.bind(venueService),
+  commercialAnalysis: venueService.getReportCommercialAnalysis.bind(venueService),
   expenses: expenseService.analysis.bind(expenseService),
   team: getTeamReport,
 };
@@ -237,12 +243,121 @@ export async function collectVenueReportExport(
     };
   }
 
+  if (input.sections.includes("analise-comercial")) {
+    payload.commercial = await deps.commercialAnalysis({
+      venueId: input.venueId,
+      year: yearNumber,
+      month,
+    }).then((response) => response.data);
+  }
+
   if (input.sections.includes("equipe")) {
     if (!input.canSeeTeam) throw new Error("equipe");
     payload.team = await collectTeam(deps, input.venueId, yearNumber, input.month, input.teamServiceId, input.signal);
   }
 
   return payload;
+}
+
+const COMMERCIAL_DIMENSIONS: { value: CommercialDimension; label: string }[] = [
+  { value: "category", label: "Categoria" },
+  { value: "channel", label: "Canal" },
+  { value: "weekday", label: "Dia da semana" },
+  { value: "guests", label: "Convidados" },
+  { value: "price", label: "Preço" },
+  { value: "leadTime", label: "Antecedência" },
+  { value: "discount", label: "Desconto" },
+  { value: "duration", label: "Duração" },
+  { value: "services", label: "Serviços" },
+];
+
+function commercialMoney(value: number | null | undefined) {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+  return formatCurrency(value);
+}
+
+function commercialSubtitle(dimension: CommercialDimension, data: CommercialAnalysisData, span: string) {
+  if (dimension === "channel") return `Canal informado pelo cliente · orçamentos com data do evento em ${span}`;
+  if (dimension === "leadTime") {
+    const extra = data.leadTimeExcluded > 0 ? ` · ${data.leadTimeExcluded} fora por evento anterior ao pedido` : "";
+    return `Antecedência pela data de criação em São Paulo · pedidos criados em ${span}${extra}`;
+  }
+  if (dimension === "discount") return data.discountNote;
+  if (dimension === "services") return `Serviços presentes no orçamento · um pedido pode entrar em várias linhas · ${span}`;
+  return `Orçamentos e eventos fechados pela data do evento em ${span}`;
+}
+
+function commercialNotes(dimension: CommercialDimension, data: CommercialAnalysisData) {
+  const notes: string[] = [];
+  if (dimension === "channel") notes.push("A origem é o canal declarado no orçamento, não o investimento em anúncio.");
+  if (dimension === "guests" && data.capacity) notes.push(`Capacidade cadastrada: ${data.capacity.maxGuest} convidados.`);
+  if (dimension === "leadTime" && data.leadTimeExcluded > 0) {
+    notes.push(`${data.leadTimeExcluded} ${data.leadTimeExcluded === 1 ? "orçamento ficou" : "orçamentos ficaram"} fora do cálculo porque a data do evento é anterior à data do pedido.`);
+  }
+  if (dimension === "services") notes.push("Um orçamento pode entrar em várias linhas.");
+  return notes.length > 0 ? notes : undefined;
+}
+
+function commercialRow(row: CommercialSegment, dimension: CommercialDimension) {
+  const cells = [
+    row.label,
+    String(row.proposals),
+    String(row.closed),
+    formatRate(row.conversion),
+    commercialMoney(row.quoteTicket),
+    commercialMoney(row.closedTicket),
+    commercialMoney(row.contractedRevenue),
+  ];
+  if (dimension === "services") cells.push(row.required ? "Obrigatório" : "Opcional");
+  return cells;
+}
+
+function commercialBlocks(data: CommercialAnalysisData, year: string, month: number | null): PdfBlock[] {
+  const span = reportSpanLabel(Number(year), month);
+  const previous = data.summary.previous;
+  const emptyPeriod = data.summary.proposals === 0 && COMMERCIAL_DIMENSIONS.every((item) => (data.dimensions[item.value] ?? []).length === 0);
+  const blocks: PdfBlock[] = [
+    {
+      title: "Indicadores comerciais",
+      subtitle: `Orçamentos e eventos fechados pela data do evento em ${span}`,
+      empty: emptyPeriod ? "Nenhum registro neste periodo." : undefined,
+      kpis: [
+        { label: "Orçamentos", value: String(data.summary.proposals), delta: previous ? `ano anterior: ${previous.proposals}` : undefined },
+        { label: "Eventos fechados", value: String(data.summary.closed), delta: previous ? `ano anterior: ${previous.closed}` : undefined },
+        { label: "Conversão", value: formatRate(data.summary.conversion), delta: previous ? `ano anterior: ${formatRate(previous.conversion)}` : undefined },
+        { label: "Ticket dos orçamentos", value: commercialMoney(data.summary.quoteTicket) },
+        { label: "Ticket dos fechados", value: commercialMoney(data.summary.closedTicket) },
+        { label: "Receita contratada", value: commercialMoney(data.summary.contractedRevenue), delta: previous ? `ano anterior: ${commercialMoney(previous.contractedRevenue)}` : undefined },
+      ],
+    },
+  ];
+
+  for (const dimension of COMMERCIAL_DIMENSIONS) {
+    const rows = data.dimensions[dimension.value] ?? [];
+    const head = ["Segmento", "Orçamentos", "Fechados", "Conversão", "Ticket orçamento", "Ticket fechado", "Receita"];
+    if (dimension.value === "services") head.push("Tipo");
+    blocks.push({
+      title: dimension.label,
+      subtitle: commercialSubtitle(dimension.value, data, span),
+      empty: rows.length === 0 ? "Nenhum registro neste periodo." : undefined,
+      chart: rows.length === 0 ? undefined : {
+        kind: "hbars",
+        items: rows.map((row) => ({
+          name: row.label,
+          value: row.proposals,
+          color: "#6d5ef5",
+          caption: `${row.proposals} · ${formatRate(row.conversion)}`,
+        })),
+      },
+      table: rows.length === 0 ? undefined : {
+        head,
+        rows: rows.map((row) => commercialRow(row, dimension.value)),
+      },
+      notes: commercialNotes(dimension.value, data),
+    });
+  }
+
+  return blocks;
 }
 
 function budgetInput(
@@ -456,6 +571,7 @@ export function buildVenueReportOutline(
     financeiro: "Financeiro",
     orcamento: "Orçamento",
     evento: "Evento",
+    "analise-comercial": "Análise comercial",
     equipe: "Equipe",
   };
   const sections: PdfSection[] = [];
@@ -596,6 +712,13 @@ export function buildVenueReportOutline(
           },
         },
       ],
+    });
+  }
+
+  if (payload.commercial) {
+    sections.push({
+      title: "Análise comercial",
+      blocks: commercialBlocks(payload.commercial, meta.year, meta.month),
     });
   }
 

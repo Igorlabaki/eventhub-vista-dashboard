@@ -23,7 +23,9 @@ describe("cabecalho dos relatorios", () => {
     const html = header(null);
     expect(html).toContain("ORÇAMENTOS");
     expect(html).toContain("EVENTO");
+    expect(html).toContain("ANÁLISE COMERCIAL");
     expect(html).toContain("FINANCEIRO");
+    expect(html).toContain("SIMULADORES");
     for (const month of ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"]) {
       expect(html).toContain(`>${month}<`);
     }

@@ -1,5 +1,5 @@
 import { venueService } from '@/services/venue.service';
-import { ReportEventCategoryFilter } from '@/types/venue';
+import { ReportEventCategoryFilter, SimulatorPeriodKind } from '@/types/venue';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
 const STALE_TIME = 5 * 60 * 1000;
@@ -76,5 +76,26 @@ export const useReportVisitStudy = (venueId: string | undefined, year: number, m
     queryFn: () => venueService.getReportVisitStudy({ venueId: venueId!, year, month }),
     select: (response) => response.data,
     enabled: !!venueId,
+    ...blockQuery,
+  });
+
+export const useReportCommercialAnalysis = (venueId: string | undefined, year: number, month?: number) =>
+  useQuery({
+    queryKey: ['venueReportBlock', 'commercial-analysis', venueId, year, month ?? null],
+    queryFn: () => venueService.getReportCommercialAnalysis({ venueId: venueId!, year, month }),
+    select: (response) => response.data,
+    enabled: !!venueId,
+    ...blockQuery,
+  });
+
+export const useReportSimulatorBaseline = (
+  venueId: string | undefined,
+  params: { period: SimulatorPeriodKind; year?: number; month?: number; from?: string; to?: string },
+) =>
+  useQuery({
+    queryKey: ['venueReportBlock', 'simulator-baseline', venueId, params.period, params.year ?? null, params.month ?? null, params.from ?? null, params.to ?? null],
+    queryFn: () => venueService.getReportSimulatorBaseline({ venueId: venueId!, ...params }),
+    select: (response) => response.data,
+    enabled: !!venueId && (params.period !== 'custom' || (!!params.from && !!params.to)),
     ...blockQuery,
   });
