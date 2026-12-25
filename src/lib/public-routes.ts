@@ -3,6 +3,7 @@ import { PROPOSAL_CLIENT_PUBLIC_ROUTES } from '@/lib/proposal-public-url';
 
 // Rotas públicas que não precisam de autenticação
 export const PUBLIC_ROUTES = [
+  '/mcp/consent',
   '/avaliacao/:token',
   '/enquete/:id',
   '/venue/:id/form',

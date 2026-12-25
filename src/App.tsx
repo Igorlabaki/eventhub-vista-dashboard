@@ -3,6 +3,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClient } from "@/lib/query-client";
+import McpConsent from "./pages/McpConsent";
 import { createBrowserRouter, createRoutesFromElements, RouterProvider, Outlet, Route, Navigate, useParams } from "react-router-dom";
 import Index from "./pages/Index";
 import Login from "./pages/Login";
@@ -123,6 +124,7 @@ const router = createBrowserRouter(createRoutesFromElements(
   <Route element={<><AppInitializer /><GoogleCalendarRedirectHandler /><Outlet /></>}>
               {/* Public */}
                 <Route path="/index" element={<Index />} />
+                <Route path="/mcp/consent" element={<McpConsent />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/profile" element={<Profile />} />
                 <Route path="/register" element={<Register />} />
