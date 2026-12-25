@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "@/lib/axios";
+import axios from "axios";
 
 type Preview = {
   clientId: string;
@@ -17,7 +17,9 @@ const labels: Record<string, string> = {
   "records:read": "Amostras de propostas",
 };
 export default function McpConsent() {
-  const [ticket] = useState(() => window.location.hash.slice(1));
+  const [[ticket, proof]] = useState(() => window.location.hash.slice(1).split("."));
+  const [api] = useState(() => axios.create({baseURL:import.meta.env.VITE_API_URL,
+    headers:{Authorization:"Bearer " + proof}}));
   const [flowState] = useState(() => new URLSearchParams(window.location.search).get("state"));
   const [preview, setPreview] = useState<Preview>();
   const [venueId, select] = useState("");
@@ -25,7 +27,7 @@ export default function McpConsent() {
   const [message, setMessage] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    if (!/^[a-zA-Z0-9_-]{32,128}$/.test(ticket)) {
+    if (!flowState || !/^[a-f0-9]{64}$/.test(proof || "") || !/^[a-zA-Z0-9_-]{32,128}$/.test(ticket)) {
       setMessage("Solicitação inválida. Reinicie a conexão no aplicativo de origem.");
       return;
     }
@@ -37,7 +39,7 @@ export default function McpConsent() {
       })
       .catch(() => {
         if (!controller.signal.aborted)
-          setMessage("Entre no EventHub e reinicie a conexão. O pedido pode ter expirado.");
+          setMessage("Reinicie a conexão no ChatGPT. O pedido pode ter expirado.");
       });
     return () => controller.abort();
   }, [ticket]);
