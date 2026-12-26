@@ -32,7 +32,7 @@ export function ReportBlock({ icon: Icon, title, subtitle, actions, isLoading, e
             <p className="text-sm text-slate-500">{subtitle}</p>
           </div>
         </div>
-        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+        {actions && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{actions}</div>}
       </div>
       {isLoading ? (
         <div className="space-y-3" aria-label={`Carregando ${title}`}>

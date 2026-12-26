@@ -25,13 +25,13 @@ describe("tela financeira no formato de orcamentos", () => {
   it("mostra os quatro numeros, o grafico, a composicao e os destaques", () => {
     const html = renderToStaticMarkup(<FinancialReportCard input={input} />);
 
-    expect(html).toContain("Receita bruta");
+    expect(html).toContain("Receita contratada");
     expect(html).toContain("Despesas totais");
-    expect(html).toContain("Receita líquida");
-    expect(html).toContain("Margem líquida");
+    expect(html).toContain("Resultado estimado");
+    expect(html).toContain("Margem estimada");
     expect(html).toContain("sem comparação com o ano anterior");
     expect(html).toContain("Receita x despesa");
-    expect(html).toContain("Receita e despesa recorrente em 2026");
+    expect(html).toContain("Receita contratada por data do evento e despesa recorrente em 2026");
     expect(html).toContain("Valores");
     expect(html).toContain("Margem");
     expect(html).toContain("Composição das despesas");

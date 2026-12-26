@@ -9,13 +9,7 @@ interface LoginCredentials {
 
 interface GoogleLoginCredentials {
   googleToken: string;
-  userData: {
-    email: string;
-    name: string;
-    googleId: string;
-    picture: string;
-    password: string;
-  };
+
 }
 
 interface AuthResponse {
@@ -60,7 +54,6 @@ export const authService = {
       return response.data;
     } catch (error) {
       if (axios.isAxiosError(error)) {
-        console.error('[loginWithGoogle]', error.response?.status, error.response?.data);
         throw new Error(error.response?.data?.message || 'Erro ao fazer login com Google');
       }
       throw error;
@@ -112,4 +105,4 @@ export const authService = {
       throw error;
     }
   },
-}; 
+};

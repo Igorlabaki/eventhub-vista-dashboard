@@ -1,3 +1,4 @@
+import { formatCommercialRate } from "./report-blocks";
 import { describe, expect, it } from "vitest";
 import { OccupancyCell } from "@/types/venue";
 import {
@@ -53,6 +54,8 @@ describe("report-blocks", () => {
   });
 
   it("taxa nula vira indisponível", () => {
+    expect(formatCommercialRate(46 / 2547)).toBe("1,81%");
+    expect(formatCommercialRate(null)).toBe("indisponível");
     expect(formatRate(null)).toBe("indisponível");
     expect(formatRate(0.25)).toBe("25%");
     expect(formatRate(0)).toBe("0%");

@@ -116,10 +116,10 @@ export interface ReportModel {
   leadsSubtitle: string;
   insightsSubtitle: string;
   quantitySeries: number[];
-  conversionSeries: number[];
+  conversionSeries: (number | null)[];
   previousLabel: string;
   previousQuantitySeries: number[] | null;
-  previousConversionSeries: number[] | null;
+  previousConversionSeries: (number | null)[] | null;
   averageQuantitySeries: number[] | null;
   averageConversionSeries: number[] | null;
   traffic: Array<{ name: string; value: number; percent: number; color: string }>;
@@ -273,7 +273,7 @@ export function buildReportModel(input: ReportInput): ReportModel {
   const previousProposals = monthIndex < 0 ? input.previous?.proposals ?? null : (input.previousMonths ? pad(input.previousMonths.proposals)[monthIndex] || 0 : null);
   const currentRate = rate(approved, proposals);
   const previousRate = previousApproved !== null && previousProposals !== null ? rate(previousApproved, previousProposals) : 0;
-  const points = previousProposals !== null && previousProposals > 0
+  const points = proposals > 0 && previousProposals !== null && previousProposals > 0
     ? Math.round((currentRate - previousRate) * 10) / 10
     : null;
   const currentPeople = rawAverage(guests, count);
@@ -306,10 +306,10 @@ export function buildReportModel(input: ReportInput): ReportModel {
   const top = traffic.find((item) => item.value > 0) ?? null;
   const social = [...traffic].filter((item) => item.social && item.value > 0).sort((a, b) => b.value - a.value)[0] ?? null;
 
-  let previousConversion: number[] | null = null;
+  let previousConversion: (number | null)[] | null = null;
   if (input.previousMonths) {
     const previousApproved = pad(input.previousMonths.approved);
-    previousConversion = pad(input.previousMonths.proposals).map((proposals, index) => rate(previousApproved[index], proposals));
+    previousConversion = pad(input.previousMonths.proposals).map((proposals, index) => proposals ? rate(previousApproved[index], proposals) : null);
   }
 
   return {
@@ -325,7 +325,7 @@ export function buildReportModel(input: ReportInput): ReportModel {
       {
         key: "conversion",
         label: "Taxa de conversão",
-        value: `${currentRate.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`,
+        value: proposals ? `${currentRate.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 2 })}%` : "indisponível",
         spark: proposalMonths.map((proposals, index) => rate(approvedMonths[index], proposals)),
         color: "#059669",
         delta: pointsText(points, input.previousYear),
@@ -333,10 +333,10 @@ export function buildReportModel(input: ReportInput): ReportModel {
       {
         key: "ticket",
         label: "Ticket médio",
-        value: money(currentTicket),
+        value: count ? money(currentTicket) : "indisponível",
         spark: countMonths.map((count, index) => rawAverage(amountMonths[index], count)),
         color: "#7c3aed",
-        delta: percentText(percentDelta(currentTicket, previousTicket), input.previousYear, "short"),
+        delta: percentText(count ? percentDelta(currentTicket, previousTicket) : null, input.previousYear, "short"),
       },
       {
         key: "people",
@@ -353,7 +353,7 @@ export function buildReportModel(input: ReportInput): ReportModel {
     leadsSubtitle: `Canais de entrada dos ${noun}`,
     insightsSubtitle: `Destaques de ${periodName}`,
     quantitySeries: countMonths,
-    conversionSeries: proposalMonths.map((proposals, index) => rate(approvedMonths[index], proposals)),
+    conversionSeries: proposalMonths.map((proposals, index) => proposals ? rate(approvedMonths[index], proposals) : null),
     previousLabel: input.previousYear,
     previousQuantitySeries: input.previousMonths ? pad(input.previousMonths.count) : null,
     previousConversionSeries: previousConversion,

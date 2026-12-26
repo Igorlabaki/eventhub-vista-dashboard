@@ -36,7 +36,7 @@ describe("financeiro no formato de orcamentos", () => {
     expect(model.kpis[0].value).toBe(money(80));
     expect(model.kpis[1].value).toBe(money(15));
     expect(model.kpis[0].delta.text).toContain("2025");
-    expect(model.chartSubtitle).toBe("Receita e despesa recorrente em Março de 2026");
+    expect(model.chartSubtitle).toBe("Receita contratada por data do evento e despesa recorrente em 2026");
     expect(model.revenueMonths).toHaveLength(12);
   });
 
@@ -44,10 +44,10 @@ describe("financeiro no formato de orcamentos", () => {
     const model = buildFinanceModel(input());
 
     expect(model.kpis.map((kpi) => kpi.label)).toEqual([
-      "Receita bruta",
+      "Receita contratada",
       "Despesas totais",
-      "Receita líquida",
-      "Margem líquida",
+      "Resultado estimado",
+      "Margem estimada",
     ]);
     expect(model.kpis.map((kpi) => kpi.value)).toEqual([
       money(200),
@@ -72,7 +72,7 @@ describe("financeiro no formato de orcamentos", () => {
     expect(model.kpis[1].spark).toEqual(Array(12).fill(10));
     expect(model.revenueMonths[0]).toBe(20);
     expect(model.marginMonths[0]).toBe(50);
-    expect(model.marginMonths[2]).toBe(0);
+    expect(model.marginMonths[2]).toBeNull();
   });
 
   it("nao inventa variacao nem divide a margem quando falta base", () => {

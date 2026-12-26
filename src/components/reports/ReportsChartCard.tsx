@@ -41,14 +41,15 @@ function MonthlyChart({ model }: { model: ReportModel }) {
   const averageSeries = mode === "quantity" ? model.averageQuantitySeries : model.averageConversionSeries;
   const data = REPORT_MONTHS.map((name, index) => ({
     name,
-    value: series[index] || 0,
-    previous: previousSeries ? previousSeries[index] || 0 : undefined,
+    value: series[index],
+    previous: previousSeries?.[index],
     average: averageSeries ? averageSeries[index] || 0 : undefined,
   }));
-  const max = Math.max(...data.flatMap((item) => [item.value, item.previous ?? 0, item.average ?? 0]), 0);
+  const max = Math.max(...data.flatMap((item) => [item.value ?? 0, item.previous ?? 0, item.average ?? 0]), 0);
   const seriesName = mode === "quantity" ? model.quantityToggle : "Taxa de conversão";
-  const format = (value: number, decimals: number) => {
-    if (mode === "conversion") return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`;
+  const format = (value: number | null, decimals: number) => {
+    if (value == null) return "indisponível";
+    if (mode === "conversion") return `${value.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`;
     return value.toLocaleString("pt-BR", { maximumFractionDigits: decimals });
   };
 

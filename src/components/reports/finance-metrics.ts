@@ -32,7 +32,7 @@ export interface FinanceModel {
     key: "revenue" | "expenses" | "net" | "margin";
     label: string;
     value: string;
-    spark: number[];
+    spark: (number | null)[];
     color: string;
     delta: FinanceDelta;
   }>;
@@ -43,7 +43,7 @@ export interface FinanceModel {
   insightsSubtitle: string;
   revenueMonths: number[];
   expenseMonths: number[];
-  marginMonths: number[];
+  marginMonths: (number | null)[];
   composition: Array<{ name: string; value: number; percent: number; color: string }>;
   compositionEmpty: boolean;
   largest: string | null;
@@ -116,7 +116,7 @@ export function buildFinanceModel(input: FinanceInput): FinanceModel {
     : `${["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"][monthIndex]} de ${input.year}`;
   const expenseMonths = REPORT_MONTHS.map(() => recurringMonthly);
   const marginMonths = revenueMonths.map((monthRevenue) => {
-    if (monthRevenue <= 0) return 0;
+    if (monthRevenue <= 0) return null;
     return ((monthRevenue - recurringMonthly) / monthRevenue) * 100;
   });
   const net = revenue - expenses;
@@ -143,7 +143,7 @@ export function buildFinanceModel(input: FinanceInput): FinanceModel {
     kpis: [
       {
         key: "revenue",
-        label: "Receita bruta",
+        label: "Receita contratada",
         value: money(revenue),
         spark: revenueMonths,
         color: "#7c3aed",
@@ -159,7 +159,7 @@ export function buildFinanceModel(input: FinanceInput): FinanceModel {
       },
       {
         key: "net",
-        label: "Receita líquida",
+        label: "Resultado estimado",
         value: money(net),
         spark: revenueMonths.map((monthRevenue) => monthRevenue - recurringMonthly),
         color: "#7c3aed",
@@ -167,7 +167,7 @@ export function buildFinanceModel(input: FinanceInput): FinanceModel {
       },
       {
         key: "margin",
-        label: "Margem líquida",
+        label: "Margem estimada",
         value: marginLabel(margin),
         spark: marginMonths,
         color: "#059669",
@@ -175,8 +175,8 @@ export function buildFinanceModel(input: FinanceInput): FinanceModel {
       },
     ],
     chartTitle: "Receita x despesa",
-    chartSubtitle: `Receita e despesa recorrente em ${periodLabel}`,
-    marginSubtitle: `Margem mensal sobre a receita em ${periodLabel}`,
+    chartSubtitle: `Receita contratada por data do evento e despesa recorrente em ${input.year}`,
+    marginSubtitle: `Margem mensal considerando apenas despesas recorrentes em ${input.year}`,
     compositionSubtitle: `Despesas de ${periodLabel}`,
     insightsSubtitle: `Destaques de ${periodLabel}`,
     revenueMonths,

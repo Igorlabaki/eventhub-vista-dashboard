@@ -9,24 +9,25 @@ import { FinanceInput } from "./finance-metrics";
 import { AdsInvestmentCard } from "./AdsInvestmentCard";
 
 function useExpenseYear(venueId: string, year: string, month: number | null) {
-  const [data, setData] = useState<ExpenseAnalysis | null>(null);
+  const key = JSON.stringify([venueId, year, month]);
+  const [result, setResult] = useState<{ key: string; data: ExpenseAnalysis | "error" }>();
 
   useEffect(() => {
     if (!venueId || !year) return;
     let active = true;
     expenseService.analysis({ venueId, year, ...(month ? { month } : {}) })
       .then((response) => {
-        if (active) setData(response.data);
+        if (active) setResult({ key, data: response.data ?? "error" });
       })
       .catch(() => {
-        if (active) setData(null);
+        if (active) setResult({ key, data: "error" });
       });
     return () => {
       active = false;
     };
-  }, [venueId, year, month]);
+  }, [venueId, year, month, key]);
 
-  return data;
+  return result?.key === key ? result.data : null;
 }
 
 export function FinancialBalanceReport({
@@ -43,6 +44,10 @@ export function FinancialBalanceReport({
   const previousEvents = useAnalysisYear(venueId, previousYear, true);
   const currentExpenses = useExpenseYear(venueId, selectedYear, selectedMonth);
   const previousExpenses = useExpenseYear(venueId, previousYear, selectedMonth);
+
+  if (currentExpenses === "error" || previousExpenses === "error") {
+    return <p role="alert">Não foi possível carregar as despesas. Recarregue o relatório para tentar novamente.</p>;
+  }
 
   if (!currentEvents || !currentExpenses) {
     return <VenueReportsSkeleton />;

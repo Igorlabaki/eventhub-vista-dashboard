@@ -195,6 +195,7 @@ export type ItemListVenueResponse = {
 };
 
 export interface VenueDashboardData {
+  revenueBasis?: "approvedStartDate";
   totalEventsInYear: number;
   eventsThisMonth: number;
   proposalsInMonth: number;
@@ -464,7 +465,7 @@ export interface ServiceAdherenceData {
   services: ServiceAdherenceItem[];
 }
 
-export type GuestBucketKey = "0-50" | "51-100" | "101-150" | "151+";
+export type GuestBucketKey = "0-50" | "51-100" | "101-150" | "151+" | "unknown";
 
 export interface EventOriginPlace {
   label: string;
@@ -496,7 +497,7 @@ export interface VisitStudyData {
 export interface EventProfileData {
   year: number;
   events: number;
-  guestBuckets: { key: GuestBucketKey; min: number; max: number | null; count: number }[];
+  guestBuckets: { key: GuestBucketKey; min: number | null; max: number | null; count: number }[];
   categories: { eventCategory: ReportEventCategory | null; count: number }[];
   capacity: {
     maxGuest: number;

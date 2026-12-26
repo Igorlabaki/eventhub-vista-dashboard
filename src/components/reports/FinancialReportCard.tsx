@@ -12,7 +12,7 @@ const ICONS = {
   margin: Percent,
 } as const;
 
-function Sparkline({ data, color }: { data: number[]; color: string }) {
+function Sparkline({ data, color }: { data: (number | null)[]; color: string }) {
   const points = data.map((value, index) => ({ index, value }));
   return (
     <div className="h-10 w-24" aria-hidden>
@@ -43,11 +43,11 @@ function MonthlyChart({ model }: { model: FinanceModel }) {
     name,
     revenue: model.revenueMonths[index] || 0,
     expense: model.expenseMonths[index] || 0,
-    margin: model.marginMonths[index] || 0,
+    margin: model.marginMonths[index] ?? null,
   }));
   const visible = mode === "valores"
     ? data.flatMap((item) => [item.revenue, item.expense])
-    : data.map((item) => item.margin);
+    : data.map((item) => item.margin).filter((v): v is number => v !== null);
   const min = Math.min(0, ...visible);
   const max = Math.max(0, ...visible);
   const subtitle = mode === "valores" ? model.chartSubtitle : model.marginSubtitle;
@@ -64,7 +64,7 @@ function MonthlyChart({ model }: { model: FinanceModel }) {
             <p key={subtitle} className={`text-sm text-slate-500 ${panelEnter}`}>{subtitle}</p>
           </div>
         </div>
-        <SeriesToggle
+        <SeriesToggle<"valores" | "margem">
           label="Série do gráfico"
           value={mode}
           onChange={setMode}
@@ -114,7 +114,7 @@ function MonthlyChart({ model }: { model: FinanceModel }) {
               isAnimationActive={false}
             >
               {mode === "valores" && (
-                <LabelList
+                <LabelList className="hidden md:block"
                   dataKey="revenue"
                   position="top"
                   fill="#5b4cdb"
@@ -134,7 +134,7 @@ function MonthlyChart({ model }: { model: FinanceModel }) {
               isAnimationActive={false}
             >
               {mode === "margem" && (
-                <LabelList
+                <LabelList className="hidden md:block"
                   dataKey="margin"
                   position="top"
                   fill="#5b4cdb"
@@ -159,7 +159,7 @@ function MonthlyChart({ model }: { model: FinanceModel }) {
       </div>
       <ul className="sr-only">
         {data.map((item) => (
-          <li key={item.name}>{item.name} receita {money(item.revenue)} despesa {money(item.expense)} margem {item.margin.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</li>
+          <li key={item.name}>{item.name} receita {money(item.revenue)} despesa {money(item.expense)} margem {item.margin === null ? "indisponível" : `${item.margin.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`}</li>
         ))}
       </ul>
     </section>
@@ -268,7 +268,7 @@ export function FinancialReportCard({ input }: { input: FinanceInput }) {
             <Insight icon={<Trophy className="h-4 w-4" aria-hidden />} label="Maior despesa" value={model.largest ?? "—"} valueClass="text-violet-700" />
             <Insight icon={<Repeat className="h-4 w-4" aria-hidden />} label="Despesa mensal" value={model.monthlyExpense} valueClass="text-violet-700" />
             <Insight icon={<Receipt className="h-4 w-4" aria-hidden />} label="Esporádicas" value={model.sporadicExpense} valueClass="text-violet-700" />
-            <Insight icon={<Scale className="h-4 w-4" aria-hidden />} label="Margem líquida" value={model.marginLabel} valueClass="text-emerald-600" />
+            <Insight icon={<Scale className="h-4 w-4" aria-hidden />} label="Margem estimada" value={model.marginLabel} valueClass="text-emerald-600" />
           </div>
         </section>
       </div>

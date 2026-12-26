@@ -111,6 +111,7 @@ export const GUEST_BUCKET_LABELS: Record<GuestBucketKey, string> = {
   "51-100": "51–100",
   "101-150": "101–150",
   "151+": "151 ou mais",
+  unknown: "Sem informação",
 };
 
 export const OCCUPANCY_VIEWS: { key: OccupancyKey; label: string }[] = [
@@ -183,4 +184,10 @@ export function capacityIndicator(capacity: EventProfileData["capacity"]): Capac
     above100: formatRate(capacity.above100Rate),
     detail: `${capacity.atLeast80} com 80% ou mais e ${capacity.above100} acima de ${capacity.maxGuest} convidados`,
   };
+}
+
+/** Mesma precisão de conversão no comercial, nos cards e no PDF. */
+export function formatCommercialRate(value: number | null | undefined) {
+  if (value == null || !Number.isFinite(value)) return UNAVAILABLE_LABEL;
+  return value.toLocaleString("pt-BR", { style: "percent", maximumFractionDigits: 2 });
 }

@@ -57,8 +57,11 @@ export function VenueStatsPanel({
   onYearChange,
   numbersLoading = false,
 }: VenueStatsPanelProps) {
-  const receitaTitulo = selectedMonth === "all" ? "Receita Anual" : "Receita Mensal";
-  const receitaValor = selectedMonth === "all"
+  const porEvento = data?.revenueBasis === "approvedStartDate";
+  const receitaTitulo = porEvento
+    ? (selectedMonth === "all" ? "Contratado no ano" : "Contratado no mês")
+    : selectedMonth === "all" ? "Receita Anual" : "Receita Mensal";
+  const receitaValor = !porEvento && selectedMonth === "all"
     ? (data?.monthlyRevenueList?.reduce((acc, curr) => acc + (curr.revenue || 0), 0) || 0)
     : (data?.monthlyRevenue || 0);
   const kpiNumber = (value: ReactNode) =>

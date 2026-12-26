@@ -6,7 +6,7 @@ import { renderReportPdf, type ReportPdfOutline } from "./report-pdf";
 import { resolveReportThemeWithLogo, type VenueBranding } from "./report-theme";
 import { HORIZONTAL_PNG, TRANSPARENT_PNG, VERTICAL_PNG } from "./report-logo-fixtures";
 
-const OUT = resolve(__dirname, "../../../.tmp-report-pdfs");
+const OUT = resolve(__dirname, process.env.REPORT_PDF_TEST_DIR || "../../../.tmp-report-pdfs");
 
 class NapiOffscreenCanvas {
   private canvas;

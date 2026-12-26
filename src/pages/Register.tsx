@@ -178,20 +178,9 @@ export default function Register() {
                   onSuccess={async (credentialResponse) => {
                     setIsLoading(true);
                     try {
-                      // Decodifica o token JWT do Google
-                      const [header, payload, signature] =
-                        credentialResponse.credential.split(".");
-                      const userData = JSON.parse(atob(payload));
-
+                      if (!credentialResponse.credential) throw new Error("Credencial Google ausente");
                       const apiResponse = await authService.loginWithGoogle({
                         googleToken: credentialResponse.credential,
-                        userData: {
-                          email: userData.email,
-                          name: userData.name,
-                          googleId: userData.sub,
-                          picture: userData.picture,
-                          password: credentialResponse.credential,
-                        },
                       });
 
                       localStorage.setItem(

@@ -147,7 +147,7 @@ describe("relatorio anual no formato da referencia", () => {
 
     expect(report.previousLabel).toBe("2025");
     expect(report.previousQuantitySeries).toEqual([10, 20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
-    expect(report.previousConversionSeries?.slice(0, 3)).toEqual([10, 0, 0]);
+    expect(report.previousConversionSeries?.slice(0, 3)).toEqual([10, null, null]);
   });
 
   it("nao desenha ano anterior nem media sem dado", () => {
@@ -257,4 +257,10 @@ describe("distribuicao por categoria do evento", () => {
     expect(report.categoriesTotal).toBe(5);
     expect(report.categoriesSubtitle).toBe("Orçamentos de 2026 por categoria do evento");
   });
+});
+it("distingue ausência de propostas de conversão zero", () => {
+  const report = model({month: 1, proposalMonths: [0, 10], approvedMonths: [0, 0], countMonths: [0, 10]});
+  expect(report.conversionSeries.slice(0, 2)).toEqual([null, 0]);
+  expect(report.kpis[1].value).toBe("indisponível");
+  expect(report.kpis[2].value).toBe("indisponível");
 });

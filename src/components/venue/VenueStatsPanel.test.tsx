@@ -184,3 +184,15 @@ describe("variacao anual nos cards da visao geral", () => {
     expect(receita).toContain(">+25%<");
   });
 });
+it("usa o total contratado do servidor para a versão por evento", () => {
+  const html = renderToStaticMarkup(
+    <VenueStatsPanel
+      data={{ ...data, revenueBasis: "approvedStartDate", monthlyRevenue: 300.26,
+        monthlyRevenueList: [{ month: 1, revenue: 100.13 }] }}
+      selectedMonth="all" selectedYear={2026} months={months}
+      onMonthChange={() => undefined} onYearChange={() => undefined}
+    />
+  );
+  expect(html).toContain("Contratado no ano");
+  expect(html).toContain("300,26");
+});

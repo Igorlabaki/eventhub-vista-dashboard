@@ -28,6 +28,7 @@ import {
   coverageLabel,
   formatDays,
   formatRate,
+  formatCommercialRate,
   formatRoas,
   occupancyGrid,
   occupancySummary,
@@ -284,7 +285,7 @@ function commercialSubtitle(dimension: CommercialDimension, data: CommercialAnal
   }
   if (dimension === "discount") return data.discountNote;
   if (dimension === "services") return `Serviços presentes no orçamento · um pedido pode entrar em várias linhas · ${span}`;
-  return `Orçamentos e eventos fechados pela data do evento em ${span}`;
+  return `Orçamentos e aprovações pela data prevista do evento em ${span}`;
 }
 
 function commercialNotes(dimension: CommercialDimension, data: CommercialAnalysisData) {
@@ -303,7 +304,7 @@ function commercialRow(row: CommercialSegment, dimension: CommercialDimension) {
     row.label,
     String(row.proposals),
     String(row.closed),
-    formatRate(row.conversion),
+    formatCommercialRate(row.conversion),
     commercialMoney(row.quoteTicket),
     commercialMoney(row.closedTicket),
     commercialMoney(row.contractedRevenue),
@@ -319,14 +320,14 @@ function commercialBlocks(data: CommercialAnalysisData, year: string, month: num
   const blocks: PdfBlock[] = [
     {
       title: "Indicadores comerciais",
-      subtitle: `Orçamentos e eventos fechados pela data do evento em ${span}`,
+      subtitle: `Orçamentos e aprovações pela data prevista do evento em ${span}`,
       empty: emptyPeriod ? "Nenhum registro neste periodo." : undefined,
       kpis: [
         { label: "Orçamentos", value: String(data.summary.proposals), delta: previous ? `ano anterior: ${previous.proposals}` : undefined },
-        { label: "Eventos fechados", value: String(data.summary.closed), delta: previous ? `ano anterior: ${previous.closed}` : undefined },
-        { label: "Conversão", value: formatRate(data.summary.conversion), delta: previous ? `ano anterior: ${formatRate(previous.conversion)}` : undefined },
+        { label: "Propostas aprovadas", value: String(data.summary.closed), delta: previous ? `ano anterior: ${previous.closed}` : undefined },
+        { label: "Conversão", value: formatCommercialRate(data.summary.conversion), delta: previous ? `ano anterior: ${formatCommercialRate(previous.conversion)}` : undefined },
         { label: "Ticket dos orçamentos", value: commercialMoney(data.summary.quoteTicket) },
-        { label: "Ticket dos fechados", value: commercialMoney(data.summary.closedTicket) },
+        { label: "Ticket aprovado", value: commercialMoney(data.summary.closedTicket) },
         { label: "Receita contratada", value: commercialMoney(data.summary.contractedRevenue), delta: previous ? `ano anterior: ${commercialMoney(previous.contractedRevenue)}` : undefined },
       ],
     },
@@ -346,7 +347,7 @@ function commercialBlocks(data: CommercialAnalysisData, year: string, month: num
           name: row.label,
           value: row.proposals,
           color: "#6d5ef5",
-          caption: `${row.proposals} · ${formatRate(row.conversion)}`,
+          caption: `${row.proposals} · ${formatCommercialRate(row.conversion)}`,
         })),
       },
       table: rows.length === 0 ? undefined : {
@@ -478,7 +479,7 @@ function reportBlocks(kind: "orcamentos" | "eventos", input: ReportInput): PdfBl
         rows: REPORT_MONTHS.map((month, index) => [
           month,
           String(model.quantitySeries[index] || 0),
-          `${(model.conversionSeries[index] || 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`,
+          model.conversionSeries[index] == null ? "indisponível" : `${model.conversionSeries[index].toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`,
           model.previousQuantitySeries ? String(model.previousQuantitySeries[index] || 0) : "—",
           model.averageQuantitySeries ? formatReportAverage(model.averageQuantitySeries[index] || 0) : "—",
         ]),
@@ -730,6 +731,7 @@ export function buildVenueReportOutline(
       blocks: [
         {
           title: "Indicadores financeiros",
+          subtitle: "Receita de propostas aprovadas pela data do evento, independentemente do pagamento.",
           kpis: model.kpis.map((kpi) => ({ label: kpi.label, value: kpi.value, delta: kpi.delta.text })),
         },
         {
@@ -744,12 +746,12 @@ export function buildVenueReportOutline(
             ],
           },
           table: {
-            head: ["Mês", "Receita", "Despesa", "Margem"],
+            head: ["Mês", "Receita", "Recorrentes", "Margem"],
             rows: REPORT_MONTHS.map((month, index) => [
               month,
               formatCurrency(model.revenueMonths[index] || 0),
               formatCurrency(model.expenseMonths[index] || 0),
-              `${(model.marginMonths[index] || 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`,
+              model.marginMonths[index] == null ? "—" : `${model.marginMonths[index].toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`,
             ]),
           },
         },
@@ -780,7 +782,7 @@ export function buildVenueReportOutline(
               ["Maior despesa", model.largest ?? "—"],
               ["Despesa mensal", model.monthlyExpense],
               ["Esporádicas", model.sporadicExpense],
-              ["Margem líquida", model.marginLabel],
+              ["Margem estimada", model.marginLabel],
             ],
           },
         },

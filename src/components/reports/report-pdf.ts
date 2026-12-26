@@ -275,7 +275,7 @@ function tableOptions(doc: jsPDF, theme: ReportTheme, chrome: PageChrome, startY
 
 async function drawBlock(doc: jsPDF, block: PdfBlock, startY: number, theme: ReportTheme, chrome: PageChrome) {
   const chartH = block.chart ? chartHeight(block.chart) : 0;
-  const startNeed = 16 + (block.subtitle ? 8 : 0) + (block.kpis?.length ? 36 : 0) + (block.chart ? Math.min(chartH, 40) : 0);
+  const startNeed = 16 + (block.subtitle ? 8 : 0) + (block.kpis?.length ? 36 : 0) + (block.chart ? chartH + 4 : block.table ? 24 : 0);
   let y = ensureInnerSpace(doc, startY, startNeed, theme, chrome);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(14);
